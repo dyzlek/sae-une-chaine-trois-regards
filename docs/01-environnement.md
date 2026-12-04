@@ -26,8 +26,38 @@ Règles : clé réservée à la SAÉ, ne pas la partager ni la committer, révoq
 
 Règles : modèles **gratuits** uniquement ; `openrouter/free` accepté si on **enregistre en base le modèle qui a réellement répondu** ; clé jamais dans Git.
 
+**Quota (vérifié le 04/12/2026).** Offre Free (moins de 10 crédits achetés) : **50 requêtes par jour** sur les modèles `:free`, **20 par minute**. Le compteur est par **jour UTC** : il repart à **01:00 heure de Paris** en hiver (02:00 en été). On le lit dans `free_model_daily_requests` de `GET /api/v1/key` (`used`, `limit`, `remaining`). Les champs `limit` et `limit_reset` de la même réponse sont le plafond de crédits de la clé, pas ce quota. Source : page « Limits » de la documentation d'OpenRouter.
+
+**Modèle (04/12).** `baidu/ernie-5.5-flash-preview:free` (D-029) est toujours dans la liste des 12 modèles gratuits et répond : 2 à 3 s sur une requête courte. Un premier appel à froid a pris 31 s, et avec `max_tokens` à 20 la réponse était vide : ernie dépense d'abord des jetons de raisonnement (53 à 123 ici). Ne jamais mettre `max_tokens` trop bas.
+
+## 3. Node.js et SQLite
+- [x] Node.js 24 (24.14.1 sur le poste de Dylan, npm 11.11)
+- [x] `npm install better-sqlite3` sous Windows : version 13.2.0 avec SQLite 3.54.1, binaire précompilé, aucun outil de compilation à installer. Les emojis et les accents sont relus à l'identique (vérifié le 04/12).
+
+## 4. Clé du nœud (chaîne réelle, point ouvert O3)
+- La graine privée est dans `.env` (`NODE_SEED_HEX`, avec `NODE_ID=noeud-c`, noms du dossier §10), **jamais dans Git ni sur Discord**. Si `.env` est perdu, la clé est perdue : il faut alors en refaire une, la republier aux six, et la chaîne réelle repart d'une nouvelle ouverture (spec 2.3.1, 8.4). Garder une copie de `.env` hors du dépôt (clé USB, gestionnaire de mots de passe).
+- **Clé publique de `noeud-c`** (générée le 04/12/2026, à publier aux six avant le 07/12) :
+
+  ```
+  e8uSmPno4YX3V3zDqtq1R+rq+HZz9DB3T6eUPRpBEro=
+  ```
+- Le jour J (spec 10.3, étape 7), les six la comparent **caractère par caractère** avec celle copiée dans leur nœud.
+
+## 5. Horloge (spec 10.3, étape 2) : au début de chaque séance
+NTP (port UDP 123) peut être bloqué sur eduroam, et le service de temps de Windows peut être arrêté : on ne compte pas dessus. On compare l'heure du PC à l'en-tête `Date` de serveurs HTTPS (port 443). Cet en-tête est à la seconde : la commande garde, pour chaque mesure, l'intervalle possible, puis l'intersection de toutes les mesures.
+
+```powershell
+$lo=[double]::MinValue; $hi=[double]::MaxValue; foreach($u in 'https://www.google.com','https://www.cloudflare.com','https://www.microsoft.com'){ 1..4 | ForEach-Object { $t0=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); $r=Invoke-WebRequest $u -Method Head -UseBasicParsing -Headers @{'Cache-Control'='no-cache'}; $t1=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); $d=[DateTimeOffset]::Parse($r.Headers['Date']).ToUnixTimeMilliseconds(); $lo=[Math]::Max($lo,$d-$t1); $hi=[Math]::Min($hi,$d+1000-$t0); Start-Sleep -Milliseconds (150*$_) } }; "Écart serveur - PC : entre $lo et $hi ms (négatif = le PC avance)"
+```
+
+- **Lire le résultat :** les deux bornes entre −1000 et +1000 : rien à faire. Une borne au-delà d'1 s : corriger avant de lancer le nœud. Si `$lo` est plus grand que `$hi`, un serveur renvoie une date en cache : relancer. Ne pas utiliser GitHub, dont la date est en cache (écart de 6 à 9 s mesuré le 04/12).
+- **Corriger** (PowerShell **administrateur**) : `Start-Service w32time; w32tm /resync /force`. Si la synchronisation échoue (NTP bloqué), régler l'heure à la main dans les paramètres de Windows, puis remesurer.
+- **Noter** l'écart mesuré dans le daily, puis l'écart que le nœud mesure avec chaque pair (spec 6.4.3).
+
+**Première mesure (poste de Dylan, 04/12/2026, à la maison) :** le PC **avance de 0,7 à 1,1 s** (Google, Cloudflare, Microsoft et OpenRouter concordent). Le service de temps de Windows (`w32time`) est **arrêté**, en démarrage manuel : rien ne resynchronise l'heure. À corriger avant le 07/12.
+
 ## Suivi par personne
-| Personne | Tailscale OK | OpenRouter OK | Hostname |
-|---|---|---|---|
-| Dylan (fait tourner le nœud, dossier §10) | ☐ | ☑ (vérifié le 23/11, D-019) | `noeud-c` |
-| Nicolas | ☐ | ☐ | `sae-nicolas` |
+| Personne | Tailscale OK | OpenRouter OK | Node 24 + better-sqlite3 | Horloge | Hostname |
+|---|---|---|---|---|---|
+| Dylan (fait tourner le nœud, dossier §10) | ☐ (pas installé au 04/12) | ☑ (vérifié le 23/11, D-019 ; quota et ernie revérifiés le 04/12) | ☑ (04/12) | ◐ mesurée, à resynchroniser | `noeud-c` |
+| Nicolas | ☐ | ☐ | ☐ | ☐ | `sae-nicolas` |

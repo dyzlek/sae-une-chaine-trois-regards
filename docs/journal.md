@@ -13,6 +13,22 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-04 · S49 · Préparation de la S50 (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **O3 (#69) :** clé réelle de `noeud-c` générée, graine dans `.env` (ignoré par Git). Clé publique `e8uSmPno4YX3V3zDqtq1R+rq+HZz9DB3T6eUPRpBEro=` notée dans `01-environnement.md` §4.
+- **Environnement (#66) :** Node 24.14.1 et `better-sqlite3` 13.2.0 fonctionnent. ernie est toujours gratuit et répond en 2 à 3 s. Quota de 50 requêtes par jour UTC, remis à zéro à 01:00 heure de Paris.
+- **Horloge (#68) :** le PC avance de 0,7 à 1,1 s par rapport aux en-têtes `Date` HTTPS, et `w32time` est arrêté. Procédure écrite dans `01-environnement.md` §5.
+- **T7 (#61) :** 10 messages, deux fiches à l'aveugle et la grille de résultats dans `test-prompt/t7/`.
+- **Lundi :** fiche N2/N3 dans `s50-lundi-n2-n3.md`.
+
+**Reste :**
+- Publier la clé aux six et faire une copie de `.env` hors du dépôt.
+- Installer Tailscale.
+- Resynchroniser l'horloge et régler la veille et les mises à jour Windows.
+- Remplir les deux fiches T7.
+
+**Blocages :** Tailscale n'est pas installé sur le poste du nœud.
+
 ### 2026-12-04 · S49 · Nos vecteurs v1.1 (C13) (Dylan, avec Claude Code)
 **Aujourd'hui :** script `tests/vectors/generer.mjs` (Node.js 24) : il retrouve les 15 valeurs de la spec, puis écrit les cas **30** (280 emojis acceptés, 281 refusés), **32** (bloc 1 à 6 s dans le futur puis 31 s dans le passé : `BAD_TIMESTAMP` deux fois) et **36** (nœud en `SYNCING` : `503` avant `422` et `400`), et passe les cas 20 et 23 en `version_spec` 1.1 (cas 23 recalculé à l'identique). Contrôle indépendant en Python (`verifier.py`) : tout est conforme.
 **Reste :** partager le lien de `tests/vectors/` aux six sur Discord.
