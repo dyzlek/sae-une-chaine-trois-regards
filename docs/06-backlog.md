@@ -34,10 +34,10 @@
 | C9 | Relire dossier v0.14 et charte v1.4 | Nicolas | 1 h | I | ven. 27/11 | ☑ validés à l'oral par Nicolas le 27/11 |
 | C16 | Test mesuré du prompt `p2` : un lot de 10 messages, 17 envois, choix du modèle (D-029) | Dylan | 1 h | I | ven. 27/11 | ☑ [test-prompt/](test-prompt/README.md) |
 | C15 | Relire les ajouts du 27/11 : dossier v0.15 et charte v1.5 (`D-029`, `D-030`) | Nicolas | ½ h | I | ven. 27/11, avant 17h | ☑ relu et validé le 27/11 (Dylan et Nicolas) |
-| C10 | Export PDF des 4 rendus (schéma `architecture.svg`, polices intégrées) | Dylan | 2 h | I | ven. 27/11, avant 17h | ☐ |
+| C10 | Export PDF des 4 rendus (schéma `architecture.svg`, polices intégrées) | Dylan | 2 h | I | ven. 27/11, avant 17h | ☑ (27/11) |
 | C11 | Partage de la spec commune aux six (PDF, pas de dépôt commun) | les six | — | I | ven. 27/11 | ☑ |
 | C12 | Proposer la spec v1.1 aux six ([réponses à la relecture](spec-commune/propositions-v1.1.md)) | Dylan | 3 h | **I** | ven. 27/11 | ☑ validée le 26/11 |
-| C13 | Nos nouveaux vecteurs v1.1 : 30, 32 et 36, cas 20 et 23 mis à jour (`version_spec` 1.1) | Dylan | 2 h | I | **ven. 04/12** (O6 accepté le 27/11) | ☐ |
+| C13 | Nos nouveaux vecteurs v1.1 : 30, 32 et 36, cas 20 et 23 mis à jour (`version_spec` 1.1) | Dylan | 2 h | I | **ven. 04/12** (O6 accepté le 27/11) | ☑ fait le 04/12 (`tests/vectors/generer.mjs`, contrôle `verifier.py`) |
 | C14 | Demander à l'équipe enseignante si un script de calcul des vecteurs est accepté en S49 (spec v1.1, point ouvert O6) ; sans accord, dépôt des cas le lun. 07/12 | Dylan | ¼ h | I | ven. 27/11 | ☑ oui : script de calcul des vecteurs accepté en S49, dépôt des cas le ven. 04/12 |
 
 ### Nœud (spec)

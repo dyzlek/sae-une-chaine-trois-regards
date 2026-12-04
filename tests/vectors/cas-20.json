@@ -1,5 +1,5 @@
 {
-  "version_spec": "1.0",
+  "version_spec": "1.1",
   "numero": 20,
   "nom": "Les trois nœuds redémarrent en même temps",
   "section": "7",
@@ -15,7 +15,7 @@
   ],
   "attendu": {
     "GET_pendant_SYNCING": "200 (jamais 503), \"syncing\": true dans /status",
-    "sortie_de_SYNCING": "en 60 s au plus pour chaque nœud (spec 7.2 : sortie immédiate dès qu’un pair répond sans être strictement meilleur, environ 60 s si aucun ne répond). Le tableau 10.2 de la v1.0 dit 40 s, valeur qui ne vient d’aucune règle : correction proposée en v1.1 (M8)",
+    "sortie_de_SYNCING": "en 60 s au plus pour chaque nœud (spec v1.1, 7.2 et tableau 10.2, M8) : sortie immédiate dès qu’un pair répond sans être strictement meilleur, environ 60 s si aucun ne répond",
     "hash_de_tete_a": "037a69c5165b2274e6dc2f97fcf22a4b3570c15209b29cd3b470269fcbabbdaf",
     "hauteur_a": 12,
     "hash_de_tete_b": "9af1db54d0c85ea360676841bb029ce5371987373ad199f80ba7d3f5ba652b08",

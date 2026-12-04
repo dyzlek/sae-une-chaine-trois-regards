@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-033 · Les vecteurs sont calculés par un script Node.js et contrôlés par un second script en Python
+- **Date :** 2026-12-04
+- **Contexte :** C13 demande nos vecteurs v1.1 (cas 30, 32, 36, cas 20 et 23 mis à jour), déposés aux six le 04/12. L'équipe enseignante accepte un script de calcul en S49 (O6, C14).
+- **Décision :** `tests/vectors/generer.mjs` (Node.js 24, `node:crypto`, sans dépendance) retrouve d'abord toutes les valeurs de la spec (bloc zéro, message et bloc 1, cas 19, bloc zéro réel d'exemple, clés publiques) et s'arrête sans rien écrire si une seule diffère, puis écrit les cas. `tests/vectors/verifier.py` (Python, `cryptography`) réécrit les règles 3.1 et 3.2 de son côté et vérifie que chaque requête échoue à la règle attendue, et seulement à celle-là.
+- **Pourquoi :** Node.js est le langage de notre nœud (le calcul des vecteurs est le premier morceau de son code) ; un second langage écrit séparément attrape une erreur qu'un seul script recopierait dans le cas et dans son attendu. Le calcul est déterministe (Ed25519) : relancer le script redonne exactement les mêmes fichiers.
+- **Écarté :** calculer à la main ou dans un outil en ligne (non rejouable, clés copiées dans un site tiers) ; un seul script sans contrôle (une erreur de règle se retrouverait des deux côtés du cas).
+
 ### D-032 · Le backlog est suivi dans GitHub (issues, jalons et tableau Project)
 - **Date :** 2026-11-27
 - **Contexte :** le backlog (`06-backlog.md`) est un tableau Markdown : les statuts s'y désynchronisent (C7 resté ☐ alors que fait) et rien ne relie une tâche au commit qui la termine.

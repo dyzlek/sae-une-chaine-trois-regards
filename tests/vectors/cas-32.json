@@ -1,0 +1,78 @@
+{
+  "version_spec": "1.1",
+  "numero": 32,
+  "nom": "Bloc 1 valide hors de la fenêtre d'horloge : 6 s dans le futur, puis 31 s dans le passé",
+  "section": "3.2.9 (B1)",
+  "type": "requete",
+  "etat_initial": {
+    "chaine": "genese",
+    "file_d_attente": [],
+    "heure_du_noeud": 1796889604000
+  },
+  "etapes": [
+    {
+      "heure_du_noeud": 1796889604000,
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/blocks",
+        "corps": {
+          "version": 1,
+          "index": 1,
+          "timestamp": 1796889610000,
+          "previous_hash": "9af1db54d0c85ea360676841bb029ce5371987373ad199f80ba7d3f5ba652b08",
+          "producer": "noeud-a",
+          "messages": [
+            {
+              "version": 1,
+              "id": "b3bca9b7e87d09c8e6754051d2ec82ce06a3107ebf2f401e6e8945283e71192e",
+              "node": "noeud-a",
+              "timestamp": 1796889603000,
+              "content": "Il pleut sur Béziers ce matin.",
+              "signature": "MDaU5p5ra2cUCfZuZeLzwTu/pAZQEmYH/AGL1c9fv0jQM9GdFIShIfxFq6Kx8ZtVU4+zLMM2++mKECqsdrRhDg=="
+            }
+          ],
+          "messages_hash": "4960c0f56cd9d1c72f0cd9788cb50d3ddf89623a8bd6fe6fa4d86d2772d85cab",
+          "hash": "7c8f7209446cda42875929688c6e65510decac8e0119d7cdc7ddf2b5ed5bc6be",
+          "signature": "i8Ahb43JUK56FnatEVe4e4lAEkvmMPOLJzBUhbpvS5YNUk4QlwlJpwweuKtpdC+Mzk/xC4RjE3CYMt4Z+FJsDw=="
+        }
+      },
+      "attendu": {
+        "statut": 422,
+        "error": "BAD_TIMESTAMP"
+      }
+    },
+    {
+      "heure_du_noeud": 1796889641000,
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/blocks",
+        "corps": {
+          "version": 1,
+          "index": 1,
+          "timestamp": 1796889610000,
+          "previous_hash": "9af1db54d0c85ea360676841bb029ce5371987373ad199f80ba7d3f5ba652b08",
+          "producer": "noeud-a",
+          "messages": [
+            {
+              "version": 1,
+              "id": "b3bca9b7e87d09c8e6754051d2ec82ce06a3107ebf2f401e6e8945283e71192e",
+              "node": "noeud-a",
+              "timestamp": 1796889603000,
+              "content": "Il pleut sur Béziers ce matin.",
+              "signature": "MDaU5p5ra2cUCfZuZeLzwTu/pAZQEmYH/AGL1c9fv0jQM9GdFIShIfxFq6Kx8ZtVU4+zLMM2++mKECqsdrRhDg=="
+            }
+          ],
+          "messages_hash": "4960c0f56cd9d1c72f0cd9788cb50d3ddf89623a8bd6fe6fa4d86d2772d85cab",
+          "hash": "7c8f7209446cda42875929688c6e65510decac8e0119d7cdc7ddf2b5ed5bc6be",
+          "signature": "i8Ahb43JUK56FnatEVe4e4lAEkvmMPOLJzBUhbpvS5YNUk4QlwlJpwweuKtpdC+Mzk/xC4RjE3CYMt4Z+FJsDw=="
+        }
+      },
+      "attendu": {
+        "statut": 422,
+        "error": "BAD_TIMESTAMP"
+      }
+    }
+  ],
+  "explication": "Le bloc est celui de la spec 2.2 (timestamp 1796889610000, hash 7c8f7209…), valide sur la chaîne « genese ». Étape 1 : heure du nœud 1796889604000, le bloc est 6 s dans le futur (> 5 s, règle 9a). Étape 2 : heure du nœud 1796889641000, le bloc est 31 s dans le passé (> 30 s, règle 9b, seulement par POST /blocks). Le bloc refusé à l'étape 1 n'est pas stocké (3.4) : l'étape 2 part toujours de « genese ». Chaque étape donne sa propre heure du nœud (champ heure_du_noeud de l'étape).",
+  "bornes": "Contrôle conseillé (hors cas) : sur un nœud neuf, à 1796889605000 (5 s avant) ou à 1796889640000 (30 s après), le même bloc donne 201 : « pas plus de 5 s » et « pas plus de 30 s » incluent la borne."
+}

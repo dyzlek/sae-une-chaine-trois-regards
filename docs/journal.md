@@ -13,6 +13,11 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-04 · S49 · Nos vecteurs v1.1 (C13) (Dylan, avec Claude Code)
+**Aujourd'hui :** script `tests/vectors/generer.mjs` (Node.js 24) : il retrouve les 15 valeurs de la spec, puis écrit les cas **30** (280 emojis acceptés, 281 refusés), **32** (bloc 1 à 6 s dans le futur puis 31 s dans le passé : `BAD_TIMESTAMP` deux fois) et **36** (nœud en `SYNCING` : `503` avant `422` et `400`), et passe les cas 20 et 23 en `version_spec` 1.1 (cas 23 recalculé à l'identique). Contrôle indépendant en Python (`verifier.py`) : tout est conforme.
+**Reste :** partager le lien de `tests/vectors/` aux six sur Discord.
+**Décisions :** `D-033`.
+
 ### 2026-11-27 · S48 · Réponse des enseignants sur le point O6 (Dylan)
 **Aujourd'hui :** question C14 posée : l'équipe enseignante **accepte** qu'on écrive en S49 le script qui calcule nos vecteurs de test (empreintes SHA-256, signatures Ed25519).
 **Décisions :** nos cas (vecteurs 30, 32, 36, cas 20 et 23 mis à jour, C13) sont déposés aux six le **vendredi 04/12**, comme le prévoit la spec v1.1, au lieu du lundi 07/12. C14 fermée (#22), échéance de C13 avancée (#21).

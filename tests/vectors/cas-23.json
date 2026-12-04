@@ -1,5 +1,5 @@
 {
-  "version_spec": "1.0",
+  "version_spec": "1.1",
   "numero": 23,
   "nom": "Même producteur que le bloc précédent, trois créneaux plus tard",
   "section": "3.2.10",
@@ -41,5 +41,5 @@
       }
     }
   ],
-  "explication": "Créneau 89844483, 89844483 mod 3 = 0 : noeud-a est bien le producteur du créneau (règle 4 OK), mais il a aussi produit le bloc 1 (règle 10). Les règles 1 à 9 passent : hash, signature, messages et horloge sont justes."
+  "explication": "Créneau 89844483, 89844483 mod 3 = 0 : noeud-a est bien le producteur du créneau (règle 4 OK), mais il a aussi produit le bloc 1 (règle 10). Heure du nœud 1796889672000, 2 s après le bloc (spec v1.1, 10.2, I4) : la règle 9 passe (9a et 9b). Les règles 1 à 9 passent : hash, signature, messages et horloge sont justes. Le bloc et ses valeurs sont inchangés depuis la v1.0."
 }
