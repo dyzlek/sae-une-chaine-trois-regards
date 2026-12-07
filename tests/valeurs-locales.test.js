@@ -23,7 +23,7 @@ test('lexique l2 : identique, mot pour mot, au tableau de la charte §2 (95 mots
       .slice(1, 5)
       .map((c) => c.trim());
     const nombre = (c) => Number(c.replace('−', '-').replace('+', '').replace(',', '.'));
-    for (const mot of mots.split(',').map((m) => m.trim().replace(/️/g, ''))) {
+    for (const mot of mots.split(',').map((m) => m.trim().replace(/\uFE0F/g, ''))) {
       attendu[mot] = { emotion: emotion.replace(/`/g, ''), chaleur: nombre(chaleur), energie: nombre(energie) };
     }
   }
@@ -33,7 +33,7 @@ test('lexique l2 : identique, mot pour mot, au tableau de la charte §2 (95 mots
 });
 
 test('mots : sans accents ni majuscules, apostrophe gardée, emoji seul sans U+FE0F', () => {
-  assert.deepEqual(motsDuTexte("Fatigué. Je n'arrive plus 🌧️🌧️ ❤️"), [
+  assert.deepEqual(motsDuTexte("Fatigué. Je n'arrive plus 🌧\uFE0F🌧\uFE0F ❤\uFE0F"), [
     'fatigue',
     'je',
     "n'arrive",
@@ -70,10 +70,10 @@ test('négation simple : « je vais pas bien » → tristesse ; « plus » ne ni
   assert.equal(valeursLocales('pas triste', ID_NEUTRE()).emotion, 'tristesse', 'les mots tristes ne sont pas inversés');
 });
 
-test('un mot répété compte une fois ; ❤️ et ❤ sont le même mot', () => {
+test('un mot répété compte une fois ; ❤\uFE0F et ❤ sont le même mot', () => {
   const sans = ({ densite, ...reste }) => reste; // la densité dépend de la longueur, pas du lexique
   assert.deepEqual(sans(valeursLocales('super super super', ID_NEUTRE())), sans(valeursLocales('super', ID_NEUTRE())));
-  assert.equal(motsTrouves('❤️ ❤').length, 1);
+  assert.equal(motsTrouves('❤\uFE0F ❤').length, 1);
 });
 
 test("égalité : l'ordre colere, tristesse, joie, calme", () => {

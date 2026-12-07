@@ -14,6 +14,36 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-049 · Écran d'écriture (P2) : une console fixée en bas, dans un module à part ; le nœud décide de tout
+- **Date :** 2026-12-07 · P2 faite par Dylan (prévue pour Nicolas, qui garde O1 à O4 et la scène 3D)
+- **Contexte :** bible DA §8.1 et §8.2 (grille, console, bouton, avertissement, ligne de journal, pastilles), charte §1 (consigne, phrases d'exemple) et §4.1 (refus et détresse). L'API interne N8 renvoie déjà chaque refus avec le texte de la charte.
+- **Décision :**
+  - **Une console fixée en bas** de la page : au centre sur écran large (40 rem au plus), sur toute la largeur sur téléphone (zone du pouce). Au-dessus, la **ligne de journal** (`aria-live`) montre le dernier message entré dans la chaîne : forme du nœud, texte (ou « message masqué »), effet de son émotion sur la carte, en « prévision » puis en « observation », et sa pastille.
+  - **Code à part, dans `app/public/ecrire.js`.** `app.js` ne fait que l'initialiser et lui passer les événements du flux. La scène 3D (O1) pourra occuper toute la page sous la console sans toucher à ce code.
+  - **La page prépare, le nœud décide :**
+    - les sauts de ligne deviennent des espaces, car la spec §2.1 les interdit ; Entrée envoie ;
+    - les espaces de bord de la liste de la spec §2.1 sont retirées, sans `trim()` ;
+    - le compteur compte en points de code, passe en « proche » à 260 et en « dépassé » après 280 (bouton désactivé) ;
+    - tout le reste vient de la réponse du nœud : `message` des refus, `Retry-After` du 429, 409 de détresse.
+  - **Détresse :** l'avertissement 3114 / 15 / 112, puis deux boutons, « ENVOYER QUAND MÊME » et « Modifier mon message ». Le focus va sur « Modifier » : une pression sur Entrée ne peut pas envoyer par réflexe un message de détresse.
+  - **Son propre message est suivi** par son `id` dans le flux : ○ en attente, ◐ dans un bloc, ● confirmé.
+- **Pourquoi :**
+  - La bible place la console en bas, par-dessus la scène.
+  - Un module à part évite les conflits avec O1, qui sera dans les mêmes fichiers de `app/public/`.
+  - Laisser les décisions au nœud évite deux règles qui divergent ; la page aide seulement à ne pas envoyer ce qui serait refusé à coup sûr.
+- **Écarté :**
+  - Un champ d'une seule ligne (`input`) : un message de 280 caractères doit rester lisible en entier pendant qu'on l'écrit.
+  - Refaire le filtre N8 dans le navigateur : la liste de mots interdits ne doit pas partir chez le visiteur.
+  - Mettre le focus sur « ENVOYER QUAND MÊME ».
+- **Vérifié dans le navigateur** (chaîne d'essai, avec `noeud-a` et `noeud-b` en ligne) :
+  - téléphone refusé, avec le texte de la charte ;
+  - détresse : confirmation affichée, focus sur « Modifier », rien envoyé ;
+  - compteur : 259 normal, 260 proche, 281 dépassé, 280 emojis acceptés ;
+  - un vrai message, mis dans le bloc 6 par `noeud-b`, suivi de ○ à ◐, avec la ligne de journal passée de « prévision » à « observation » ;
+  - affichage sur téléphone.
+
+---
+
 ### D-048 · Valeurs locales (A1) : un module partagé dans `node/`, trois points de la charte précisés, valeurs jointes aux messages et aux `message_state`
 - **Date :** 2026-12-07 · A1 faite par Dylan (prévue pour Nicolas, qui garde P2 et O1 à O4)
 - **Contexte :** charte §2, « Le calcul exact » ; dossier §5. Avec l'IA lente de D-047, beaucoup de messages n'auront que ces valeurs : elles sculptent l'œuvre en prévision.

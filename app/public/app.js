@@ -1,6 +1,9 @@
 // P1 · Page minimale : lit l'état et la chaîne par le serveur de l'application, puis suit le flux SSE.
+// P2 · La console d'écriture est dans ecrire.js.
 // Le texte des messages est toujours inséré par textContent (jamais innerHTML) : un message ne peut pas
 // injecter de HTML dans la page.
+
+import { initConsole } from './ecrire.js';
 
 const FORMES = { 'noeud-a': '▲', 'noeud-b': '■', 'noeud-c': '◆' }; // double encodage forme + couleur (bible §3.2)
 const ETATS = { en_attente: 'en attente', dans_un_bloc: 'dans un bloc', confirme: 'confirmé', remis_en_attente: 'remis en attente' };
@@ -78,6 +81,11 @@ function planifierRafraichissement() {
   }, 150);
 }
 
+// P2 · console d'écriture ; elle lit le texte d'un message entré dans un bloc pour la ligne de journal.
+const ecran = initConsole({
+  lireMessage: (id) => lireJSON(`/api/messages/${encodeURIComponent(id)}`).catch(() => null),
+});
+
 async function demarrer() {
   const etat = await rafraichirEtat();
   await rafraichirMessages();
@@ -87,7 +95,9 @@ async function demarrer() {
   flux.onerror = () => { $('flux').textContent = 'coupé, reconnexion…'; $('flux').classList.add('alerte'); };
   for (const type of ['message_state', 'values_ready', 'chain_reorganized']) {
     flux.addEventListener(type, (ev) => {
-      noterEvenement(type, JSON.parse(ev.data));
+      const data = JSON.parse(ev.data);
+      noterEvenement(type, data);
+      ecran.suivre(type, data).catch((e) => console.error(e));
       planifierRafraichissement();
     });
   }

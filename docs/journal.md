@@ -13,6 +13,20 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · P2 : écran d'écriture ; noeud-a a rejoint la chaîne d'essai (Dylan, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **P2 (`app/public/ecrire.js`) :** console d'écriture en bas de la page (bible §8.1 et §8.2) :
+  - consigne et phrases d'exemple de la charte §1 ;
+  - compteur en points de code, avertissement dépliable avec le 3114 ;
+  - refus du nœud affichés avec le texte de la charte §4.1, et confirmation de détresse ;
+  - ligne de journal (prévision, puis observation) et suivi de son propre message.
+- **Vérifié dans le navigateur** sur la chaîne d'essai : refus, détresse, compteur, un vrai message mis dans le bloc 6 par `noeud-b` et passé à l'observation, affichage sur téléphone.
+- **`noeud-a` est en ligne :** son bloc 5 a été accepté par notre nœud à 16 h 24. Les trois nœuds échangent sur la chaîne d'essai.
+- `npm test` : 218 réussis, 5 sautés, 0 échec.
+
+**Reste :** O1 à O4 (Nicolas) placeront la scène 3D sous la console. Les polices de `app/fonts/` manquent toujours (500).
+**Décisions :** `D-049`.
+
 ### 2026-12-07 · S50 · A1 : valeurs locales (Dylan, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **A1 (`node/valeurs-locales.js`) :** le calcul exact de la charte §2 : lexique `l2`, négation simple, règle anti-monotonie, variation tirée de l'`id`, `masquer` par le filtre N8. Un test vérifie que le lexique est identique au tableau de la charte, et un autre l'exemple « Fatigué… » (0,00 / 0,20 / 0,34, `tristesse`).

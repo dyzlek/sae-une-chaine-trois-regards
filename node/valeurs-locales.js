@@ -49,7 +49,7 @@ const NIE = Object.freeze({ emotion: 'tristesse', chaleur: -0.15, energie: 0 });
 const ORDRE = ['colere', 'tristesse', 'joie', 'calme'];
 
 /** Normalisation de la charte §2 : NFD sans accents, minuscules, sans sélecteur de variation emoji. */
-export const normaliserTexte = (texte) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/️/g, '');
+export const normaliserTexte = (texte) => texte.normalize('NFD').replace(/[\u0300-\u036F]/g, '').toLowerCase().replace(/\uFE0F/g, '');
 
 /** Mots entiers (lettres, chiffres, apostrophe), plus chaque emoji pris seul. */
 export const motsDuTexte = (texte) => normaliserTexte(texte).match(/[\p{L}\p{N}']+|\p{Extended_Pictographic}/gu) ?? [];

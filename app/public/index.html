@@ -40,6 +40,41 @@
     </section>
   </main>
 
+  <!-- P2 · Écran d'écriture (bible §8.1 et §8.2, charte §1 et §4.1). En bas, par-dessus la future scène 3D (O1). -->
+  <div class="bas-ecran">
+    <p class="ligne-journal" id="ligne-journal" aria-live="polite" hidden></p>
+
+    <form class="console" id="console" novalidate>
+      <label class="consigne" for="saisie">Qu'est-ce que vous traversez, là, maintenant ?</label>
+      <p class="sous-consigne" id="sous-consigne">Une phrase suffit. Votre message va sculpter un bout de notre monde en 3D : joie, calme, fatigue, colère… écrivez simplement ce que vous ressentez ou ce que vous voulez laisser derrière vous.</p>
+
+      <div class="ligne-saisie">
+        <textarea id="saisie" name="content" rows="2" maxlength="600" autocomplete="off" spellcheck="true"
+          aria-describedby="sous-consigne compteur avertissement"></textarea>
+        <button type="submit" class="inscrire" id="inscrire" disabled>INSCRIRE →</button>
+      </div>
+
+      <div class="pied-console">
+        <details class="avertissement" id="avertissement">
+          <summary><strong>Message définitif</strong> · sans donnée personnelle</summary>
+          <p>280 caractères au plus. Votre message ne pourra jamais être effacé : il est partagé entre trois groupes et envoyé à un service d'IA extérieur. N'y mettez ni nom, ni adresse, ni rien qui permette de vous reconnaître.</p>
+          <p><em>En cas de détresse ou d'urgence : <strong>3114</strong> (écoute 24h/24), <strong>15</strong> (SAMU), <strong>112</strong> (urgences).</em></p>
+        </details>
+        <span class="compteur donnee" id="compteur">0 / 280</span>
+      </div>
+
+      <div class="confirmation" id="confirmation" role="alertdialog" aria-labelledby="texte-confirmation" hidden>
+        <p id="texte-confirmation"></p>
+        <div class="boutons">
+          <button type="button" class="inscrire" id="confirmer">ENVOYER QUAND MÊME</button>
+          <button type="button" class="secondaire" id="annuler">Modifier mon message</button>
+        </div>
+      </div>
+
+      <p class="retour" id="retour" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+
   <script type="module" src="/app.js"></script>
 </body>
 </html>
