@@ -14,6 +14,27 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-042 · Worker A2a (IA simulée, même vérification que l'IA réelle), écoute avec nouvelles tentatives (N9), `TEST_CHAINE` écrite dans `DB_PATH`
+- **Date :** 2026-12-07
+- **Contexte :** A2a (#33) et N9 (#31). Et un défaut vu en reliant le nœud à P1 : avec `TEST_CHAINE`, le nœud gardait la chaîne de test en mémoire, alors que l'application et le worker lisent le fichier `DB_PATH`. Ils ne voyaient donc aucun bloc.
+- **Décision :**
+  - **Base :** migration 2 de `node/stockage.js`, table `ai_results` (dossier §4). Une ligne par tentative. `values` reste vide sauf si `status = ok` (contrainte `CHECK`). Un index unique partiel empêche deux succès pour un même message. Le `block_index` suit le message quand il entre dans un bloc, et passe à vide s'il est remis en file après une fourche (spec §9, I1). Les migrations passent en transaction `IMMEDIATE`, parce que le nœud et le worker peuvent ouvrir la base au même moment.
+  - **Worker (`worker/worker.js`) :** il lit les messages des blocs qui n'ont aucune ligne `ai_results`, dans l'ordre de la chaîne. Il les envoie par lots : 10 messages au plus ; un lot part quand il est plein ou 45 s après le plus ancien ; jamais plus d'une requête toutes les 30 s (réglages `IA_*`). Il vérifie la réponse avec `worker/reponse.js` (règles de la charte §2) et écrit, en une transaction, les lignes et un événement `values_ready` `{ id, block_index, values, values_source: 'ia', model_used }` par message réussi. Les délais des lots se mesurent au temps réel, même si l'horloge du nœud est figée en mode test ; `processed_at` prend l'heure du nœud.
+  - **IA simulée (`worker/ia-simulee.js`) :** même contrat que l'appel réel : un lot `[{ n, texte }]` donne la réponse brute et le modèle. Elle renvoie une réponse au format de la charte §3, déterministe (quelques mots choisissent l'émotion, l'empreinte SHA-256 du texte fait le reste). `model_requested` et `model_used` valent `simulee`. Avec `IA_MODE=reelle`, le worker n'écrit rien tant que A2b n'est pas fait.
+  - **N9 (`node/ecoute.js`) :** si `listen` échoue avec `EADDRNOTAVAIL`, l'adresse Tailscale n'est pas encore là : nouvel essai toutes les 5 s, avec un avertissement dans la console. Toute autre erreur (port déjà pris, droits) fait quitter le nœud, et le lanceur le relance.
+  - **`TEST_CHAINE` :** la chaîne de test est écrite dans `DB_PATH`. Une base qui commence déjà par cette chaîne est gardée, par exemple quand le lanceur relance le nœud. Toute autre base est refusée avec un message qui dit quel fichier supprimer : le code n'efface jamais une base tout seul.
+- **Pourquoi :**
+  - La vérification de la réponse est la même pour l'IA simulée et pour l'IA réelle. A2b n'aura donc qu'à remplacer la fonction d'appel ; tout ce qui la suit est déjà testé (11 tests, dont la fourche).
+  - Une IA simulée déterministe et différente des valeurs locales rend la solidification visible à l'écran (bible DA §6) sans consommer de quota.
+  - Attendre 5 s dans le nœud est plus court et plus clair que quitter et attendre le lanceur, dont le délai monte jusqu'à 30 s.
+  - Écrire la chaîne de test dans le fichier permet de tester l'application et le worker en mode test, ce que demandait T4.
+- **Écarté :**
+  - Une base à part pour le worker : il faudrait joindre deux fichiers, et la reconstruction de l'œuvre veut « chaîne + `ai_results` » ensemble (dossier §4).
+  - Écrire des valeurs simulées sur la chaîne réelle : ce seraient de fausses traces de l'IA.
+  - Effacer la base en mode test : on risquerait de perdre une base de démonstration.
+  - Pour N9, attendre l'adresse en interrogeant `os.networkInterfaces()` : c'est plus de code, et l'erreur de `listen` dit déjà la même chose.
+- **Limites :** les échecs ne sont pas repris (A4) ; il n'y a ni nouvel essai ni gestion des 429 (A3), ni compteur journalier (A2b). La base a maintenant deux écrivains, le nœud et le worker. Cela reste sûr avec WAL et `busy_timeout` à 5 s, et chaque écriture du worker est une transaction courte (dossier §4).
+
 ### D-041 · Serveur de l'application : Express 5, lecture de la base du nœud, SSE avec reprise par `Last-Event-ID`
 - **Date :** 2026-12-07
 - **Contexte :** P1 (issue #38). La page sur `127.0.0.1:3000` doit montrer la chaîne et ses changements en direct, sans que le navigateur lise la base ni parle au nœud (dossier §2 et §4).

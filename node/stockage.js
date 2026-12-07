@@ -2,7 +2,7 @@
 // d'attente sur disque »).
 //
 // Un fichier par chaîne (DB_PATH, D-036), partagé par les trois processus : le nœud écrit `blocks`,
-// `messages`, `node_state` et `events` ; le serveur de l'application lit, le worker IA ajoutera ses tables.
+// `messages`, `node_state` et `events` ; le worker IA écrit `ai_results` (et des `events`) ; l'application lit.
 // Ce module ne valide rien : la validité (N3) se vérifie AVANT d'appeler `ajouterBloc` ou `ajouterEnFile`.
 // Il refuse seulement ce qui casserait la base (un bloc qui ne suit pas la tête, un mauvais bloc zéro).
 // L'heure arrive toujours en paramètre (horloge injectable, N1) : jamais de Date.now() ici.
@@ -76,19 +76,39 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 2 · trace de l'IA (A2a, dossier §4, spec §9) : une ligne par tentative, rattachée à l'id du message.
+  // `values` est vide (NULL) si la tentative a échoué ; `block_index` suit le message après une fourche (I1).
+  `
+  CREATE TABLE ai_results (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id      TEXT    NOT NULL,
+    block_index     INTEGER,
+    model_requested TEXT    NOT NULL,
+    model_used      TEXT,
+    "values"        TEXT,
+    status          TEXT    NOT NULL CHECK (status IN ('ok', 'timeout', 'invalid_format', 'refused')),
+    processed_at    INTEGER NOT NULL,
+    prompt_version  TEXT    NOT NULL,
+    raw_response    TEXT,
+    CHECK ((status = 'ok') = ("values" IS NOT NULL))
+  );
+  CREATE INDEX ai_results_message ON ai_results (message_id);
+  -- Un message ne passe qu'une fois AVEC SUCCÈS par l'IA (dossier §5).
+  CREATE UNIQUE INDEX ai_results_ok ON ai_results (message_id) WHERE status = 'ok';
+  `,
 ];
 
+// Transaction IMMEDIATE : le nœud et le worker peuvent ouvrir la base au même moment ; le second attend
+// le verrou (busy_timeout) puis relit la version au lieu de rejouer une migration déjà faite.
 function migrer(db) {
-  const version = db.pragma('user_version', { simple: true });
-  if (version > MIGRATIONS.length) {
-    throw new Error(`base en version ${version}, ce code ne connaît que ${MIGRATIONS.length} : code trop ancien ?`);
-  }
-  for (let v = version; v < MIGRATIONS.length; v++) {
-    db.transaction(() => {
-      db.exec(MIGRATIONS[v]);
-      db.pragma(`user_version = ${v + 1}`);
-    })();
-  }
+  db.transaction(() => {
+    const version = db.pragma('user_version', { simple: true });
+    if (version > MIGRATIONS.length) {
+      throw new Error(`base en version ${version}, ce code ne connaît que ${MIGRATIONS.length} : code trop ancien ?`);
+    }
+    for (let v = version; v < MIGRATIONS.length; v++) db.exec(MIGRATIONS[v]);
+    if (version < MIGRATIONS.length) db.pragma(`user_version = ${MIGRATIONS.length}`);
+  }).immediate();
 }
 
 // Les objets de la spec, champs dans l'ordre de 2.1 et 2.2 : GET /blocks renvoie exactement ce qui a été reçu.
@@ -138,6 +158,7 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
     sortirDesBlocs: db.prepare(`UPDATE messages SET block_index = NULL, position = NULL, state = 'remis_en_attente'
       WHERE block_index >= ? RETURNING id`),
     supprimerBlocs: db.prepare('DELETE FROM blocks WHERE idx >= ?'),
+    suivreIA: db.prepare('UPDATE ai_results SET block_index = ? WHERE message_id = ?'),
     confirmer: db.prepare(`UPDATE messages SET state = 'confirme' WHERE block_index <= ? AND state = 'dans_un_bloc' RETURNING id`),
     retirer: db.prepare('DELETE FROM messages WHERE id = ? AND block_index IS NULL'),
     lireEtat: db.prepare('SELECT value FROM node_state WHERE key = ?'),
@@ -189,6 +210,7 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
     r.insererBloc.run(bloc);
     bloc.messages.forEach((m, position) => {
       r.placerMessage.run({ ...m, block_index: bloc.index, position, received_at: heure });
+      r.suivreIA.run(bloc.index, m.id); // les valeurs de l'IA suivent le message dans son nouveau bloc (spec §9, I1)
       evenement('message_state', { id: m.id, state: ETATS.DANS_UN_BLOC, block_index: bloc.index }, heure);
     });
   }
@@ -203,7 +225,10 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
     for (const b of blocs) ecrireBloc(b, heure);
     // Ceux qui ne sont pas revenus dans un bloc restent dans la file (spec 5.2, dossier §3 étape 9).
     const remis = sortis.filter((id) => r.message.get(id).block_index === null);
-    for (const id of remis) evenement('message_state', { id, state: ETATS.REMIS_EN_ATTENTE }, heure);
+    for (const id of remis) {
+      r.suivreIA.run(null, id); // plus dans un bloc : la position dans l'œuvre se relira dans la chaîne
+      evenement('message_state', { id, state: ETATS.REMIS_EN_ATTENTE }, heure);
+    }
     evenement('chain_reorganized', { depuis }, heure);
     return remis;
   });

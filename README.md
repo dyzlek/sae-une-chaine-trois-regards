@@ -93,7 +93,7 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 
 - `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
 - **Page (P1, D-041) :** `http://127.0.0.1:3000`. Elle montre l'état du nœud, les messages de la chaîne et les événements en direct (SSE `/api/evenements`, reprise par `Last-Event-ID`). L'API de la page : `/api/etat`, `/api/chaine?depuis=`, `/api/messages/:id`, `POST /api/messages` (transmis au nœud).
-- **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` charge une chaîne de `tests/vectors/chaines.json` au démarrage. Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
+- **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` écrit une chaîne de `tests/vectors/chaines.json` dans `DB_PATH` au démarrage (base vide ; une base qui commence déjà par cette chaîne est gardée, toute autre est refusée : supprimer le fichier ou changer `DB_PATH`). Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
 - Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-036).
 - **Le nœud (N2 à N7, D-040) :** `node/index.js` écoute l'API de la spec sur `HOST_NODE:8080`, produit à son créneau et sonde ses pairs toutes les 10 s. Code : `crypto.js` (N2), `validite.js` (N3), `stockage.js` (N4), `serveur.js` (N5), `noeud.js` (N5 à N7), `reseau.js` (client vers les pairs), `cles.js` (clés de la chaîne).
 - **Trois nœuds sur un seul PC** (chaîne d'essai, spec 6.1) : un terminal par nœud, par exemple pour `noeud-a` :
@@ -103,6 +103,8 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
   ```
 
   puis `noeud-b` sur `127.0.0.2` et `noeud-c` sur `127.0.0.3` (chacun avec les deux autres dans `PEERS`). Vérifier : `curl http://127.0.0.2:8080/api/v1/status`.
+- **Le worker IA (A2a, D-042) :** `worker/index.js` lit `DB_PATH`, envoie les messages des blocs par lots à l'IA **simulée** (`IA_MODE=simulee`, sans réseau ni quota) et écrit `ai_results` et les événements `values_ready`. Pour voir les valeurs arriver tout de suite en test : `IA_BATCH_WAIT=0` et `IA_MIN_INTERVAL=0`. Avec `IA_MODE=reelle`, il n'écrit rien tant que A2b n'est pas fait.
+- **Tailscale pas encore connecté :** le nœud réessaie d'écouter sur `HOST_NODE` toutes les 5 s (N9) au lieu de quitter.
 - **Chaîne réelle :** les clés publiques des trois nœuds vont dans `node/cles-reelles.json` (publiques, dans Git) ; tant qu'une manque, `CHAINE=reelle` refuse de démarrer.
 
 ## Règles de sécurité

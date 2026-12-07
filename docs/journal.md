@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · A2a, N9 et la chaîne de test dans `DB_PATH` (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **PR #73 (P1 de Nicolas)** fusionnée : `main` à jour.
+- **Correctif :** avec `TEST_CHAINE`, la chaîne de test est maintenant écrite dans `DB_PATH` au lieu de la mémoire, donc l'application et le worker la voient. Une autre base n'est jamais effacée, elle est refusée avec un message clair.
+- **A2a (`worker/`) :** table `ai_results` (migration 2), worker par lots (10 au plus, 45 s, 30 s entre deux requêtes), vérification des réponses selon la charte §2, IA simulée déterministe, événement `values_ready`. Essai réel : nœud lancé avec `TEST_CHAINE=chaine-12`, puis worker sur le même fichier → 12 lignes `ok` et 12 `values_ready`.
+- **N9 (`node/ecoute.js`) :** si l'IP Tailscale n'est pas encore là, nouvel essai toutes les 5 s (vérifié avec `HOST_NODE=192.0.2.1`).
+- `npm test` : 157 réussis, 5 sautés, 0 échec.
+
+**Reste :** A2b (appel OpenRouter réel, S2) ; A3, A4 et A5 ; les clés publiques de `noeud-a` et `noeud-b` ; T2 mercredi ; Nicolas : environnement S49 (#67, #68) et T7 (#61).
+**Décisions :** `D-042`.
+
 ### 2026-12-07 · S50 · P1 : serveur de l'application (issue #38, Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **`app/serveur.js` + `app/server.js` :** Express 5.3.0 sur `127.0.0.1:3000`. Il lit la base du nœud sans y écrire : `/api/etat`, `/api/chaine`, `/api/messages/:id`. `POST /api/messages` est transmis à l'API interne du nœud (N8) et renvoie `503` si le nœud ne répond pas.
