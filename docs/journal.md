@@ -13,6 +13,14 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · Premier essai à deux avec noeud-b sur Tailscale, T4 sans l'œuvre (Dylan, avec Claude Code)
+**Aujourd'hui (fin d'après-midi) :**
+- **T2, B-C :** noeud-c et noeud-b s'échangent blocs et messages dans les deux sens sur la chaîne d'essai (hauteur 3, même tête). Notre message avec accents et 🌙 arrive intact dans le bloc 3 de noeud-b. Le message vide envoyé exprès par noeud-b est bien refusé (`400 MESSAGE_FORMAT`). Détail sur #56.
+- **T4 sans l'œuvre :** page → API interne (N8) → bloc de noeud-b → worker (IA simulée, `values_ready`) → « confirmé » dans la page sans recharger. Détail sur #58.
+- **Horloge :** noeud-b était à 7,3 s en début d'après-midi (noeud-c a cessé de produire, comme prévu par la condition 8), puis à environ -0,25 s.
+
+**Blocages :** noeud-a pas encore sur Tailscale (A-B et A-C restent à faire avant mercredi matin) ; chez noeud-b, un « à » perdu avant signature (U+FFFD dans leur bloc 1) ; polices de `app/fonts/` toujours absentes (500).
+
 ### 2026-12-07 · S50 · Journal des pairs, double signature, A3 à A5 et P4 en avance (Dylan, avec Claude Code)
 **Aujourd'hui (après-midi) :**
 - **S49 fermée de mon côté :** #66 (environnement) et #68 (machine du nœud : veille coupée, Windows Update suspendu jusqu'au 14/12, horloge à -0,15 s) ; fiche T7 remplie à l'aveugle et commitée.
