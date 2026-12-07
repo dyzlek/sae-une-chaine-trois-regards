@@ -23,9 +23,12 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - **`.env`** est créé depuis `.env.example` ; il est ignoré par Git.
 - **Node** 26.13 et `better-sqlite3` 13.2.0 étaient déjà en place.
 
+- **Tailscale :** le poste a rejoint le tailnet de la SAÉ sous le nom `sae-nicolas` (100.99.51.51), dans un second profil (`tailscale login`, le profil perso reste disponible avec `tailscale switch`). `tailscale status` liste `noeud-c`, `noeud-b` et `noeud-b-secours` ; `noeud-c` répond au ping en 70 ms par le relais de Paris.
+- **Horloge :** le PC avance de 1,46 s par rapport à `time.windows.com`, au-delà de notre tolérance d'1 s.
+
 **Reste pour fermer #67 (à faire par Nicolas) :**
-- Tailscale tourne sous le compte personnel : il faut rejoindre le tailnet de la SAÉ avec la clé d'accès, puis vérifier que `tailscale status` liste les autres machines.
 - Mettre la clé OpenRouter dans `.env`.
+- Remettre l'horloge à l'heure (droits administrateur), puis remesurer.
 - Relire les sections 2, 3 et 6 de la spec v1.1.
 
 ### 2026-12-07 · S50 · A2a, N9 et la chaîne de test dans `DB_PATH` (Dylan, avec Claude Code)

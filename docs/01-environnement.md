@@ -62,4 +62,4 @@ $lo=[double]::MinValue; $hi=[double]::MaxValue; foreach($u in 'https://www.googl
 | Personne | Tailscale OK | OpenRouter OK | Node 24 + better-sqlite3 | Horloge | Hostname |
 |---|---|---|---|---|---|
 | Dylan (fait tourner le nœud, dossier §10) | ☑ sur le tailnet SAÉ (« MMI SAE ») le 07/12, nommé `noeud-c` (100.74.180.17) ; `noeud-b` visible, `noeud-a` pas encore connecté ; profil perso gardé (`tailscale switch`) | ☑ (vérifié le 23/11, D-019 ; quota et ernie revérifiés le 04/12) | ☑ (04/12) | ☑ +0,34 à 0,51 s le 07/12, à remesurer à chaque séance | `noeud-c` |
-| Nicolas | ☐ | ☐ | ☐ | ☐ | `sae-nicolas` |
+| Nicolas | ☑ sur le tailnet SAÉ (« MMI SAE ») le 07/12, nommé `sae-nicolas` (100.99.51.51) ; `noeud-c`, `noeud-b` et `noeud-b-secours` visibles, `noeud-c` répond au ping (relais Paris, 70 ms) ; profil perso gardé (`tailscale switch`) | ☐ `.env` créé, clé à ajouter | ☑ Node 26.13, `better-sqlite3` 13.2.0, `three` 0.187.0 (07/12) | ☒ **+1,46 s** le 07/12 (au-delà de la tolérance d'1 s) : à corriger | `sae-nicolas` |
