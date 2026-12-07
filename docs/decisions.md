@@ -14,6 +14,24 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-046 · T5 répété avec trois vrais processus sur un seul PC, et une horloge fictive commune
+- **Date :** 2026-12-07
+- **Contexte :** T5 (issue #59) : fourche provoquée, arrêt du worker pendant un créneau, redémarrage des trois nœuds. Les tests de `node/reseau-trois.test.js` couvrent déjà ces cas dans un seul processus, avec une horloge injectée. Il manquait la preuve avec de vrais processus, de vraies bases SQLite et un worker séparé, avant de dépendre des deux autres binômes.
+- **Décision :**
+  - `npm run repetition-t5` (`scripts/repetition-t5.js`) lance trois `node/index.js` sur `127.0.0.1` à `.3` (chaîne d'essai, spec 6.1) et le worker de `noeud-c` (IA simulée). Il vérifie seize points en lisant `/status` et les bases, puis arrête tout.
+  - **La fourche vient des vecteurs** (`fourche-petite` pour `noeud-a`, `fourche-grande` pour `noeud-c`, le bloc zéro seul pour `noeud-b`), par `TEST_CHAINE`. On ne l'attend donc pas du hasard.
+  - **Une horloge fictive commune :** chaque processus reçoit `TEST_HEURE` = heure réelle − un écart fixe, calculé une fois, avec `TEST_HORLOGE=defile`. Les trois horloges restent alignées à quelques millisecondes près, même lancées à des moments différents, et les blocs datés du 10/12 sont valides.
+  - **Arrêts brutaux** (`kill`, c'est-à-dire `TerminateProcess` sous Windows) pour le worker et les trois nœuds : c'est le pire cas, une coupure de courant.
+- **Pourquoi :**
+  - Une partition réseau ne produit pas de fourche à trois nœuds, car un nœud isolé ne produit pas (spec, cas 21). Charger deux branches est le seul moyen sûr et reproductible d'en obtenir une.
+  - Une horloge réelle rendrait les blocs des vecteurs « dans le futur », donc refusés (borne de 5 s).
+- **Écarté :**
+  - Faire la répétition à la main, avec trois terminaux : non reproductible, et elle se refait mal la veille de l'oral.
+  - Un test de `npm test` : environ une minute, des ports fixes et des processus enfants. On le garde à part, lancé à la demande.
+- **Résultat du 07/12 :** 16 vérifications réussies sur 16, en 53 s ; aucune erreur dans les journaux (`data/t5/journaux/`).
+
+---
+
 ### D-045 · Appel OpenRouter réel (A2b) : erreurs rangées dans les codes du worker, prompt vérifié contre la charte ; le modèle de D-029 n'est plus gratuit
 - **Date :** 2026-12-07
 - **Contexte :** A2b (issue #34), avancée avant la jonction : avec `IA_MODE=reelle`, le worker n'écrivait rien, donc l'œuvre de la chaîne réelle serait restée sur ses valeurs locales le 10/12. Le reste du worker (lots, A3, A4, A5) était déjà fait (D-042, D-043).
