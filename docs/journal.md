@@ -87,6 +87,9 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 **Reste :** partager le lien de `tests/vectors/` aux six sur Discord.
 **Décisions :** `D-033`.
 
+### 2026-11-27 · S48 · C10 : 4 PDF déposés sur Moodle (issue #6, Nicolas)
+**Aujourd'hui :** **4 PDF déposés sur Moodle à 15h40** : dossier de binôme (v0.15), charte éditoriale (v1.5), bible DA (v1.6), backlog et plan S50 / S2 (v2.1). Heure lue sur l'accusé de dépôt Moodle (« 27 novembre 2026, 15:40 ») ; ligne ajoutée au journal le 07/12. Les PDF restent hors de Git (`rendus-s48/`, images sous droits dans la bible).
+
 ### 2026-11-27 · S48 · Réponse des enseignants sur le point O6 (Dylan)
 **Aujourd'hui :** question C14 posée : l'équipe enseignante **accepte** qu'on écrive en S49 le script qui calcule nos vecteurs de test (empreintes SHA-256, signatures Ed25519).
 **Décisions :** nos cas (vecteurs 30, 32, 36, cas 20 et 23 mis à jour, C13) sont déposés aux six le **vendredi 04/12**, comme le prévoit la spec v1.1, au lieu du lundi 07/12. C14 fermée (#22), échéance de C13 avancée (#21).
