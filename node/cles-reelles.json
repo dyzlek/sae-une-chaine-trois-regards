@@ -1,0 +1,8 @@
+{
+  "note": "Clés PUBLIQUES réelles des trois nœuds (spec 2.3.1, 6.1, point O3). Publiques : elles vont dans Git. Une clé manquante empêche le démarrage avec CHAINE=reelle. Comparer caractère par caractère avec les deux autres binômes le jour J (spec 10.3, étape 7).",
+  "cles": {
+    "noeud-a": null,
+    "noeud-b": null,
+    "noeud-c": "e8uSmPno4YX3V3zDqtq1R+rq+HZz9DB3T6eUPRpBEro="
+  }
+}

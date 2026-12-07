@@ -22,6 +22,18 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - **Essai dans le navigateur :** base chargée de `chaine-12` et un bloc ajouté toutes les 4 s ; les blocs 8 à 10 apparaissent sans recharger la page.
 
 **Reste :** déposer les polices Bricolage Grotesque et Recursive dans `app/fonts/` (D-028) ; en attendant, la page utilise celles du système. Pour le `POST` réel, il faut l'API interne du nœud (N8).
+**Décisions :** `D-041` (d'abord numérotée `D-040` sur la branche ; renumérotée à la fusion, `D-040` étant la décision du nœud déjà sur `main`).
+
+### 2026-12-07 · S50 · N5, N6 et N7 : le nœud tourne (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **N5 (`node/serveur.js`) :** les 5 routes de la spec §6.3, ordre des refus de 6.2 (413, 503, 429 avec `Retry-After`, 400, puis 409/422). Tous nos vecteurs « requete » rejoués **par HTTP**, plus les cas 1, 2, 9, 17 et 27 (`node/serveur.test.js`).
+- **N6 et N7 (`node/noeud.js`) :** production par créneau (conditions 1 à 8 de 4.2, auto-vérification B2), message signé et envoyé aux pairs, relais des blocs sauf à l'expéditeur, sondage toutes les 10 s avec mesure de l'écart d'horloge, rattrapage et `SYNCING`, fourches (5.1), files des pairs, confirmation (5.3).
+- **Essai à trois nœuds HTTP sur un seul PC** (`node/reseau-trois.test.js`, `127.0.0.1` à `.3`, horloge injectée) : démarrage, production à tour de rôle, nœud coupé puis rattrapé, `409` suivi d'un rattrapage, fourche de même hauteur (cas 15 et 26), horloge à 3 s (condition 8), nœud seul (cas 21), confirmation.
+- **Essai réel :** trois processus `node node/index.js` sur ce PC avec l'horloge du système : bloc 1 produit, même tête sur les trois ; `noeud-c` arrêté, bloc 2 produit à deux ; `noeud-c` relancé rattrape au démarrage.
+- Un test instable trouvé et corrigé : sous Windows, répondre `413` avant d'avoir lu le corps coupait la connexion (`ECONNRESET`) ; le corps est maintenant lu et jeté avant la réponse (0 échec sur 25 lancements).
+- `npm test` : 134 réussis, 5 sautés (scénarios réseau), 0 échec.
+
+**Reste :** N8 (Nicolas) branche l'API interne sur `creerMessage` ; les clés publiques réelles de `noeud-a` et `noeud-b` dans `node/cles-reelles.json` (O3) ; essai par Tailscale avec les autres binômes (T2, mercredi) ; la double signature (8.3) dans les journaux.
 **Décisions :** `D-040`.
 
 ### 2026-12-07 · S50 · N4 en avance + PR #71 (Dylan, avec Claude Code)
