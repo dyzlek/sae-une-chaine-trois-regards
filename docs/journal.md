@@ -23,9 +23,10 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 **Aujourd'hui :**
 - Lien GitHub de notre dépôt déposé sur Moodle (Dylan).
 - **Dépôt commun créé :** [dyzlek/sae501-chaine-commune](https://github.com/dyzlek/sae501-chaine-commune), public, avec la spec v1.1 (`docs/spec.md`), un `CHANGELOG`, nos vecteurs et nos deux scripts (recalcul identique, contrôle Python conforme), un modèle de pull request à trois accords. Les binômes 1 et 2 y déposent leurs cas par pull request.
-- Tailscale : la première tentative avec la clé de la SAÉ a échoué (texte caché collé à la fin de la clé), à refaire.
+- **Tailscale :** le poste est sur le tailnet de la SAÉ sous le nom `noeud-c` (100.74.180.17), après une première tentative refusée (texte caché collé à la fin de la clé). `noeud-b` et `noeud-b-secours` sont visibles, `noeud-a` pas encore.
+- **Dépôt commun annoncé** sur Discord ; collaborateurs : `MaxX-J` ajouté, `withRen` et `hextravagance` invités (en attente).
 
-**Reste :** annoncer le dépôt aux six sur Discord, ajouter les autres membres comme collaborateurs (pseudos GitHub à demander), faire valider par les trois binômes le choix d'un dépôt public (`D-036`).
+**Reste :** les pseudos GitHub du binôme 1 et de Nicolas s'ils manquent, la validation du dépôt public par les trois binômes (`D-036`), puis protéger `main` (pull request obligatoire).
 **Décisions :** `D-036`.
 
 ### 2026-12-07 · S50 · N3 fini (Dylan, avec Claude Code)

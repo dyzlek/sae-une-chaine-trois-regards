@@ -61,5 +61,5 @@ $lo=[double]::MinValue; $hi=[double]::MaxValue; foreach($u in 'https://www.googl
 ## Suivi par personne
 | Personne | Tailscale OK | OpenRouter OK | Node 24 + better-sqlite3 | Horloge | Hostname |
 |---|---|---|---|---|---|
-| Dylan (fait tourner le nœud, dossier §10) | ◐ installé le 04/12 (1.106.4), encore sur le tailnet perso et nommé `laptop-617nmq31` : à passer sur le tailnet SAÉ en `noeud-c` | ☑ (vérifié le 23/11, D-019 ; quota et ernie revérifiés le 04/12) | ☑ (04/12) | ☑ +0,34 à 0,51 s le 07/12, à remesurer à chaque séance | `noeud-c` |
+| Dylan (fait tourner le nœud, dossier §10) | ☑ sur le tailnet SAÉ (« MMI SAE ») le 07/12, nommé `noeud-c` (100.74.180.17) ; `noeud-b` visible, `noeud-a` pas encore connecté ; profil perso gardé (`tailscale switch`) | ☑ (vérifié le 23/11, D-019 ; quota et ernie revérifiés le 04/12) | ☑ (04/12) | ☑ +0,34 à 0,51 s le 07/12, à remesurer à chaque séance | `noeud-c` |
 | Nicolas | ☐ | ☐ | ☐ | ☐ | `sae-nicolas` |
