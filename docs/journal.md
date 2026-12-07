@@ -25,9 +25,10 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 - **Tailscale :** le poste a rejoint le tailnet de la SAÉ sous le nom `sae-nicolas` (100.99.51.51), dans un second profil (`tailscale login`, le profil perso reste disponible avec `tailscale switch`). `tailscale status` liste `noeud-c`, `noeud-b` et `noeud-b-secours` ; `noeud-c` répond au ping en 70 ms par le relais de Paris.
 - **Horloge :** le PC avance de 1,46 s par rapport à `time.windows.com`, au-delà de notre tolérance d'1 s.
+- **OpenRouter :** compte et clé créés par Nicolas, rangée dans `.env` seulement. La clé a un plafond de crédits à 0 et une date d'expiration après la soutenance. Elle est sur l'offre Free (50 requêtes par jour). `openrouter/free` répond.
+- **Problème trouvé :** `baidu/ernie-5.5-flash-preview:free`, le modèle de D-029, répond `404` « unavailable for free ». Il n'existe plus qu'en version payante. Il faut le remplacer avant A2b et l'étape 4 du T7 ; décision à prendre à deux (voir `01-environnement.md` §2).
 
 **Reste pour fermer #67 (à faire par Nicolas) :**
-- Mettre la clé OpenRouter dans `.env`.
 - Remettre l'horloge à l'heure (droits administrateur), puis remesurer.
 - Relire les sections 2, 3 et 6 de la spec v1.1.
 

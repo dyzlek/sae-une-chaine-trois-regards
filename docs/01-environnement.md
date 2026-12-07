@@ -30,6 +30,8 @@ Règles : modèles **gratuits** uniquement ; `openrouter/free` accepté si on **
 
 **Modèle (04/12).** `baidu/ernie-5.5-flash-preview:free` (D-029) est toujours dans la liste des 12 modèles gratuits et répond : 2 à 3 s sur une requête courte. Un premier appel à froid a pris 31 s, et avec `max_tokens` à 20 la réponse était vide : ernie dépense d'abord des jetons de raisonnement (53 à 123 ici). Ne jamais mettre `max_tokens` trop bas.
 
+**Modèle (07/12) : ernie n'est plus gratuit.** Avec la clé de Nicolas, `baidu/ernie-5.5-flash-preview:free` répond `404` « This model is unavailable for free », et propose la version payante (interdite). Il n'est plus dans la liste des modèles `:free` (11 ce jour-là). `openrouter/free` répond toujours. D-029 est donc à revoir avant A2b et l'étape 4 du T7 : choisir un autre modèle gratuit, ou `openrouter/free` en enregistrant le modèle qui a répondu.
+
 ## 3. Node.js et SQLite
 - [x] Node.js 24 (24.14.1 sur le poste de Dylan, npm 11.11)
 - [x] `npm install better-sqlite3` sous Windows : version 13.2.0 avec SQLite 3.54.1, binaire précompilé, aucun outil de compilation à installer. Les emojis et les accents sont relus à l'identique (vérifié le 04/12).
@@ -62,4 +64,4 @@ $lo=[double]::MinValue; $hi=[double]::MaxValue; foreach($u in 'https://www.googl
 | Personne | Tailscale OK | OpenRouter OK | Node 24 + better-sqlite3 | Horloge | Hostname |
 |---|---|---|---|---|---|
 | Dylan (fait tourner le nœud, dossier §10) | ☑ sur le tailnet SAÉ (« MMI SAE ») le 07/12, nommé `noeud-c` (100.74.180.17) ; `noeud-b` visible, `noeud-a` pas encore connecté ; profil perso gardé (`tailscale switch`) | ☑ (vérifié le 23/11, D-019 ; quota et ernie revérifiés le 04/12) | ☑ (04/12) | ☑ +0,34 à 0,51 s le 07/12, à remesurer à chaque séance | `noeud-c` |
-| Nicolas | ☑ sur le tailnet SAÉ (« MMI SAE ») le 07/12, nommé `sae-nicolas` (100.99.51.51) ; `noeud-c`, `noeud-b` et `noeud-b-secours` visibles, `noeud-c` répond au ping (relais Paris, 70 ms) ; profil perso gardé (`tailscale switch`) | ☐ `.env` créé, clé à ajouter | ☑ Node 26.13, `better-sqlite3` 13.2.0, `three` 0.187.0 (07/12) | ☒ **+1,46 s** le 07/12 (au-delà de la tolérance d'1 s) : à corriger | `sae-nicolas` |
+| Nicolas | ☑ sur le tailnet SAÉ (« MMI SAE ») le 07/12, nommé `sae-nicolas` (100.99.51.51) ; `noeud-c`, `noeud-b` et `noeud-b-secours` visibles, `noeud-c` répond au ping (relais Paris, 70 ms) ; profil perso gardé (`tailscale switch`) | ☑ compte et clé le 07/12 (plafond de crédits 0, offre Free, quota 50/50) ; `openrouter/free` répond (`recursive/flint-v1.1:free`) ; ernie gratuit **refusé** (§2) | ☑ Node 26.13, `better-sqlite3` 13.2.0, `three` 0.187.0 (07/12) | ☒ **+1,46 s** le 07/12 (au-delà de la tolérance d'1 s) : à corriger | `sae-nicolas` |
