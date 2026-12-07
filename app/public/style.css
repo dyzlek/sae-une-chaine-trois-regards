@@ -100,6 +100,37 @@ main {
 
 .alerte { color: var(--corail); }
 
+/* ---------- O1 · Scène 3D plein écran, sous tous les panneaux (bible §8.1) ---------- */
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  touch-action: none; /* le doigt fait tourner l'île au lieu de faire défiler la page */
+}
+.scene[hidden] { display: none; }
+.entete, main { position: relative; z-index: 1; }
+
+/* Rappel qu'on regarde une base de test (?base=…) et non la chaîne. */
+.etiquette-base {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 1;
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--panneau);
+  border: 1px solid var(--ecume);
+  border-radius: 2px;
+  color: var(--embruns);
+}
+@media (max-width: 639px) {
+  /* Téléphone : la console occupe le bas ; l'étiquette passe en tête de page, au-dessus de l'en-tête. */
+  .etiquette-base { position: relative; left: auto; bottom: auto; display: inline-block; margin: 8px 16px 0; }
+}
+
 /* ---------- P2 · Écran d'écriture (bible §8.1 et §8.2) ----------
    Console en bas au centre (en bas, pleine largeur sur téléphone), par-dessus la page et la future scène 3D.
    Angles nets (0–2 px), filets fins, flou d'arrière-plan : « cartel d'exposition », pas une boîte « SaaS ». */

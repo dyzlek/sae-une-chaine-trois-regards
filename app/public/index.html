@@ -6,8 +6,21 @@
   <title>Terre commune · noeud-c</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <!-- O1 · Three.js servi en local par le serveur de l'application (D-024, D-050) : ni CDN ni build. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/addons/"
+    }
+  }
+  </script>
 </head>
 <body>
+  <!-- O1 · Scène 3D de l'œuvre, plein écran sous tous les panneaux (bible §8.1). -->
+  <canvas id="scene" class="scene" aria-hidden="true"></canvas>
+  <p class="etiquette-base donnee" id="etiquette-base" hidden></p>
+
   <header class="panneau entete">
     <h1>Terre commune</h1>
     <p class="sous-titre">Une chaîne, trois regards · <span class="donnee" id="noeud">noeud-c</span></p>
@@ -76,5 +89,9 @@
   </div>
 
   <script type="module" src="/app.js"></script>
+  <script type="module">
+    import { demarrerOeuvre } from '/oeuvre/index.js';
+    demarrerOeuvre().catch((e) => console.error('Œuvre :', e));
+  </script>
 </body>
 </html>

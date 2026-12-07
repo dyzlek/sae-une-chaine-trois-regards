@@ -14,6 +14,51 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-050 · Scène de l'œuvre (O1) : Three.js servi depuis `node_modules`, calculs sans rendu dans des modules à part, trois bases de test tirées par Mulberry32
+- **Date :** 2026-12-07 · O1 (Nicolas, avec Claude Code)
+- **Contexte :** D-024 impose Three.js par `importmap`, sans CDN ni build. La bible §6.1 et §6.4 fixe le bassin, la grille de 48 × 48 sommets, Mulberry32, `ImprovedNoise`, le fBM et l'état initial. Le backlog demande trois bases de test (vide, 10 et 300 messages), qui serviront aussi à O2 et T6.
+- **Décision :**
+  - **Three.js servi par le serveur de l'application** depuis le paquet `three` (0.187.0, déjà dans `package.json`). Deux dossiers seulement sont exposés : `build/` sous `/vendor/three/build/` et `examples/jsm/` sous `/vendor/three/addons/`. L'`importmap` de la page y renvoie `three` et `three/addons/`.
+  - **Le calcul est séparé du rendu**, dans `app/public/oeuvre/` :
+    - `alea.js` : Mulberry32, graine tirée de l'`id`, `smoothstep` ;
+    - `terrain.js` : grille, bruit, état initial, règle des biomes, `% de terre` ;
+    - `bases-test.js` : les trois bases ;
+    - `scene.js` : le dessin seulement ;
+    - `index.js` : le démarrage.
+
+    Les trois premiers modules n'utilisent ni le DOM ni WebGL. Ils tournent tels quels dans Node, ce qui permet `tests/oeuvre.test.js` et, plus tard, l'empreinte de T6.
+  - **Bases de test générées et non stockées :** `genererBase(0 | 10 | 300)` fabrique des messages de la forme de `/api/chaine`, avec une graine fixe. Les 10 premiers messages de la base 300 sont ceux de la base 10. Chaque base contient au moins un message masqué et 3 messages encore en prévision (`local`). Dans le navigateur : `?base=vide`, `?base=10` ou `?base=300`, avec une étiquette « Base de test » pour ne pas confondre avec la chaîne. Sans paramètre, la page lit la vraie chaîne.
+  - **Choix de rendu que la bible ne fixe pas**, repris de l'esquisse 1 (bible §7) :
+    - caméra en `(0 ; 13,5 ; 31)`, champ de 36°, visée sur `(0 ; 0,4 ; 0)` ;
+    - ciel et lumière d'aube ;
+    - échelle verticale de 1,48 ;
+    - mer d'opacité 0,74.
+
+    En plus :
+    - `OrbitControls` sans déplacement latéral, entre 12 et 70 unités, sans jamais passer sous l'eau ;
+    - sur un écran en hauteur, la caméra recule pour garder tout le bassin, et l'image remonte d'un quart d'écran (`setViewOffset`) pour que l'île reste au-dessus de la console ;
+    - les vagues sont calculées dans le shader de la mer (trois houles, amplitude `0,08 + 0,45 × energie_moy_5`, avec `energie` à 0 tant qu'O6 n'est pas fait) ;
+    - un fond marin à la hauteur du bord du bassin cache son contour carré.
+  - **Couleur sous l'eau adoucie :** la règle de la bible §6.2 décide toujours du biome. À l'affichage seulement, Abysse et Lagon se fondent autour de `h = −0,5`. Avec une coupure nette, la grille de 0,77 unité dessinait des marches sur le haut-fond central.
+- **Pourquoi :**
+  - Servir le paquet évite de copier les fichiers de Three.js dans le dépôt, et la version reste celle de `package.json`.
+  - Des calculs sans rendu peuvent être testés et comparés d'une machine à l'autre (T6). La scène ne décide d'aucune forme.
+  - Des bases générées n'ont besoin ni de nœud, ni d'IA, ni de signatures valides, et elles sont identiques à chaque chargement.
+- **Écarté :**
+  - Copier `three.module.js` dans `app/public/` : deux versions possibles, et des fichiers lourds dans Git.
+  - Exposer tout `node_modules/three` : seuls `build/` et les addons servent.
+  - Des bases SQLite signées via `TEST_CHAINE` : il faudrait 300 messages signés par les trois nœuds. Cela reste possible pour T6 si une base réelle est nécessaire.
+  - Animer les vagues en JavaScript, sommet par sommet : la carte graphique le fait sans coût pour le processeur.
+- **En passant :** un fichier absent dans `/fonts/` ou `/vendor/three/` renvoyait 500. Il renvoie maintenant 404, comme les autres routes inconnues.
+- **Vérifié dans le navigateur :**
+  - les trois bases : étiquette, 300 messages dont 12 masqués et 3 locaux ;
+  - rotation et zoom ;
+  - affichage sur téléphone ;
+  - environ 100 images par seconde avec la base 300 (scène initiale) ;
+  - aucune erreur dans la console.
+
+  Captures dans `docs/captures/o1/`. En O1, les trois bases donnent la même image (état initial) : elles ne se distingueront qu'avec O2.
+
 ### D-049 · Écran d'écriture (P2) : une console fixée en bas, dans un module à part ; le nœud décide de tout
 - **Date :** 2026-12-07 · P2 faite par Dylan (prévue pour Nicolas, qui garde O1 à O4 et la scène 3D)
 - **Contexte :** bible DA §8.1 et §8.2 (grille, console, bouton, avertissement, ligne de journal, pastilles), charte §1 (consigne, phrases d'exemple) et §4.1 (refus et détresse). L'API interne N8 renvoie déjà chaque refus avec le texte de la charte.

@@ -13,6 +13,19 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · O1 : scène Three.js et trois bases de test (Nicolas, avec Claude Code)
+**Aujourd'hui (soir, en avance sur le plan du mer. 09/12) :**
+- **O1 (`app/public/oeuvre/`) :**
+  - scène plein écran sous la console : océan d'aube animé, brouillard, une lumière d'hémisphère et un soleil, `OrbitControls` ;
+  - terrain de 48 × 48 sommets à l'état initial de la bible §6.1 : tout est sous l'eau, avec un plateau lagon au centre ;
+  - Three.js servi en local par le serveur de l'application (`/vendor/three/`), sans CDN.
+- **Trois bases de test :** `?base=vide`, `?base=10`, `?base=300`. Elles sont générées par Mulberry32, ont la forme de `/api/chaine` et sont identiques à chaque chargement.
+- **Vérifié dans le navigateur :** les trois bases, rotation et zoom, téléphone, environ 100 images par seconde avec la base 300, aucune erreur.
+- `npm test` : 230 réussis, 5 sautés, 0 échec. Nouveau fichier `tests/oeuvre.test.js` : PRNG identique à celui des esquisses, pas de `Math.random`, état initial, biomes, bases.
+
+**Reste :** O2 sculpte le terrain avec les messages (saturation, biomes, `% de terre`) sur ces bases. Les panneaux de P1 cachent encore une partie de la scène sur écran large : à revoir avec le cartouche de la bible §8.1.
+**Décisions :** `D-050`.
+
 ### 2026-12-07 · S50 · P2 : écran d'écriture ; noeud-a a rejoint la chaîne d'essai (Dylan, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **P2 (`app/public/ecrire.js`) :** console d'écriture en bas de la page (bible §8.1 et §8.2) :
