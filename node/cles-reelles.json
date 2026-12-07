@@ -1,8 +1,11 @@
 {
   "note": "Clés PUBLIQUES réelles des trois nœuds (spec 2.3.1, 6.1, point O3). Publiques : elles vont dans Git. Une clé manquante empêche le démarrage avec CHAINE=reelle. Comparer caractère par caractère avec les deux autres binômes le jour J (spec 10.3, étape 7).",
+  "source": "Discord de la SAÉ, 07/12/2026 : noeud-a publiée par Al Amine (binôme 1), noeud-b par Maxens (binôme 2), noeud-c par Dylan (binôme 3). Vérifiées : 32 octets, Base64 canonique, clés Ed25519 valides.",
+  "empreinte_cles": "7606b714074b0818165982801b591a7d56a739d14048100f64e528fa1646586f",
+  "bloc_zero_reel_hash": "440b204e6e00fd97d1d06e95c2691a7334cc239f978fb74558c949dfc987b453",
   "cles": {
-    "noeud-a": null,
-    "noeud-b": null,
+    "noeud-a": "lewpTv0FbTKlsSPwEo88JMKIgubl8NYL/qX5pyPU4vE=",
+    "noeud-b": "B/8Hy2DSj0x7WXTg6swode9+eRWnfLoUaiFVZHzApwY=",
     "noeud-c": "e8uSmPno4YX3V3zDqtq1R+rq+HZz9DB3T6eUPRpBEro="
   }
 }

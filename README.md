@@ -104,8 +104,10 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 
   puis `noeud-b` sur `127.0.0.2` et `noeud-c` sur `127.0.0.3` (chacun avec les deux autres dans `PEERS`). Vérifier : `curl http://127.0.0.2:8080/api/v1/status`.
 - **Le worker IA (A2a, D-042) :** `worker/index.js` lit `DB_PATH`, envoie les messages des blocs par lots à l'IA **simulée** (`IA_MODE=simulee`, sans réseau ni quota) et écrit `ai_results` et les événements `values_ready`. Pour voir les valeurs arriver tout de suite en test : `IA_BATCH_WAIT=0` et `IA_MIN_INTERVAL=0`. Avec `IA_MODE=reelle`, il n'écrit rien tant que A2b n'est pas fait.
+- **Pannes de l'IA (A3 à A5, D-043) :** `IA_PANNE=delai` (ou `hors_format`, `lot_incomplet`, `refus`, `429`, `quota`) fait imiter une panne à l'IA simulée ; un seul nouvel essai par lot, retraitement des échecs le lendemain, export JSON de `ai_results` dans `data/exports/` (toutes les 50 lignes et à l'arrêt du worker).
+- **Pendant la jonction :** la table `peers_log` garde les erreurs échangées avec les pairs, et `double_signatures` les preuves d'un nœud qui signe deux blocs au même créneau (spec 8.3). Les lire : `node -e "const D=require('better-sqlite3');console.table(new D('data/node-essai.db',{readonly:true}).prepare('select * from peers_log order by id desc limit 20').all())"`.
 - **Tailscale pas encore connecté :** le nœud réessaie d'écouter sur `HOST_NODE` toutes les 5 s (N9) au lieu de quitter.
-- **Chaîne réelle :** les clés publiques des trois nœuds vont dans `node/cles-reelles.json` (publiques, dans Git) ; tant qu'une manque, `CHAINE=reelle` refuse de démarrer.
+- **Chaîne réelle :** les clés publiques des trois nœuds sont dans `node/cles-reelles.json` (publiques, dans Git, reçues le 07/12). Bloc zéro réel attendu : `440b204e…c987b453` (empreinte des clés `7606b714…1646586f`) : le comparer avec les deux autres binômes avant jeudi (spec 10.3, étape 7).
 
 ## Règles de sécurité
 

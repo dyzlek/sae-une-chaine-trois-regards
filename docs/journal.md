@@ -13,6 +13,19 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · Journal des pairs, double signature, A3 à A5 et P4 en avance (Dylan, avec Claude Code)
+**Aujourd'hui (après-midi) :**
+- **S49 fermée de mon côté :** #66 (environnement) et #68 (machine du nœud : veille coupée, Windows Update suspendu jusqu'au 14/12, horloge à -0,15 s) ; fiche T7 remplie à l'aveugle et commitée.
+- **Nœud :** table `peers_log` (erreurs échangées avec les pairs, une ligne par passage à « muet » au sondage) et preuves de double signature (spec 8.3, table `double_signatures`), sans rien changer à la validation.
+- **Worker :** A3 (un seul nouvel essai : secours après un délai, rappel du format après une réponse hors format ; 429, refus, quota ; compteur journalier en base ; `IA_PANNE` pour les imiter), A4 (retraitement le lendemain, lot refusé coupé en deux), A5 (export JSON dans `data/exports/`).
+- **P4 :** pastille d'état dans la page (○ ◐ ● ↺), « confirmé » mis en avant ; vérifié dans le navigateur avec une chaîne de test de 12 blocs (blocs 1 à 9 confirmés).
+- `npm test` : 174 réussis, 5 sautés, 0 échec.
+
+- **Clés publiques réelles** des trois nœuds reçues sur Discord et vérifiées (Ed25519 valides) : `node/cles-reelles.json` complet ; bloc zéro réel `440b204e…`, à comparer avec les deux autres binômes.
+
+**Reste :** A2b (appel OpenRouter réel) ; T2 mercredi avec les autres binômes (leurs nœuds ne répondaient pas cet après-midi) ; comparer le bloc zéro réel avec eux ; Nicolas : polices dans `app/fonts/` (le serveur répond 500 au lieu de 404 tant qu'elles manquent).
+**Décisions :** `D-043`.
+
 ### 2026-12-07 · S50 · A2a, N9 et la chaîne de test dans `DB_PATH` (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - **PR #73 (P1 de Nicolas)** fusionnée : `main` à jour.
