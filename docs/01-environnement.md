@@ -32,6 +32,8 @@ Règles : modèles **gratuits** uniquement ; `openrouter/free` accepté si on **
 
 **Modèle (07/12) : ernie n'est plus gratuit.** Avec la clé de Nicolas, `baidu/ernie-5.5-flash-preview:free` répond `404` « This model is unavailable for free », et propose la version payante (interdite). Il n'est plus dans la liste des modèles `:free` (11 ce jour-là). `openrouter/free` répond toujours. D-029 est donc à revoir avant A2b et l'étape 4 du T7 : choisir un autre modèle gratuit, ou `openrouter/free` en enregistrant le modèle qui a répondu.
 
+**Gemma 4 (07/12, choix de Dylan après le retrait d'ernie).** Il est dans la liste gratuite, en deux tailles : `google/gemma-4-31b-it:free` et `google/gemma-4-26b-a4b-it:free`. Avec la clé de Nicolas, 3 appels courts ont tous été refusés en `429` « temporarily rate-limited upstream » : c'est le fournisseur (Google AI Studio) qui est saturé, pas notre quota, qui en était à 1 sur 50. C'est le même `429` que le 27/11. Si on garde Gemma, le worker doit donc vraiment savoir gérer le `429` (A3), ou repasser sur `openrouter/free`.
+
 ## 3. Node.js et SQLite
 - [x] Node.js 24 (24.14.1 sur le poste de Dylan, npm 11.11)
 - [x] `npm install better-sqlite3` sous Windows : version 13.2.0 avec SQLite 3.54.1, binaire précompilé, aucun outil de compilation à installer. Les emojis et les accents sont relus à l'identique (vérifié le 04/12).
