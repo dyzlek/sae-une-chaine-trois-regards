@@ -14,6 +14,38 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-045 · Appel OpenRouter réel (A2b) : erreurs rangées dans les codes du worker, prompt vérifié contre la charte ; le modèle de D-029 n'est plus gratuit
+- **Date :** 2026-12-07
+- **Contexte :** A2b (issue #34), avancée avant la jonction : avec `IA_MODE=reelle`, le worker n'écrivait rien, donc l'œuvre de la chaîne réelle serait restée sur ses valeurs locales le 10/12. Le reste du worker (lots, A3, A4, A5) était déjà fait (D-042, D-043).
+- **Décision :**
+  - `worker/openrouter.js` a le même contrat que l'IA simulée : un lot `[{ n, texte }]` donne `{ texte, modele }`, où `modele` est le champ `model` de la réponse, c'est-à-dire le modèle qui a **réellement** répondu (`model_used`, spec §9).
+  - **Requête :** prompt `p2`, température 0,2, `provider.data_collection: deny` (charte §3 et §4.3). Le délai coupe vraiment la requête (`AbortSignal.timeout`), au lieu de la laisser tourner après l'abandon du worker.
+  - **Erreurs rangées dans les codes du worker (A3) :**
+    - 408 ou délai dépassé → `TIMEOUT` ;
+    - 429 « par jour » et 402 → `QUOTA` ;
+    - autre 429 → `HTTP_429`, avec `Retry-After`, sinon `X-RateLimit-Reset`, sinon 60 s ;
+    - 403, `finish_reason: content_filter` ou `refusal` → `REFUSED` ;
+    - le reste (400, 401, 404, 5xx, `error` dans une réponse 200, corps illisible, réseau coupé) → `RESEAU`, qui passe par le modèle de secours comme un délai dépassé.
+  - **Rappel du format :** pour l'unique nouvel essai après une réponse hors format, une phrase est ajoutée à la fin du message système ; le prompt `p2` reste en tête, donc `prompt_version` ne change pas.
+  - **Le prompt vit dans `worker/prompt.js`**, et un test le compare caractère pour caractère au bloc « Message système » de la charte §3.
+  - **Démarrage :** la clé est vérifiée par `GET /key`, qui ne consomme pas de requête. Sans clé, le worker s'arrête avec le code « configuration invalide » et n'est pas relancé (D-036) ; le nœud et l'application continuent.
+  - **`npm run essai-ia`** vérifie la clé, puis envoie un lot (les trois exemples de la charte) hors de la chaîne. `--cle-seulement` ne consomme rien.
+- **Pourquoi :**
+  - Le worker ne connaît que cinq codes : tout ce qui est propre à OpenRouter reste dans un seul fichier, testable avec un faux `fetch`, sans réseau ni quota (14 tests).
+  - Un 401 ou un 404 rangé en `RESEAU` reçoit un seul nouvel essai, puis les valeurs locales : il ne bloque pas le worker, et le journal en donne la raison.
+- **Écarté :**
+  - Une bibliothèque cliente d'OpenRouter ou d'OpenAI : une seule route, `fetch` suffit, sans dépendance.
+  - `response_format` (JSON imposé) : tous les fournisseurs gratuits ne le prennent pas, et notre lecture (`reponse.js`) accepte déjà le texte autour du JSON.
+- **Constat du 07/12 (environ 8 requêtes) :**
+  - `baidu/ernie-5.5-flash-preview:free` (D-029) **n'est plus gratuit** : OpenRouter répond 404 et ne propose que la version payante.
+  - `recursive/flint-v1.1:free` répond juste, mais en **122 s** pour 3 messages : c'est un modèle qui raisonne (1 842 jetons de réflexion, même avec l'effort réglé sur « faible »).
+  - `openrouter/free` tombe sur `flint` : pas de réponse en 90 s.
+  - `google/gemma-4-31b-it:free` et `gemma-4-26b-a4b-it:free` sont saturés chez Google (429).
+  - `nvidia/nemotron-3.5-lightning:free` exige d'accepter l'entraînement sur nos données, ce que refuse la charte §4.3.
+- **À décider à deux (remplace D-029) :** le modèle fixe, son délai, et s'il faut refaire le test de la charte §3. Tant que rien n'est décidé, `OPENROUTER_MODEL` garde sa valeur par défaut, qui échoue (404) : chaque lot passe alors par le modèle de secours, puis par les valeurs locales.
+
+---
+
 ### D-044 · API interne du nœud : filtre avant signature sans IA, débit par adresse du navigateur, listes hors de Git
 - **Date :** 2026-12-07
 - **Contexte :** N8 (issue #30). Un message écrit dans notre application doit passer le filtre de la charte §4.1 **avant** que le nœud ne le signe, car un message signé ne s'efface jamais (spec §8.1). Le serveur de l'application (P1, D-041) transmet `POST /api/messages` au nœud.

@@ -13,6 +13,14 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · A2b : l'appel OpenRouter réel (Dylan, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **A2b (`worker/openrouter.js`) :** l'appel réel a le même contrat que l'IA simulée. Il enregistre le modèle qui a vraiment répondu et range chaque erreur d'OpenRouter dans les codes du worker (délai, quota, 429, refus, réseau). Le prompt `p2` est dans `worker/prompt.js`, vérifié par un test contre la charte §3. `npm run essai-ia` permet d'essayer hors de la chaîne. 14 tests avec un faux `fetch` ; `npm test` : 202 réussis, 5 sautés, 0 échec.
+- **Vrais appels (environ 8 requêtes) :** notre clé est valide (offre gratuite). Mais `baidu/ernie-5.5-flash-preview:free` (D-029) **n'est plus gratuit**. `flint-v1.1` répond juste en 122 s (il raisonne), les deux `gemma` sont saturés, et `nemotron` exige d'accepter l'entraînement sur nos données.
+
+**Blocages :** choisir à deux un nouveau modèle gratuit, et son délai, avant jeudi (D-045). Sans ce choix, la chaîne réelle n'aura que des valeurs locales.
+**Décisions :** `D-045`.
+
 ### 2026-12-07 · S50 · Premier essai à deux avec noeud-b sur Tailscale, T4 sans l'œuvre (Dylan, avec Claude Code)
 **Aujourd'hui (fin d'après-midi) :**
 - **T2, B-C :** noeud-c et noeud-b s'échangent blocs et messages dans les deux sens sur la chaîne d'essai (hauteur 3, même tête). Notre message avec accents et 🌙 arrive intact dans le bloc 3 de noeud-b. Le message vide envoyé exprès par noeud-b est bien refusé (`400 MESSAGE_FORMAT`). Détail sur #56.

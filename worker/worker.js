@@ -18,9 +18,10 @@
 
 import { ErreurIA, versErreurIA } from './erreur-ia.js';
 import { EXPORT_TOUTES_LES } from './export.js';
+import { VERSION_PROMPT } from './prompt.js';
 import { lireReponse } from './reponse.js';
 
-export const VERSION_PROMPT = 'p2'; // charte §3
+export { VERSION_PROMPT }; // charte §3, défini dans prompt.js
 export const PERIODE_MS = 1000;
 export const DELAI_IA_MS = 20_000; // dossier §5 : « plus de 20 s »
 export const DELAI_SECOURS_MS = 90_000; // openrouter/free peut tomber sur un modèle lent (53 à 71 s mesurés)

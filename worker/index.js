@@ -1,5 +1,5 @@
-// Processus 3 : le worker IA (dossier §2 et §5). IA simulée (A2a), pannes et nouvel essai (A3),
-// retraitement (A4), export JSON (A5) ; à venir : appel OpenRouter réel (A2b).
+// Processus 3 : le worker IA (dossier §2 et §5). IA simulée (A2a) ou appel OpenRouter réel (A2b),
+// pannes et nouvel essai (A3), retraitement (A4), export JSON (A5).
 // Il ne parle jamais au nœud : il lit et écrit SQLite. Son plantage ne touche pas la chaîne.
 
 import { lireConfig } from '../node/config.js';
@@ -8,6 +8,7 @@ import { ouvrirStockage } from '../node/stockage.js';
 import { CODE_CONFIG_INVALIDE } from '../scripts/codes-sortie.js';
 import { exporterResultats } from './export.js';
 import { creerIASimulee, MODELE_SIMULE } from './ia-simulee.js';
+import { creerAppelOpenRouter, verifierCle } from './openrouter.js';
 import { creerWorker } from './worker.js';
 
 let config;
@@ -34,26 +35,42 @@ function exporter() {
 }
 
 let worker = null;
+const commun = { db: stockage.db, reglages: config.ia, horloge, exporter, journal };
 if (config.ia.mode === 'simulee') {
   const panne = config.ia.panne === 'aucune' ? '' : `, panne imitée : ${config.ia.panne}`;
   console.log(`IA simulée : aucun appel réseau, aucun quota OpenRouter consommé${panne}`);
   worker = creerWorker({
-    db: stockage.db,
+    ...commun,
     appeler: creerIASimulee({ panne: config.ia.panne }),
     modeleDemande: MODELE_SIMULE,
     modeleSecours: `${MODELE_SIMULE}-secours`,
-    reglages: config.ia,
-    horloge,
-    exporter,
-    journal,
   });
-  worker.demarrer();
 } else {
-  // IA_MODE=reelle n'est possible que sur la chaîne réelle (config.js). L'appel OpenRouter arrive en A2b :
-  // d'ici là, on n'écrit RIEN (jamais de valeurs simulées sur la chaîne réelle) et l'œuvre garde ses
-  // valeurs locales.
-  console.warn('ATTENTION IA_MODE=reelle : appel OpenRouter pas encore fait (A2b), le worker attend sans rien écrire');
+  // A2b · IA_MODE=reelle n'est possible que sur la chaîne réelle (config.js : la chaîne d'essai ne passe
+  // jamais par l'IA). Sans clé, on s'arrête sans relance (D-036) : le nœud et l'application continuent,
+  // l'œuvre garde ses valeurs locales.
+  if (!config.ia.cleApi) {
+    console.error('IA_MODE=reelle : OPENROUTER_API_KEY manque dans .env (le worker ne démarre pas)');
+    stockage.fermer();
+    process.exit(CODE_CONFIG_INVALIDE);
+  }
+  console.log(
+    `IA réelle : ${config.ia.modele} (secours ${config.ia.secours}), lots de ${config.ia.tailleLot}, ` +
+      `${config.ia.maxParJour} requêtes par jour au plus`,
+  );
+  // Vérifie la clé sans consommer de requête ; un échec ici n'arrête rien (le réseau peut revenir).
+  verifierCle({ cleApi: config.ia.cleApi }).then((v) => {
+    if (v.ok) console.log(`clé OpenRouter valide (${v.gratuit ? 'offre gratuite' : 'offre avec crédits'})`);
+    else console.warn(`ATTENTION clé OpenRouter : ${v.raison}`);
+  });
+  worker = creerWorker({
+    ...commun,
+    appeler: creerAppelOpenRouter({ cleApi: config.ia.cleApi }),
+    modeleDemande: config.ia.modele,
+    modeleSecours: config.ia.secours,
+  });
 }
+worker.demarrer();
 
 const veille = setInterval(() => {}, 60_000);
 
