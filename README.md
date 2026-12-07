@@ -94,6 +94,15 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 - `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
 - **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` charge une chaîne de `tests/vectors/chaines.json` au démarrage. Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
 - Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-036).
+- **Le nœud (N2 à N7, D-040) :** `node/index.js` écoute l'API de la spec sur `HOST_NODE:8080`, produit à son créneau et sonde ses pairs toutes les 10 s. Code : `crypto.js` (N2), `validite.js` (N3), `stockage.js` (N4), `serveur.js` (N5), `noeud.js` (N5 à N7), `reseau.js` (client vers les pairs), `cles.js` (clés de la chaîne).
+- **Trois nœuds sur un seul PC** (chaîne d'essai, spec 6.1) : un terminal par nœud, par exemple pour `noeud-a` :
+
+  ```powershell
+  $env:NODE_ID='noeud-a'; $env:CHAINE='essai'; $env:HOST_NODE='127.0.0.1'; $env:PEERS='noeud-b=127.0.0.2:8080,noeud-c=127.0.0.3:8080'; $env:DB_PATH='data/essai-a.db'; node node/index.js
+  ```
+
+  puis `noeud-b` sur `127.0.0.2` et `noeud-c` sur `127.0.0.3` (chacun avec les deux autres dans `PEERS`). Vérifier : `curl http://127.0.0.2:8080/api/v1/status`.
+- **Chaîne réelle :** les clés publiques des trois nœuds vont dans `node/cles-reelles.json` (publiques, dans Git) ; tant qu'une manque, `CHAINE=reelle` refuse de démarrer.
 
 ## Règles de sécurité
 
