@@ -1,6 +1,7 @@
 # Secrets : jamais dans Git
 .env
 .env.*
+!.env.example
 *.key
 *auth-key*
 secrets/

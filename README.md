@@ -70,9 +70,28 @@ Nœud 25 % · Application 20 % · Direction artistique 20 % · Conception (S48) 
 │   ├── 07-evaluation.md    critères et auto-suivi
 │   ├── journal.md          journal de bord + dailies
 │   └── decisions.md        choix techniques justifiés (ADR courts)
-├── tests/vectors/         nos cas de test (spec v1.1 : 20 à 26 faits, 30, 32, 36 à venir)
-└── (code à venir en S50 : node/, app/, ...)
+├── node/                  le nœud (config, horloge injectable, chaînes de test ; le reste en N2 à N9)
+├── worker/                le worker IA (A2a, A2b)
+├── app/                   serveur de l'application, page et œuvre (P1 et suivantes)
+├── scripts/               lanceur des trois processus
+├── tests/                 tests node:test (*.test.js)
+│   └── vectors/           nos cas de test (spec v1.1 : 20 à 26 faits, 30, 32, 36 à venir)
+├── data/                  bases SQLite et exports (hors Git)
+├── package.json
+└── .env.example           modèle de configuration, sans secret
 ```
+
+## Démarrer (S50, en cours)
+
+```powershell
+copy .env.example .env
+npm start      # lance et relance le nœud, le worker et le serveur de l'application
+npm test       # tests node:test
+```
+
+- `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
+- **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` charge une chaîne de `tests/vectors/chaines.json` au démarrage. Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
+- Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-035).
 
 ## Règles de sécurité
 

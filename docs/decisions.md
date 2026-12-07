@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-035 · Lanceur maison sans dépendance, mode test par variables `TEST_*`
+- **Date :** 2026-12-07
+- **Contexte :** N1 (issue #23) : lancer et relancer les trois processus (D-005), et permettre au nœud de démarrer avec une horloge injectée et une chaîne de `chaines.json` (spec v1.1 §10.2, « la façon de le faire est libre »).
+- **Décision :** `scripts/lanceur.js` (~120 lignes, `node:child_process`) lance le nœud, le worker et le serveur avec `--env-file`, préfixe leurs journaux, relance un processus arrêté après 1 s puis 2, 4… 30 s s'il retombe dans la minute, et ne relance pas un processus sorti avec le code 78 (configuration invalide). Le mode test passe par `TEST_HEURE`, `TEST_HORLOGE` (`fixe` ou `defile`) et `TEST_CHAINE`, refusés avec `CHAINE=reelle` ; tout le code lit l'heure par `horloge.maintenant()`, jamais `Date.now()`. Les mêmes fonctions (`horlogeFixe`, `chargerChaine`) servent aux tests par appel de fonction (T1). `PEERS` s'écrit `id=adresse:port`, pour que la table de test du §6.1 (`127.0.0.x`) et le réseau aient le même format.
+- **Pourquoi :** trois processus ne justifient pas un outil à installer ; un code court que nous savons expliquer à l'oral. Le délai croissant évite une boucle de relance qui remplit la console ; relancer une configuration fausse ne la répare pas. Une horloge injectée partout est la seule façon de rejouer les vecteurs à leur `heure_du_noeud`.
+- **Écarté :** `pm2` (outil global, fichiers et démon en plus) ; `concurrently` et `nodemon` (dépendances pour un besoin de 120 lignes, et `nodemon` relance sur modification, pas sur plantage) ; un service Windows (pas portable, droits d'administrateur) ; simuler l'heure en modifiant l'horloge du PC (fausse les autres programmes et les pairs) ; un en-tête HTTP pour fixer l'heure (le code testé ne serait plus celui du réseau, même raison qu'en spec §6.1).
+
 ### D-034 · `verifier` n'est pas plus strict que la spec sur le Base64 des signatures
 - **Date :** 2026-12-07
 - **Contexte :** N2 (`node/crypto.js`). La spec (6.2) demande une signature de 88 caractères Base64. Le dernier caractère avant `==` porte 4 bits de bourrage : deux textes différents (`…Dg==` et `…Dh==`) donnent les mêmes 64 octets.

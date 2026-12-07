@@ -13,6 +13,12 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · N1 : structure du dépôt, lanceur, mode test (issue #23, Nicolas, avec Claude Code)
+**Aujourd'hui :** branche `feat/n1-structure-lanceur`. Dossiers `node/`, `worker/`, `app/`, `scripts/` ; `package.json` (ESM, Node ≥ 24, aucune dépendance pour l'instant) ; `.env.example` complet et sans secret (le `.gitignore` l'ignorait à cause de `.env.*` : exception ajoutée). `node/config.js` lit et contrôle le `.env` (erreurs regroupées ; avec `CHAINE=reelle`, refus des adresses de boucle locale et du mode test ; `IA_MODE=reelle` refusé sur la chaîne d'essai). **Mode test (spec v1.1 §10.2) :** horloge injectable (`node/horloge.js` : système, fixe, ou qui défile depuis une heure donnée) et chargement d'une chaîne depuis `tests/vectors/chaines.json` (`node/chaines-test.js`), par variables `TEST_*` ou par appel de fonction. Lanceur `npm start` (`scripts/lanceur.js`) : trois processus, journaux préfixés, relance 1 s → 30 s, pas de relance sur config invalide, Ctrl+C arrête tout. Les trois points d'entrée sont des squelettes (N2 à N9, A2, P1 à venir). 11 tests `node:test` passent ; lanceur essayé à la main (relance du nœud tué, config invalide non relancée).
+**Fusion avec `main` (N2, début de N3) :** `D-032` à `D-034` étaient déjà pris, la décision du lanceur devient `D-035`. `npm test` lance aussi `node/*.test.js`, et `"type": "module"` fait disparaître l'avertissement noté par Dylan.
+**Décisions :** `D-035` (lanceur maison, mode test par variables `TEST_*`). Format de `PEERS` précisé en `id=adresse:port` (dossier §11).
+**Reste :** relecture par Dylan (pull request) ; T1 et P1 aujourd'hui. Limite connue : sous Windows, tuer le lanceur par programme (pas par Ctrl+C) laisse les trois processus tourner.
+
 ### 2026-12-07 · S50 · N2 avant le daily (Dylan, avec Claude Code)
 **Hier :** fin de la S49 (clé publique de `noeud-c`, environnement, fiche du lundi).
 **Aujourd'hui :**
