@@ -107,9 +107,9 @@ export function lireConfig(env = process.env) {
     ia: {
       mode: iaMode,
       cleApi: env.OPENROUTER_API_KEY || '',
-      modele: env.OPENROUTER_MODEL || 'baidu/ernie-5.5-flash-preview:free',
-      secours: env.OPENROUTER_FALLBACK || 'openrouter/free',
-      tailleLot: entier(env, 'IA_BATCH_SIZE', 10, erreurs, { min: 1, max: 50 }),
+      modele: env.OPENROUTER_MODEL || 'recursive/flint-v1.1:free', // D-047 (remplace D-029)
+      secours: env.OPENROUTER_FALLBACK || 'google/gemma-4-31b-it:free',
+      tailleLot: entier(env, 'IA_BATCH_SIZE', 3, erreurs, { min: 1, max: 50 }), // D-047 : flint met plus de 300 s pour 10
       attenteLot: entier(env, 'IA_BATCH_WAIT', 45, erreurs),
       intervalleMin: entier(env, 'IA_MIN_INTERVAL', 30, erreurs),
       maxParJour: entier(env, 'IA_MAX_PER_DAY', 50, erreurs),

@@ -11,7 +11,7 @@
 import { lireReponse } from '../worker/reponse.js';
 import { creerAppelOpenRouter, verifierCle } from '../worker/openrouter.js';
 import { ErreurIA } from '../worker/erreur-ia.js';
-import { DELAI_SECOURS_MS } from '../worker/worker.js';
+import { DELAI_IA_MS } from '../worker/worker.js';
 
 const LOT = [
   { n: 1, texte: 'Il pleut sur Béziers ce matin.' },
@@ -48,7 +48,7 @@ const ATTENDU = [
 
 const args = process.argv.slice(2);
 const i = args.indexOf('--modele');
-const modele = i >= 0 ? args[i + 1] : process.env.OPENROUTER_MODEL || 'baidu/ernie-5.5-flash-preview:free';
+const modele = i >= 0 ? args[i + 1] : process.env.OPENROUTER_MODEL || 'recursive/flint-v1.1:free';
 const cleApi = process.env.OPENROUTER_API_KEY || '';
 
 // Pas de process.exit() après un fetch : sous Windows, Node peut planter en fermant la connexion encore
@@ -72,7 +72,7 @@ async function principal() {
   try {
     const r = await creerAppelOpenRouter({ cleApi })(LOT, {
       modele,
-      delai: DELAI_SECOURS_MS,
+      delai: DELAI_IA_MS,
     });
     const duree = ((Date.now() - debut) / 1000).toFixed(1);
     console.log(`modèle qui a répondu : ${r.modele} (${duree} s)`);

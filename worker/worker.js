@@ -5,8 +5,8 @@
 // A2a · Lots : jusqu'à `tailleLot` messages par requête, dans l'ordre de la chaîne ; un lot part quand il est
 //       plein OU quand le plus ancien attend depuis `attenteLot` s ; jamais plus d'une requête toutes les
 //       `intervalleMin` s.
-// A3  · Pannes (dossier §5, tableau) : UN SEUL nouvel essai par lot. Délai dépassé (20 s) → 5 s d'attente,
-//       nouvel essai par le modèle de secours avec 90 s ; réponse hors format ou lot incomplet → nouvel
+// A3  · Pannes (dossier §5, tableau) : UN SEUL nouvel essai par lot. Délai dépassé (180 s, D-047) → 5 s
+//       d'attente, nouvel essai par le modèle de secours avec 90 s ; réponse hors format ou lot incomplet → nouvel
 //       essai avec un rappel du format ; 429 → pause selon Retry-After, rien d'écrit ; refus du modèle →
 //       `refused`, pas de nouvel essai ; quota du jour → plus d'appel jusqu'à demain (valeurs locales).
 //       Compteur journalier en base (`node_state`), qui compte CHAQUE tentative et survit à un redémarrage.
@@ -23,8 +23,10 @@ import { lireReponse } from './reponse.js';
 
 export { VERSION_PROMPT }; // charte §3, défini dans prompt.js
 export const PERIODE_MS = 1000;
-export const DELAI_IA_MS = 20_000; // dossier §5 : « plus de 20 s »
-export const DELAI_SECOURS_MS = 90_000; // openrouter/free peut tomber sur un modèle lent (53 à 71 s mesurés)
+// D-047 : flint-v1.1 raisonne avant de répondre (122 s mesurés pour un lot de 3, raisonnement court).
+// L'œuvre n'attend jamais l'IA (prévision puis observation), un délai long ne fige donc rien à l'écran.
+export const DELAI_IA_MS = 180_000;
+export const DELAI_SECOURS_MS = 90_000; // le modèle de secours (gemma) répond vite quand il n'est pas saturé
 export const ATTENTE_NOUVEL_ESSAI_MS = 5000;
 export const CLE_COMPTEUR = 'ia_requetes'; // node_state : { jour: 'AAAA-MM-JJ' (UTC), n }
 const JOUR_MS = 86_400_000;
@@ -42,7 +44,7 @@ const jourUTC = (ms) => new Date(ms).toISOString().slice(0, 10);
  * @param {{ maintenant(): number }} o.horloge heure enregistrée et jour du quota : horloge du nœud (N1)
  * @param {() => number} [o.chrono] temps qui passe, pour les délais des lots et la pause 429
  * @param {(ms: number) => Promise<void>} [o.attendre] attente avant le nouvel essai (5 s)
- * @param {{ ia?: number, secours?: number }} [o.delais] délais d'appel en ms (20 s et 90 s par défaut)
+ * @param {{ ia?: number, secours?: number }} [o.delais] délais d'appel en ms (180 s et 90 s par défaut, D-047)
  * @param {() => void} [o.exporter] export JSON (A5), appelé toutes les `exportToutesLes` lignes (50)
  * @param {number} [o.exportToutesLes]
  * @param {{ info: Function, warn: Function }} [o.journal]

@@ -14,6 +14,55 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-047 · Modèle fixe `recursive/flint-v1.1:free` en lots de 3, raisonnement court, délai de 180 s ; `google/gemma-4-31b-it:free` en secours (remplace D-029)
+- **Date :** 2026-12-07 · décidé par Dylan, **à valider par Nicolas**
+- **Contexte :** depuis le 27/11, `baidu/ernie-5.5-flash-preview:free` (D-029) n'est plus gratuit : OpenRouter répond 404. Mesures du 07/12 (D-045 ; une douzaine de requêtes au total) :
+  - avec `data_collection: deny`, seuls `flint` et les deux `gemma` restent utilisables ;
+  - `flint` répond juste, mais il raisonne avant de répondre : 122 s pour 3 messages avec un raisonnement court, aucune réponse en 90 s sans ce réglage, aucune réponse en 300 s pour un lot de 10 ;
+  - `gemma-4-31b-it` et `gemma-4-26b-a4b-it` sont saturés chez Google (429) à chaque essai, aujourd'hui comme le 27/11 ;
+  - `nemotron-3.5-lightning` exige d'accepter l'entraînement sur nos données (refusé, charte §4.3).
+- **Décision :**
+  - `OPENROUTER_MODEL = recursive/flint-v1.1:free`, avec `reasoning: { effort: low, exclude: true }` dans chaque requête ;
+  - lots de 3 messages (`IA_BATCH_SIZE = 3`) ;
+  - délai de 180 s pour le premier essai ;
+  - l'unique nouvel essai passe par `google/gemma-4-31b-it:free`, avec un délai de 90 s (`OPENROUTER_FALLBACK`).
+- **Pourquoi :**
+  - `flint` est le seul modèle gratuit qui ait répondu juste aujourd'hui, en refusant la collecte des données.
+  - L'œuvre n'attend jamais l'IA (prévision filaire, puis observation) : un délai long retarde seulement la solidification, il ne fige rien à l'écran.
+  - La lenteur ne coûte pas de quota.
+  - `gemma` en secours plutôt qu'`openrouter/free`, qui retombe sur `flint` : il répond vite quand il n'est pas saturé.
+- **Ce que ça coûte :**
+  - 150 messages par jour au mieux avec les valeurs de l'IA (au lieu de 500), et environ 1,5 message par minute ;
+  - avant l'oral (`IA_MAX_PER_DAY = 20`), 60 messages, et 30 requêtes réservées (90 messages) pour la démonstration ;
+  - les autres messages gardent leurs valeurs locales.
+- **Écarté :**
+  - Garder des lots de 10 : plus de 300 s, le délai serait dépassé à chaque lot et chaque lot coûterait deux requêtes pour rien.
+  - `openrouter/free` seul : il choisit le modèle (lectures différentes, D-029) et tombe aujourd'hui sur `flint`.
+  - Accepter la collecte des données pour avoir plus de modèles : seulement en dernier recours (charte §4.3).
+  - Acheter des crédits : le sujet impose des modèles gratuits.
+- **Limite constatée le soir même :** avec ce réglage, `flint` n'a pas répondu en 180 s à un lot de 3 (deux essais), alors qu'il avait mis 122 s l'après-midi. Son fournisseur produit environ 20 jetons par seconde, et le raisonnement est obligatoire chez lui : `enabled: false` est refusé (400), et un plafond de 300 jetons ne le rend pas plus rapide. En pratique, une partie des lots finira en `timeout`, puis en valeurs locales. C'est la conception prévue (l'œuvre reste vivante), mais il y aura moins de valeurs de l'IA qu'espéré.
+- **À refaire :** le test du prompt de la charte §3 avec `flint-v1.1` (T7, S2) ; revérifier chaque jour de séance quels modèles gratuits répondent (la liste change), et changer de modèle si un modèle rapide qui refuse la collecte réapparaît ; revérifier avant l'oral que `flint` et `gemma` sont toujours gratuits (`npm run essai-ia -- --cle-seulement`, puis un lot).
+
+---
+
+### D-046 · T5 répété avec trois vrais processus sur un seul PC, et une horloge fictive commune
+- **Date :** 2026-12-07
+- **Contexte :** T5 (issue #59) : fourche provoquée, arrêt du worker pendant un créneau, redémarrage des trois nœuds. Les tests de `node/reseau-trois.test.js` couvrent déjà ces cas dans un seul processus, avec une horloge injectée. Il manquait la preuve avec de vrais processus, de vraies bases SQLite et un worker séparé, avant de dépendre des deux autres binômes.
+- **Décision :**
+  - `npm run repetition-t5` (`scripts/repetition-t5.js`) lance trois `node/index.js` sur `127.0.0.1` à `.3` (chaîne d'essai, spec 6.1) et le worker de `noeud-c` (IA simulée). Il vérifie seize points en lisant `/status` et les bases, puis arrête tout.
+  - **La fourche vient des vecteurs** (`fourche-petite` pour `noeud-a`, `fourche-grande` pour `noeud-c`, le bloc zéro seul pour `noeud-b`), par `TEST_CHAINE`. On ne l'attend donc pas du hasard.
+  - **Une horloge fictive commune :** chaque processus reçoit `TEST_HEURE` = heure réelle − un écart fixe, calculé une fois, avec `TEST_HORLOGE=defile`. Les trois horloges restent alignées à quelques millisecondes près, même lancées à des moments différents, et les blocs datés du 10/12 sont valides.
+  - **Arrêts brutaux** (`kill`, c'est-à-dire `TerminateProcess` sous Windows) pour le worker et les trois nœuds : c'est le pire cas, une coupure de courant.
+- **Pourquoi :**
+  - Une partition réseau ne produit pas de fourche à trois nœuds, car un nœud isolé ne produit pas (spec, cas 21). Charger deux branches est le seul moyen sûr et reproductible d'en obtenir une.
+  - Une horloge réelle rendrait les blocs des vecteurs « dans le futur », donc refusés (borne de 5 s).
+- **Écarté :**
+  - Faire la répétition à la main, avec trois terminaux : non reproductible, et elle se refait mal la veille de l'oral.
+  - Un test de `npm test` : environ une minute, des ports fixes et des processus enfants. On le garde à part, lancé à la demande.
+- **Résultat du 07/12 :** 16 vérifications réussies sur 16, en 53 s ; aucune erreur dans les journaux (`data/t5/journaux/`).
+
+---
+
 ### D-045 · Appel OpenRouter réel (A2b) : erreurs rangées dans les codes du worker, prompt vérifié contre la charte ; le modèle de D-029 n'est plus gratuit
 - **Date :** 2026-12-07
 - **Contexte :** A2b (issue #34), avancée avant la jonction : avec `IA_MODE=reelle`, le worker n'écrivait rien, donc l'œuvre de la chaîne réelle serait restée sur ses valeurs locales le 10/12. Le reste du worker (lots, A3, A4, A5) était déjà fait (D-042, D-043).
@@ -226,7 +275,7 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 - **Pourquoi :** la décision de cacher la parole de quelqu'un ne doit pas dépendre d'un modèle seul. Le test du 27/11 donne 90 masquages justes sur 90, mais sur un seul lot.
 - **Écarté :** suivre l'IA sans recours (faux masquages définitifs) ; ne jamais écouter l'IA (le filtre par mots est trop pauvre) ; bloquer les messages de détresse (on ferait taire la personne).
 
-### D-029 · Modèle fixe `baidu/ernie-5.5-flash-preview:free`, `openrouter/free` en secours (proposée le 27/11/2026, validée par Dylan et Nicolas le 27/11)
+### D-029 · Modèle fixe `baidu/ernie-5.5-flash-preview:free`, `openrouter/free` en secours (proposée le 27/11/2026, validée par Dylan et Nicolas le 27/11) · **remplacée par D-047 le 07/12** (ernie n'est plus gratuit)
 - **Date :** 2026-11-27
 - **Contexte :** `openrouter/free` choisit lui-même le modèle. Le test mesuré du prompt `p2` (17 envois, 9 réponses valides, [test-prompt/](test-prompt/README.md)) l'a vu répondre avec deux modèles différents, qui lisent différemment les messages ambigus, et dont l'un met 53 à 71 s, au-delà de notre délai de 20 s. Le binôme 2 avait écarté le routeur seul pour la même raison.
 - **Décision :** `OPENROUTER_MODEL = baidu/ernie-5.5-flash-preview:free` ; l'unique nouvel essai passe par `openrouter/free`, avec un délai de 90 s. `model_used` est toujours enregistré (spec §9).

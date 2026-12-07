@@ -97,7 +97,7 @@ Elles sont envoyées à l'œuvre avec `values_source = local` et affichées en *
 
 ## 3. Le prompt
 
-**Modèle demandé :** `baidu/ernie-5.5-flash-preview:free`, fixe, pour que deux messages soient lus de la même façon ; pour l'unique nouvel essai, `openrouter/free` (D-029, choisi d'après le test ci-dessous). Le modèle qui a réellement répondu est toujours enregistré (`model_used`, spec §9). **Température :** 0,2, pour des réponses stables. **Version du prompt :** `p2` (enregistrée dans `prompt_version`). **Par lots :** jusqu'à 10 messages dans une seule requête, car notre quota est de 50 requêtes par jour (dossier §5).
+**Modèle demandé :** `recursive/flint-v1.1:free`, fixe, pour que deux messages soient lus de la même façon, avec un raisonnement court ; pour l'unique nouvel essai, `google/gemma-4-31b-it:free` (D-047, 07/12). Le modèle choisi d'après le test ci-dessous (`baidu/ernie-5.5-flash-preview:free`, D-029) n'est plus gratuit depuis. Le modèle qui a réellement répondu est toujours enregistré (`model_used`, spec §9). **Température :** 0,2, pour des réponses stables. **Version du prompt :** `p2` (enregistrée dans `prompt_version`). **Par lots :** jusqu'à 3 messages dans une seule requête : `flint` met environ 2 minutes pour 3 messages et plus de 5 minutes pour 10 (dossier §5, D-047).
 
 **Message système :**
 

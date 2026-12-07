@@ -65,7 +65,7 @@ export function creerIASimulee({ panne = 'aucune' } = {}) {
     const premierEssai = (options.essai ?? 1) === 1;
     switch (panne) {
       case 'delai':
-        if (premierEssai) throw new ErreurIA('TIMEOUT', 'simulé : pas de réponse en 20 s');
+        if (premierEssai) throw new ErreurIA('TIMEOUT', 'simulé : pas de réponse dans le délai');
         break;
       case 'hors_format':
         if (premierEssai) return { texte: 'Bien sûr ! Voici mon analyse des messages : ils sont variés.', modele: options.modele ?? MODELE_SIMULE };

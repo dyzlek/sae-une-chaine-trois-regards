@@ -13,6 +13,24 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · Nouveau modèle de l'IA : flint-v1.1 en lots de 3 (Dylan, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **D-047 (remplace D-029) :** `recursive/flint-v1.1:free` fixe, avec un raisonnement court, en lots de 3 et avec un délai de 180 s ; `google/gemma-4-31b-it:free` en secours. Config, `.env.example`, charte §3, dossier §5 et README mis à jour. `npm test` : 202 réussis, 5 sautés, 0 échec.
+- **Mesures (une douzaine de requêtes dans la journée) :** `flint` ne répond pas en 300 s à un lot de 10 ; pour un lot de 3, il a mis 122 s une fois, puis deux fois plus de 180 s. Son raisonnement est obligatoire et ne s'abrège pas. `gemma` est toujours saturé (429).
+
+**Blocages :** l'IA gratuite est lente et irrégulière : beaucoup de messages garderont leurs valeurs locales. D-047 est à valider par Nicolas, et il faut revérifier les modèles gratuits à chaque séance.
+**Décisions :** `D-047`.
+
+### 2026-12-07 · S50 · T5 répété sur un seul PC (Dylan, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **`npm run repetition-t5` :** trois vrais nœuds (`127.0.0.1` à `.3`) et le worker de `noeud-c`, avec une horloge fictive commune. **16 vérifications sur 16 en 53 s** :
+  - **Fourche :** `noeud-c` adopte le bloc au plus petit hash (cas 15). Le message du bloc perdant revient en file, entre dans le bloc 2 et garde ses valeurs, sans nouvel appel à l'IA.
+  - **Worker arrêté plus d'un créneau :** deux messages entrent dans des blocs sans lui ; relancé, il les traite sans doublon.
+  - **Arrêt brutal des trois nœuds** juste après un envoi : même tête à la relance, aucune hauteur perdue, le message n'est pas perdu, la production reprend, aucune double signature.
+
+**Reste :** refaire T5 à deux en S2 (#59), puis la même chose sur Tailscale avec les autres binômes.
+**Décisions :** `D-046`.
+
 ### 2026-12-07 · S50 · A2b : l'appel OpenRouter réel (Dylan, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **A2b (`worker/openrouter.js`) :** l'appel réel a le même contrat que l'IA simulée. Il enregistre le modèle qui a vraiment répondu et range chaque erreur d'OpenRouter dans les codes du worker (délai, quota, 429, refus, réseau). Le prompt `p2` est dans `worker/prompt.js`, vérifié par un test contre la charte §3. `npm run essai-ia` permet d'essayer hors de la chaîne. 14 tests avec un faux `fetch` ; `npm test` : 202 réussis, 5 sautés, 0 échec.

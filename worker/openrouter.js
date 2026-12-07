@@ -9,6 +9,8 @@
 //   autre 429                                  → HTTP_429 (pause selon Retry-After, rien d'écrit)
 //   403 (modération), finish_reason content_filter, `refusal` → REFUSED (pas de nouvel essai)
 //
+// Requête : prompt p2, température 0,2, data_collection deny, raisonnement court (D-047).
+//
 // Une réponse 200 dont le texte n'est pas au format n'est PAS une erreur ici : le worker la lit
 // (reponse.js) et la range en `invalid_format`, avec la réponse brute.
 //
@@ -18,6 +20,7 @@ import { ErreurIA } from './erreur-ia.js';
 import { messagesDuLot, TEMPERATURE } from './prompt.js';
 
 export const URL_OPENROUTER = 'https://openrouter.ai/api/v1';
+export const RAISONNEMENT = Object.freeze({ effort: 'low', exclude: true });
 
 /**
  * Le corps de la requête (charte §3 : modèle, température 0,2 ; charte §4.3 : `data_collection: deny`,
@@ -31,6 +34,10 @@ export function corpsDeRequete(lot, { modele, rappel = false }) {
     messages: messagesDuLot(lot, { rappel }),
     temperature: TEMPERATURE,
     provider: { data_collection: 'deny' },
+    // D-047 : flint-v1.1 raisonne avant de répondre ; un effort court divise le temps d'attente, et
+    // `exclude` ne renvoie pas ce raisonnement (seule la réponse JSON nous sert). Ignoré par les modèles
+    // qui ne raisonnent pas.
+    reasoning: RAISONNEMENT,
   };
 }
 

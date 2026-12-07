@@ -101,19 +101,19 @@ SQLite, un fichier par nœud, en mode WAL (plusieurs processus). La chaîne est 
 ## 5. L'IA
 
 - **Quand :** une fois le message dans un bloc de notre chaîne, par le worker. Un message ne passe qu'une fois **avec succès** par l'IA (clé : `id`). Un message qui n'a eu que des valeurs locales peut être retraité plus tard (voir « Retraitement » ci-dessous). Chaque nœud traite **tous** les messages de la chaîne, pas seulement les siens.
-- **Modèle :** `baidu/ernie-5.5-flash-preview:free`, fixe ; l'unique nouvel essai passe par `openrouter/free`. `model_used` est toujours enregistré (D-029). Le test mesuré du 27/11 l'a départagé ([test-prompt/](test-prompt/README.md)) : 4 réponses valides sur 4 en 5 à 8 s, alors que `openrouter/free` a répondu avec deux modèles qui lisent différemment les messages ambigus, dont un qui met plus de 50 s.
+- **Modèle (D-047, remplace D-029 le 07/12) :** `recursive/flint-v1.1:free`, fixe, avec un raisonnement court ; l'unique nouvel essai passe par `google/gemma-4-31b-it:free`. `model_used` est toujours enregistré. Le modèle choisi le 27/11 (`baidu/ernie-5.5-flash-preview:free`, 5 à 8 s) n'est plus gratuit depuis. `flint` répond juste, mais il raisonne avant de répondre : 122 s pour un lot de 3 messages, aucune réponse en 300 s pour un lot de 10.
 - **Prompt :** décrit dans la [charte éditoriale](04-charte-editoriale.md) (valeurs, bornes, format JSON), versionné (`prompt_version`).
 - **Réponse attendue :** un objet JSON avec un résultat par message du lot, chacun avec les valeurs de la section 6 dans leur plage (format exact : charte §3). On vérifie le format avant d'enregistrer.
 - **Clé d'API :** une par personne d'après le sujet. Le nœud utilise la clé de la personne qui le fait tourner ; l'autre membre utilise la sienne pour développer. Question posée à l'équipe : peut-on alterner les deux clés du binôme pour une même application ?
 
 **Le quota, contrainte principale (spec §9 [I5]).** Nos comptes sont en offre **Free** d'OpenRouter : **20 requêtes par minute** et **50 requêtes par jour** (tarifs OpenRouter ; confirmé sur le compte de Dylan par `GET /api/v1/key`). Nous n'achetons pas de crédits (qui monteraient la limite à 1000). Chaque nœud traite tous les messages de la **chaîne réelle** (jamais ceux de la chaîne d'essai), et chaque essai raté compte. **Capacité chiffrée de notre IA :**
-- **Par jour :** avec des lots de 10 messages, notre IA peut lire **500 messages par jour au mieux** (50 requêtes sans échec), **250 messages par jour au pire** si chaque lot consomme son unique nouvel essai, et **200 messages au plus** avant l'oral (`IA_MAX_PER_DAY = 20` pour réserver 30 requêtes = jusqu'à 300 messages pour la démonstration).
-- **Par minute :** avec 1 requête toutes les 30 s au plus (`IA_MIN_INTERVAL`) par lots de 10, notre débit IA maximal est de **20 messages par minute** (sous les 20 req/min d'OpenRouter), contre **150 messages par minute** possibles sur la chaîne (spec §8.2). En cas de pic, les messages excédentaires reçoivent immédiatement des **valeurs locales** (prévision filaire) et sont traités par l'IA dès que le débit ou le quota le permet.
+- **Par jour :** avec des lots de 3 messages (D-047), notre IA peut lire **150 messages par jour au mieux** (50 requêtes sans échec), **75 messages par jour au pire** si chaque lot consomme son unique nouvel essai, et **60 messages au plus** avant l'oral (`IA_MAX_PER_DAY = 20` pour réserver 30 requêtes = jusqu'à 90 messages pour la démonstration).
+- **Par minute :** le worker n'envoie qu'un lot à la fois, et `flint` met environ 2 minutes par lot de 3 : notre débit IA est d'environ **1,5 message par minute** (bien sous les 20 req/min d'OpenRouter), contre **150 messages par minute** possibles sur la chaîne (spec §8.2). Les valeurs de l'IA arrivent donc souvent plusieurs minutes après l'entrée dans un bloc : l'œuvre ne les attend pas (prévision, puis observation). En cas de pic, les messages excédentaires reçoivent immédiatement des **valeurs locales** (prévision filaire) et sont traités par l'IA dès que le débit ou le quota le permet.
 
 D'où ces règles :
 
-- **Lots :** jusqu'à 10 messages par requête (`IA_BATCH_SIZE`). L'ordre (index de bloc) et la clé (`id`) ne changent pas.
-- **Quand un lot part :** dès que 10 messages attendent, **ou** 45 s après l'arrivée du plus ancien en attente (`IA_BATCH_WAIT`), et **jamais plus d'une requête toutes les 30 s** (`IA_MIN_INTERVAL`). Sans cette règle, le worker enverrait un lot d'un seul message à chaque bloc et épuiserait le quota en moins d'une heure.
+- **Lots :** jusqu'à 3 messages par requête (`IA_BATCH_SIZE`, D-047 ; 10 avec le modèle de D-029). L'ordre (index de bloc) et la clé (`id`) ne changent pas.
+- **Quand un lot part :** dès que le lot est plein, **ou** 45 s après l'arrivée du plus ancien en attente (`IA_BATCH_WAIT`), et **jamais plus d'une requête toutes les 30 s** (`IA_MIN_INTERVAL`). Sans cette règle, le worker enverrait un lot d'un seul message à chaque bloc et épuiserait le quota en moins d'une heure.
 - **Retraitement (compatible avec spec §9) :** la règle « un message ne passe qu'une fois par l'IA » s'entend pour un traitement **réussi** (`status = ok`) : un message déjà en `status = ok` n'est jamais renvoyé à l'IA, même après une fourche. **Seuls les échecs** (`timeout`, `invalid_format`, `refused` sur un lot) ou les messages non encore soumis (quota épuisé) sont remis dans la file du worker quand le quota redevient disponible, **du plus récent au plus ancien**, et seulement s'il reste des requêtes après les nouveaux messages.
 - **Peu d'essais :** une requête ratée est retentée **une seule fois**. Un lot coûte donc 2 requêtes au plus.
 - **Compteur journalier en base** (`node_state`), qui compte **chaque tentative** et survit à un redémarrage. Au plafond (`IA_MAX_PER_DAY`), le worker passe aux valeurs locales. L'heure de remise à zéro du quota est à vérifier avant le 07/12 (minuit UTC ?).
@@ -123,7 +123,7 @@ D'où ces règles :
 
 | Situation | Ce que fait le worker |
 | --- | --- |
-| Pas de réponse ou réponse trop lente (plus de 20 s) | `status = timeout`, un seul nouvel essai après 5 s, par `openrouter/free` avec un délai de 90 s (il peut tomber sur un modèle lent, 53 à 71 s mesurés) |
+| Pas de réponse ou réponse trop lente (plus de 180 s, D-047) | `status = timeout`, un seul nouvel essai après 5 s, par `google/gemma-4-31b-it:free` avec un délai de 90 s |
 | Réponse hors format (pas du JSON, ou lot incomplet) | `status = invalid_format`, un seul nouvel essai avec un rappel du format |
 | Un seul message du lot a une valeur absente ou hors plage | Valeurs locales pour ce message, sans nouvel appel ; les autres sont gardés |
 | Erreur 429 | Pause selon `Retry-After`, puis reprise dans l'ordre des index de bloc |
@@ -196,7 +196,7 @@ Critère de fin : tous les cas de la spec passent, trois chaînes ont le même h
 | Risque | Gravité | Ce que nous prévoyons |
 | --- | --- | --- |
 | Un nœud n'est pas compatible avec la spec | Haute | Rejouer les cas hors réseau le 07/12, les cas en direct les 09 et 10/12 ; si deux lectures divergent, corriger la spec avant le code |
-| Quota OpenRouter du jour épuisé (offre Free : 50 requêtes par jour, et chaque nœud traite tous les messages) | Haute | Lots de 10 messages, un seul nouvel essai, compteur journalier en base, IA simulée en développement, 30 requêtes réservées pour l'oral, valeurs locales soignées ; question posée à l'équipe sur l'alternance des deux clés |
+| Quota OpenRouter du jour épuisé (offre Free : 50 requêtes par jour, et chaque nœud traite tous les messages) | Haute | Lots de 3 messages (D-047), un seul nouvel essai, compteur journalier en base, IA simulée en développement, 30 requêtes réservées pour l'oral, valeurs locales soignées ; question posée à l'équipe sur l'alternance des deux clés |
 | Verrou SQLite : le nœud n'arrive pas à écrire pendant son créneau | Moyenne | `busy_timeout`, transactions courtes, jamais de transaction ouverte pendant un appel réseau |
 | Le PC du nœud tombe en panne le jour J | Moyenne | PC de secours : celui de Nicolas, préparé en S49. On y copie la base et la graine du nœud (`.env`), et **jamais les deux PC ne tournent en même temps** (double signature du même créneau, spec §8.3) |
 | Un portable se met en veille ou redémarre (mise à jour Windows) | Moyenne | Branché sur secteur, veille désactivée, mises à jour suspendues la semaine du 07/12 ; vérifié au début du jour J |
@@ -305,10 +305,10 @@ Puis ouvrir `http://127.0.0.1:3000`.
 | `PORT_APP` | Serveur de l'application, 127.0.0.1 | `3000` |
 | `DB_PATH` | Fichier SQLite (un par chaîne) | `data/node-essai.db` |
 | `OPENROUTER_API_KEY` | Clé OpenRouter (secrète) | `sk-or-...` |
-| `OPENROUTER_MODEL` | Modèle demandé (D-029) | `baidu/ernie-5.5-flash-preview:free` |
-| `OPENROUTER_FALLBACK` | Modèle de l'unique nouvel essai | `openrouter/free` |
+| `OPENROUTER_MODEL` | Modèle demandé (D-047) | `recursive/flint-v1.1:free` |
+| `OPENROUTER_FALLBACK` | Modèle de l'unique nouvel essai | `google/gemma-4-31b-it:free` |
 | `IA_MODE` | `reelle` ou `simulee` (par défaut en développement) | `simulee` |
-| `IA_BATCH_SIZE` | Messages par requête | `10` |
+| `IA_BATCH_SIZE` | Messages par requête | `3` |
 | `IA_BATCH_WAIT` | Attente maximale avant d'envoyer un lot incomplet (s) | `45` |
 | `IA_MIN_INTERVAL` | Délai minimal entre deux requêtes (s) | `30` |
 | `IA_MAX_PER_DAY` | Tentatives par jour, puis valeurs locales : 50 (offre Free), 20 les jours de démonstration jusqu'au passage (§5) | `50` |
