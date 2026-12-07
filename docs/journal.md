@@ -19,6 +19,7 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - **N2 (`node/crypto.js`) :** `sha256`, `idMessage`, `messagesHash`, `hashBloc`, `signer`, `verifier`, `empreinteCles`, `blocZero` (`essai` et `reelle`), `clePubliqueDepuisGraine`. Module pur, repris de `generer.mjs`.
 - **Tests (`node/crypto.test.js`, `node --test "node/*.test.js"`) :** les 15 valeurs de la spec, `chaine-12` recalculée et vérifiée, `verifier` sur des entrées mal formées : 22/22.
 - La graine de `.env` redonne bien la clé publique diffusée (`e8uSmPno…Ero=`).
+- **Début de N3 (`node/validite.js`) :** format d'un message (3.1.1), limites de `content` (3.1.2 : points de code, caractères interdits, espaces au bord sans `trim()`), format d'un bloc (3.2.1). Cas 3, 4, 30 et 31 couverts ; listes identiques à celles de `verifier.py`. Tous les tests : 45/45.
 - Forme des fonctions conforme au §2 de `s50-lundi-n2-n3.md`, **à valider avec Nicolas au daily** (en particulier `blocZero(chaine, cles, ouverture)`).
 
 **Blocages :** clé Tailscale de la SAÉ attendue sur Moodle. Sans `package.json` (N1, Nicolas), Node affiche un avertissement de type de module : il disparaît avec `"type": "module"`.

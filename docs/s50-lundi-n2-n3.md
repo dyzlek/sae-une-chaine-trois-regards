@@ -81,10 +81,11 @@ Plus les tests de N2 : les 15 valeurs que `generer.mjs` contrôle déjà (bloc z
 
 ## 5. À dire à Nicolas au daily (N2 fait le 07/12 avant 9h)
 
-N2 est dans `node/crypto.js`, avec ses tests dans `node/crypto.test.js` (22/22, dont les 15 valeurs de la spec ; `D-034`).
+N2 est dans `node/crypto.js`, avec ses tests dans `node/crypto.test.js` (22/22, dont les 15 valeurs de la spec ; `D-034`). Avec le début de N3 : 45/45.
 
 - **Forme des fonctions :** elle suit le §2 ci-dessus. Le seul ajout est le paramètre `ouverture` de `blocZero(chaine, cles, ouverture)`, qui vaut par défaut l'ouverture n° 1 de la chaîne réelle (`1796889600000`). Il y a aussi deux fonctions en plus : `empreinteCles(cles)` et `clePubliqueDepuisGraine(graineHex)`, qui sert à vérifier `.env` au démarrage.
 - **`package.json` (N1) :** il doit contenir `"type": "module"`. Le module est écrit en `import`/`export`, et sans ce réglage Node affiche un avertissement (`MODULE_TYPELESS_PACKAGE_JSON`).
+- **Début de N3 (`node/validite.js`, fait aussi avant le daily) :** seulement les règles sans contexte : `formatMessage` (3.1.1, `400 MESSAGE_FORMAT`), `limitesContenu` (3.1.2, `422 MESSAGE_LIMITS`) et `formatBloc` (3.2.1, `400 BLOCK_FORMAT`). Elles renvoient `null` ou `{ statut, error, detail }`, avec `detail` en plus du §2 (texte libre pour les journaux, non contractuel). Cas 3, 4, 30 et 31 couverts. `validerMessage`, `validerBloc` et `validerChaine` attendent la forme de `ctx` validée au daily.
 - **Lancer les tests :** `node --test "node/*.test.js"`, avec un motif de fichiers. `node --test node/` échoue, parce que Node prend le dossier pour un module. Le lanceur T1 et `npm test` doivent donc utiliser un motif.
 
 ## 6. Ordre de travail proposé
