@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-039 · Stockage du nœud : blocs et messages séparés, événements écrits dans la même transaction
+- **Date :** 2026-12-07
+- **Contexte :** N4 (issue #26). La base SQLite est partagée par trois processus (dossier §4). Le nœud doit rendre chaque bloc exactement comme il l'a reçu (`GET /blocks`), tenir la file d'attente, survivre à un redémarrage (spec §7) et prévenir l'application des changements d'état.
+- **Décision :** `node/stockage.js` (`better-sqlite3` 13.2.0, version testée en S49, dossier §7). Une table `blocks` (en-têtes) et une table `messages` (chaque message une seule fois, `block_index` et `position` vides tant qu'il est en file) : un bloc se reconstruit champ par champ dans l'ordre de la spec, et une fourche ne fait que déplacer des messages. `node_state` en clé → valeur JSON. Chaque écriture du nœud (bloc, file, fourche, confirmation) écrit ses événements `message_state` ou `chain_reorganized` **dans la même transaction**. Mode WAL, `busy_timeout` 5000 ms, `synchronous = NORMAL`, schéma versionné par `PRAGMA user_version`. Le module ne valide rien (N3 le fait avant) ; il refuse seulement un bloc qui ne suit pas la tête et une base d'une autre chaîne.
+- **Pourquoi :** un message n'existe qu'une fois, donc pas de copie qui diverge entre la file et la chaîne. Un événement écrit dans la même transaction que le changement ne peut ni manquer ni annoncer un changement annulé. `synchronous = NORMAL` est sûr en WAL : une coupure de courant peut perdre la dernière transaction, jamais corrompre la base, et la chaîne se rattrape auprès des pairs.
+- **Écarté :** le bloc entier en JSON dans une colonne (impossible de retrouver vite un message ou la file) ; une table de file séparée (un message changerait de table à chaque fourche) ; `node:sqlite` (encore expérimental en Node 24, dossier §7) ; un ORM (une dépendance de plus pour quatre tables).
+
 ### D-038 · Un dépôt commun public pour la spec et les vecteurs des six
 - **Date :** 2026-12-07
 - **Contexte :** le 27/11, faute de temps, la spec v1.1 avait été partagée en PDF et nos vecteurs sur Discord, sans dépôt commun (C11, O1 clos). Le lundi 07/12, les cas des binômes 1 et 2 manquent encore, et chaque binôme a sa propre copie de la spec : rien ne dit laquelle fait foi.

@@ -13,6 +13,15 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · N4 en avance + PR #71 (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **PR #71 (T1 de Nicolas) :** conflit résolu (doublon de numéros de décision : lanceur `D-036`, T1 `D-037`, dépôt commun renuméroté `D-038`), poussé sur sa branche ; PR fusionnée par Nicolas.
+- **Issues N2 (#24) et N3 (#25) fermées** à la main : mes commits ne disaient pas « fixes #… ». Désormais, chaque commit qui termine une tâche le dit.
+- **N4, prévu mardi, fait lundi (`node/stockage.js`) :** `better-sqlite3` 13.2.0 installé (dépendance exacte). Tables `blocks`, `messages`, `node_state` et `events`, mode WAL. Ajout d'un bloc, file d'attente (`200 known`), fourche (`remplacerDepuis`, messages remis en file), confirmation, `node_state`, événements dans la même transaction. 12 tests : `chaine-12` relue à l'identique octet pour octet et toujours valide, réouverture, deux connexions sur le même fichier, base d'une autre chaîne refusée. `npm test` sur `main` (avec T1) : 112 réussis, 5 sautés (scénarios réseau), 0 échec.
+
+**À dire à Nicolas :** la table `events` (`id`, `type`, `data` JSON, `created_at`) est créée par N4 et remplie par le nœud ; P1 n'a qu'à la lire (`lireEvenements(apres)` ou une requête `id > ?`).
+**Décisions :** `D-039`.
+
 ### 2026-12-07 · S50 · T1 : lanceur des vecteurs (issue #55, Nicolas, avec Claude Code)
 **Aujourd'hui :** PR #70 (N1) fusionnée. Doublon de numéro : la décision du lanceur et celle de Dylan sur N3 étaient toutes deux `D-035` ; le lanceur passe à `D-036` (branche `fix/numero-d036`). Je garde T1 (Dylan proposait de le prendre). Branche `feat/t1-lanceur-vecteurs` : `tests/vecteurs.js` lit tous les `cas-NN.json` de `tests/vectors/` et de ses sous-dossiers et les rejoue contre `tests/pilote-fonctions.js`, un nœud en mémoire branché sur `validerMessage` et `validerBloc` de Dylan, avec ma `chargerChaine` et mon horloge fixe (heure du cas, puis de chaque étape). **Nos 5 vecteurs passent** (22, 23, 30, 32, 36) ; les 5 scénarios réseau (20, 21, 24 à 26) sont sautés. `tests/lanceur-vecteurs.test.js` rejoue les cas 1, 2, 9 et 27 écrits au format commun et vérifie que le lanceur échoue sur un attendu faux. `npm test` : 105 tests, 100 réussis, 5 sautés, 0 échec.
 **Décisions :** `D-037` (pilote par appel de fonction, remplaçable par un pilote HTTP mardi).
