@@ -44,10 +44,10 @@ Les textes de la bible DA v1.6, de la charte v1.5, du dossier v0.15 et du backlo
 ## 3. Le vendredi 27/11, avant 17h
 
 1. Livrables visuels intégrés dans `05-bible-da.md` : ☑ symbole (§5) · ☑ esquisses (§7) · ☑ moodboard v8 (§2).
-2. ☐ Export PDF (C10) des 4 rendus : vérifier schémas, tableaux, images, liens.
+2. ☑ Export PDF (C10) des 4 rendus : vérifier schémas, tableaux, images, liens.
 3. ☐ Relire les 4 PDF à deux (10 min chacun).
-4. ☐ Déposer sur Moodle, puis noter le dépôt dans `docs/journal.md`.
-5. ☐ Commit et push propres sur GitHub (vérifier qu'aucun fichier hors-sujet comme `art-generatif.pdf` n'est commité par erreur).
+4. ☑ Déposer sur Moodle, puis noter le dépôt dans `docs/journal.md` : **4 PDF déposés le 27/11 à 15h40** (C10, #6).
+5. ☑ Commit et push propres sur GitHub (vérifier qu'aucun fichier hors-sujet comme `art-generatif.pdf` n'est commité par erreur).
 
 ## 4. Questions à poser aux enseignants (daily)
 
