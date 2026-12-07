@@ -24,6 +24,16 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 **Décisions :** `D-036` (lanceur maison, mode test par variables `TEST_*`). Format de `PEERS` précisé en `id=adresse:port` (dossier §11).
 **Reste :** relecture par Dylan (pull request) ; T1 et P1 aujourd'hui. Limite connue : sous Windows, tuer le lanceur par programme (pas par Ctrl+C) laisse les trois processus tourner.
 
+### 2026-12-07 · S50 · Dépôt commun des six (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Lien GitHub de notre dépôt déposé sur Moodle (Dylan).
+- **Dépôt commun créé :** [dyzlek/sae501-chaine-commune](https://github.com/dyzlek/sae501-chaine-commune), public, avec la spec v1.1 (`docs/spec.md`), un `CHANGELOG`, nos vecteurs et nos deux scripts (recalcul identique, contrôle Python conforme), un modèle de pull request à trois accords. Les binômes 1 et 2 y déposent leurs cas par pull request.
+- **Tailscale :** le poste est sur le tailnet de la SAÉ sous le nom `noeud-c` (100.74.180.17), après une première tentative refusée (texte caché collé à la fin de la clé). `noeud-b` et `noeud-b-secours` sont visibles, `noeud-a` pas encore.
+- **Dépôt commun annoncé** sur Discord ; collaborateurs : `MaxX-J` ajouté, `withRen` et `hextravagance` invités (en attente).
+
+**Reste :** les pseudos GitHub du binôme 1 et de Nicolas s'ils manquent, la validation du dépôt public par les trois binômes (`D-038`), puis protéger `main` (pull request obligatoire).
+**Décisions :** `D-038` (d'abord numérotée `D-036`, comme dans le message du commit `4aeb13f` ; renumérotée à la fusion de la PR #71, car `D-036` et `D-037` sont le lanceur et T1 de Nicolas).
+
 ### 2026-12-07 · S50 · N3 fini (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - **N1 de Nicolas récupéré** (PR #70) : `package.json` en `"type": "module"`, `npm test` lance `tests/` et `node/`.
