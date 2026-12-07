@@ -134,14 +134,25 @@ test('SSE : un événement écrit par le nœud après la connexion arrive dans l
 test('POST /api/messages : transmis à l\'API interne du nœud, réponse relayée telle quelle', async (t) => {
   const appels = [];
   const faux = async (url, init) => {
-    appels.push({ url, corps: JSON.parse(init.body) });
+    appels.push({ url, corps: JSON.parse(init.body), visiteur: init.headers['X-Visiteur'] });
     return new Response(JSON.stringify({ id: 'abc', state: 'en_attente' }), { status: 201, headers: { 'Content-Type': 'application/json' } });
   };
   const { base } = await demarrer(t, { fetch: faux });
   const r = await fetch(`${base}/api/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: 'Bonjour la mer', node: 'pirate' }) });
   assert.equal(r.status, 201);
   assert.deepEqual(await r.json(), { id: 'abc', state: 'en_attente' });
-  assert.deepEqual(appels, [{ url: 'http://127.0.0.1:1/internal/messages', corps: { content: 'Bonjour la mer' } }], 'seul content est transmis');
+  assert.equal(appels.length, 1);
+  assert.equal(appels[0].url, 'http://127.0.0.1:1/internal/messages');
+  assert.deepEqual(appels[0].corps, { content: 'Bonjour la mer', confirme: false }, 'seuls content et confirme sont transmis');
+  assert.match(appels[0].visiteur, /127\.0\.0\.1/, 'adresse du navigateur transmise pour le débit par visiteur');
+});
+
+test('POST /api/messages : un 429 du nœud garde son Retry-After', async (t) => {
+  const faux = async () => new Response(JSON.stringify({ error: 'RATE_LIMIT' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '7' } });
+  const { base } = await demarrer(t, { fetch: faux });
+  const r = await fetch(`${base}/api/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"content":"x"}' });
+  assert.equal(r.status, 429);
+  assert.equal(r.headers.get('retry-after'), '7');
 });
 
 test('POST /api/messages : 503 si le nœud ne répond pas, 400 sans content, 400 si JSON illisible, 413 si trop gros', async (t) => {

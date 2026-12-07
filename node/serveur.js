@@ -30,7 +30,7 @@ const erreur = (res, statut, error, detail = '', entetes) => ecrire(res, statut,
  * l'expéditeur écrit encore lui donnerait une coupure (ECONNRESET sous Windows) au lieu du 413.
  * @returns {Promise<string | null>} null si trop gros
  */
-function lireCorps(req, max) {
+export function lireCorps(req, max) {
   const annonce = Number(req.headers['content-length']);
   return new Promise((resoudre, rejeter) => {
     const morceaux = [];

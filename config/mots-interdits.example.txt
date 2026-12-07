@@ -1,0 +1,16 @@
+# Liste d'exemple des mots interdits (charte §4.1). Seul cet exemple est dans Git.
+# La vraie liste (environ 30 mots) est config/mots-interdits.txt : ignorée par Git, partagée hors du dépôt.
+# Sans elle, le nœud utilise cet exemple et le dit dans ses journaux.
+#
+# Un mot ou une expression par ligne. La comparaison se fait en mots entiers, sans accents ni
+# majuscules : « con » bloque « con » mais pas « contente » ni « second ».
+connard
+connasse
+encule
+enculé
+salope
+batard
+fdp
+ntm
+nique ta mere
+sale race

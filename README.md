@@ -70,7 +70,8 @@ Nœud 25 % · Application 20 % · Direction artistique 20 % · Conception (S48) 
 │   ├── 07-evaluation.md    critères et auto-suivi
 │   ├── journal.md          journal de bord + dailies
 │   └── decisions.md        choix techniques justifiés (ADR courts)
-├── node/                  le nœud (config, horloge injectable, chaînes de test ; le reste en N2 à N9)
+├── node/                  le nœud (spec, stockage, production, rattrapage, API interne et filtre N8)
+├── config/                exemples des listes de mots de la charte §4.1 (les vraies listes hors de Git)
 ├── worker/                le worker IA (A2a, A2b)
 ├── app/                   serveur de l'application (P1 : API, SSE), page (public/), polices (fonts/), œuvre à venir
 ├── scripts/               lanceur des trois processus
@@ -93,6 +94,7 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 
 - `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
 - **Page (P1, D-041) :** `http://127.0.0.1:3000`. Elle montre l'état du nœud, les messages de la chaîne et les événements en direct (SSE `/api/evenements`, reprise par `Last-Event-ID`). L'API de la page : `/api/etat`, `/api/chaine?depuis=`, `/api/messages/:id`, `POST /api/messages` (transmis au nœud).
+- **API interne du nœud (N8, D-044) :** `POST http://127.0.0.1:8081/internal/messages`. Elle filtre chaque message avant de le signer (charte §4.1 : données personnelles, mots interdits, détresse avec confirmation, 5 envois par 10 s). Les vraies listes de mots vont dans `config/mots-interdits.txt` et `config/mots-detresse.txt`, hors de Git ; sans elles, le nœud utilise les exemples `config/*.example.txt`.
 - **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` écrit une chaîne de `tests/vectors/chaines.json` dans `DB_PATH` au démarrage (base vide ; une base qui commence déjà par cette chaîne est gardée, toute autre est refusée : supprimer le fichier ou changer `DB_PATH`). Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
 - Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-036).
 - **Le nœud (N2 à N7, D-040) :** `node/index.js` écoute l'API de la spec sur `HOST_NODE:8080`, produit à son créneau et sonde ses pairs toutes les 10 s. Code : `crypto.js` (N2), `validite.js` (N3), `stockage.js` (N4), `serveur.js` (N5), `noeud.js` (N5 à N7), `reseau.js` (client vers les pairs), `cles.js` (clés de la chaîne).
