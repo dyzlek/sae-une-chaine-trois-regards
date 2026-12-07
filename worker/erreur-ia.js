@@ -1,6 +1,6 @@
 // Les échecs d'un appel à l'IA, rangés par le worker (A3, dossier §5). L'IA simulée les imite ; l'appel
 // réel (A2b) traduira les réponses d'OpenRouter dans ces mêmes codes. Le worker ne connaît que ceux-ci.
-//   TIMEOUT  : pas de réponse dans le délai (20 s, puis 90 s pour le nouvel essai) → status timeout
+//   TIMEOUT  : pas de réponse dans le délai (180 s, puis 90 s pour le nouvel essai) → status timeout
 //   RESEAU   : IA injoignable                                                    → status timeout
 //   HTTP_429 : trop de requêtes ; `retryAfter` en secondes                       → pause, rien d'écrit
 //   QUOTA    : quota du jour épuisé chez le fournisseur                          → valeurs locales jusqu'à demain

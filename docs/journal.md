@@ -13,6 +13,14 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · Nouveau modèle de l'IA : flint-v1.1 en lots de 3 (Dylan, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **D-047 (remplace D-029) :** `recursive/flint-v1.1:free` fixe, avec un raisonnement court, en lots de 3 et avec un délai de 180 s ; `google/gemma-4-31b-it:free` en secours. Config, `.env.example`, charte §3, dossier §5 et README mis à jour. `npm test` : 202 réussis, 5 sautés, 0 échec.
+- **Mesures (une douzaine de requêtes dans la journée) :** `flint` ne répond pas en 300 s à un lot de 10 ; pour un lot de 3, il a mis 122 s une fois, puis deux fois plus de 180 s. Son raisonnement est obligatoire et ne s'abrège pas. `gemma` est toujours saturé (429).
+
+**Blocages :** l'IA gratuite est lente et irrégulière : beaucoup de messages garderont leurs valeurs locales. D-047 est à valider par Nicolas, et il faut revérifier les modèles gratuits à chaque séance.
+**Décisions :** `D-047`.
+
 ### 2026-12-07 · S50 · T5 répété sur un seul PC (Dylan, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **`npm run repetition-t5` :** trois vrais nœuds (`127.0.0.1` à `.3`) et le worker de `noeud-c`, avec une horloge fictive commune. **16 vérifications sur 16 en 53 s** :

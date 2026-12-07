@@ -80,13 +80,14 @@ test('prompt p2 : identique, caractère pour caractère, au bloc « Message syst
   assert.equal(TEMPERATURE, 0.2);
 });
 
-test('requête : modèle demandé, température 0,2, data_collection deny, lot en JSON sans id', () => {
+test('requête : modèle demandé, température 0,2, data_collection deny, raisonnement court, lot en JSON sans id', () => {
   const c = corpsDeRequete(LOT, {
     modele: 'baidu/ernie-5.5-flash-preview:free',
   });
   assert.equal(c.model, 'baidu/ernie-5.5-flash-preview:free');
   assert.equal(c.temperature, 0.2);
   assert.deepEqual(c.provider, { data_collection: 'deny' });
+  assert.deepEqual(c.reasoning, { effort: 'low', exclude: true }, 'raisonnement court, non renvoyé (D-047)');
   assert.deepEqual(
     c.messages.map((m) => m.role),
     ['system', 'user'],
