@@ -1,0 +1,17 @@
+{
+  "name": "sae-une-chaine-trois-regards",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SAÉ 5.D01 · Une chaîne, trois regards : nœud noeud-c, worker IA et application (binôme 3)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node scripts/lanceur.js",
+    "noeud": "node --env-file-if-exists=.env node/index.js",
+    "worker": "node --env-file-if-exists=.env worker/index.js",
+    "app": "node --env-file-if-exists=.env app/server.js",
+    "test": "node --test \"tests/**/*.test.js\""
+  }
+}
