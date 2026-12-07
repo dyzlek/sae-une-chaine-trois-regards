@@ -2,7 +2,7 @@
 // d'attente sur disque »).
 //
 // Un fichier par chaîne (DB_PATH, D-036), partagé par les trois processus : le nœud écrit `blocks`,
-// `messages`, `node_state` et `events` ; le serveur de l'application lit, le worker IA ajoutera ses tables.
+// `messages`, `node_state` et `events` ; le worker IA écrit `ai_results` (et des `events`) ; l'application lit.
 // Ce module ne valide rien : la validité (N3) se vérifie AVANT d'appeler `ajouterBloc` ou `ajouterEnFile`.
 // Il refuse seulement ce qui casserait la base (un bloc qui ne suit pas la tête, un mauvais bloc zéro).
 // L'heure arrive toujours en paramètre (horloge injectable, N1) : jamais de Date.now() ici.
@@ -76,19 +76,78 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 2 · trace de l'IA (A2a, dossier §4, spec §9) : une ligne par tentative, rattachée à l'id du message.
+  // `values` est vide (NULL) si la tentative a échoué ; `block_index` suit le message après une fourche (I1).
+  `
+  CREATE TABLE ai_results (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id      TEXT    NOT NULL,
+    block_index     INTEGER,
+    model_requested TEXT    NOT NULL,
+    model_used      TEXT,
+    "values"        TEXT,
+    status          TEXT    NOT NULL CHECK (status IN ('ok', 'timeout', 'invalid_format', 'refused')),
+    processed_at    INTEGER NOT NULL,
+    prompt_version  TEXT    NOT NULL,
+    raw_response    TEXT,
+    CHECK ((status = 'ok') = ("values" IS NOT NULL))
+  );
+  CREATE INDEX ai_results_message ON ai_results (message_id);
+  -- Un message ne passe qu'une fois AVEC SUCCÈS par l'IA (dossier §5).
+  CREATE UNIQUE INDEX ai_results_ok ON ai_results (message_id) WHERE status = 'ok';
+  `,
+  // 3 · journal des pairs et preuves de double signature (dossier §4, spec 8.3)
+  `
+  -- Erreurs échangées avec les pairs, pour comprendre une jonction qui échoue (dossier §4).
+  --   sens = 'envoi'    : un pair a refusé ce que nous lui envoyions, ou ne répondait pas ;
+  --          'reception': nous avons refusé ce qu'un pair nous envoyait ;
+  --          'sondage'  : un pair est devenu injoignable au sondage (une ligne par passage, pas toutes les 10 s).
+  CREATE TABLE peers_log (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    pair       TEXT    NOT NULL,
+    sens       TEXT    NOT NULL CHECK (sens IN ('envoi', 'reception', 'sondage')),
+    route      TEXT    NOT NULL,
+    statut     INTEGER,
+    error      TEXT    NOT NULL,
+    detail     TEXT    NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+
+  -- Spec 8.3 : même producer, même créneau, hash différents, signatures valides. Les deux blocs complets
+  -- sont gardés comme preuve (hash_a < hash_b, pour ne garder qu'une fois chaque paire).
+  CREATE TABLE double_signatures (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    producer TEXT    NOT NULL,
+    creneau  INTEGER NOT NULL,
+    hash_a   TEXT    NOT NULL,
+    hash_b   TEXT    NOT NULL,
+    bloc_a   TEXT    NOT NULL,
+    bloc_b   TEXT    NOT NULL,
+    source   TEXT    NOT NULL,
+    vu_le    INTEGER NOT NULL,
+    UNIQUE (hash_a, hash_b)
+  );
+  `,
+  // 4 · tentatives de l'IA (A3, A4) : de quel lot, quel essai (1 ou 2, un seul nouvel essai), retraitement ou non
+  `
+  ALTER TABLE ai_results ADD COLUMN lot TEXT;
+  ALTER TABLE ai_results ADD COLUMN lot_taille INTEGER;
+  ALTER TABLE ai_results ADD COLUMN essai INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE ai_results ADD COLUMN retraitement INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
+// Transaction IMMEDIATE : le nœud et le worker peuvent ouvrir la base au même moment ; le second attend
+// le verrou (busy_timeout) puis relit la version au lieu de rejouer une migration déjà faite.
 function migrer(db) {
-  const version = db.pragma('user_version', { simple: true });
-  if (version > MIGRATIONS.length) {
-    throw new Error(`base en version ${version}, ce code ne connaît que ${MIGRATIONS.length} : code trop ancien ?`);
-  }
-  for (let v = version; v < MIGRATIONS.length; v++) {
-    db.transaction(() => {
-      db.exec(MIGRATIONS[v]);
-      db.pragma(`user_version = ${v + 1}`);
-    })();
-  }
+  db.transaction(() => {
+    const version = db.pragma('user_version', { simple: true });
+    if (version > MIGRATIONS.length) {
+      throw new Error(`base en version ${version}, ce code ne connaît que ${MIGRATIONS.length} : code trop ancien ?`);
+    }
+    for (let v = version; v < MIGRATIONS.length; v++) db.exec(MIGRATIONS[v]);
+    if (version < MIGRATIONS.length) db.pragma(`user_version = ${MIGRATIONS.length}`);
+  }).immediate();
 }
 
 // Les objets de la spec, champs dans l'ordre de 2.1 et 2.2 : GET /blocks renvoie exactement ce qui a été reçu.
@@ -138,12 +197,20 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
     sortirDesBlocs: db.prepare(`UPDATE messages SET block_index = NULL, position = NULL, state = 'remis_en_attente'
       WHERE block_index >= ? RETURNING id`),
     supprimerBlocs: db.prepare('DELETE FROM blocks WHERE idx >= ?'),
+    suivreIA: db.prepare('UPDATE ai_results SET block_index = ? WHERE message_id = ?'),
     confirmer: db.prepare(`UPDATE messages SET state = 'confirme' WHERE block_index <= ? AND state = 'dans_un_bloc' RETURNING id`),
     retirer: db.prepare('DELETE FROM messages WHERE id = ? AND block_index IS NULL'),
     lireEtat: db.prepare('SELECT value FROM node_state WHERE key = ?'),
     ecrireEtat: db.prepare('INSERT INTO node_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'),
     evenement: db.prepare('INSERT INTO events (type, data, created_at) VALUES (?, ?, ?)'),
     evenements: db.prepare('SELECT * FROM events WHERE id > ? ORDER BY id LIMIT ?'),
+    duProducteurEntre: db.prepare('SELECT idx FROM blocks WHERE producer = ? AND timestamp BETWEEN ? AND ? ORDER BY idx'),
+    noterPair: db.prepare(`INSERT INTO peers_log (pair, sens, route, statut, error, detail, created_at)
+      VALUES (@pair, @sens, @route, @statut, @error, @detail, @created_at)`),
+    journalPairs: db.prepare('SELECT * FROM peers_log ORDER BY id DESC LIMIT ?'),
+    doubleSignature: db.prepare(`INSERT OR IGNORE INTO double_signatures (producer, creneau, hash_a, hash_b, bloc_a, bloc_b, source, vu_le)
+      VALUES (@producer, @creneau, @hash_a, @hash_b, @bloc_a, @bloc_b, @source, @vu_le)`),
+    doublesSignatures: db.prepare('SELECT * FROM double_signatures ORDER BY id'),
   };
 
   const evenement = (type, data, heure) => r.evenement.run(type, JSON.stringify(data), heure);
@@ -189,6 +256,7 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
     r.insererBloc.run(bloc);
     bloc.messages.forEach((m, position) => {
       r.placerMessage.run({ ...m, block_index: bloc.index, position, received_at: heure });
+      r.suivreIA.run(bloc.index, m.id); // les valeurs de l'IA suivent le message dans son nouveau bloc (spec §9, I1)
       evenement('message_state', { id: m.id, state: ETATS.DANS_UN_BLOC, block_index: bloc.index }, heure);
     });
   }
@@ -203,7 +271,10 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
     for (const b of blocs) ecrireBloc(b, heure);
     // Ceux qui ne sont pas revenus dans un bloc restent dans la file (spec 5.2, dossier §3 étape 9).
     const remis = sortis.filter((id) => r.message.get(id).block_index === null);
-    for (const id of remis) evenement('message_state', { id, state: ETATS.REMIS_EN_ATTENTE }, heure);
+    for (const id of remis) {
+      r.suivreIA.run(null, id); // plus dans un bloc : la position dans l'œuvre se relira dans la chaîne
+      evenement('message_state', { id, state: ETATS.REMIS_EN_ATTENTE }, heure);
+    }
     evenement('chain_reorganized', { depuis }, heure);
     return remis;
   });
@@ -297,6 +368,40 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
 
     /** Événements d'id > `apres` (pour le serveur de l'application). */
     lireEvenements: (apres = 0, limite = 100) => r.evenements.all(apres, limite).map((e) => ({ ...e, data: JSON.parse(e.data) })),
+
+    /** Les blocs de notre chaîne signés par `producer` entre `debut` et `fin` inclus (un créneau : spec 8.3). */
+    blocsDuProducteurEntre: (producer, debut, fin) => r.duProducteurEntre.all(producer, debut, fin).map((x) => lireBloc(x.idx)),
+
+    /**
+     * `peers_log` : une erreur échangée avec un pair (dossier §4).
+     * @param {{ pair: string, sens: 'envoi' | 'reception' | 'sondage', route: string, statut?: number | null,
+     *   error: string, detail?: string }} e
+     */
+    noterPair: (e, heure) =>
+      void r.noterPair.run({ statut: null, detail: '', ...e, detail: String(e.detail ?? '').slice(0, 500), created_at: heure }),
+    /** Les dernières lignes de `peers_log`, la plus récente d'abord. */
+    lireJournalPairs: (limite = 100) => r.journalPairs.all(limite),
+
+    /**
+     * Garde la preuve d'une double signature (spec 8.3). Les deux blocs, complets.
+     * @returns {boolean} true si cette paire est nouvelle
+     */
+    noterDoubleSignature(blocA, blocB, { creneau, source }, heure) {
+      const [a, b] = blocA.hash < blocB.hash ? [blocA, blocB] : [blocB, blocA];
+      return (
+        r.doubleSignature.run({
+          producer: a.producer,
+          creneau,
+          hash_a: a.hash,
+          hash_b: b.hash,
+          bloc_a: JSON.stringify(a),
+          bloc_b: JSON.stringify(b),
+          source,
+          vu_le: heure,
+        }).changes === 1
+      );
+    },
+    lireDoublesSignatures: () => r.doublesSignatures.all().map((x) => ({ ...x, bloc_a: JSON.parse(x.bloc_a), bloc_b: JSON.parse(x.bloc_b) })),
 
     fermer: () => db.close(),
   };

@@ -77,6 +77,9 @@ export function lireConfig(env = process.env) {
       : null;
 
   const iaMode = choix(env, 'IA_MODE', ['simulee', 'reelle'], 'simulee', erreurs);
+  // A3 : panne imitée par l'IA simulée (délai, hors format, lot incomplet, refus, 429, quota).
+  const iaPanne = choix(env, 'IA_PANNE', ['aucune', 'delai', 'hors_format', 'lot_incomplet', 'refus', '429', 'quota'], 'aucune', erreurs);
+  if (iaPanne !== 'aucune' && iaMode === 'reelle') erreurs.push("IA_PANNE ne sert qu'avec IA_MODE=simulee");
 
   // La chaîne réelle ne parle jamais à une adresse de boucle locale (spec §6.1)
   // et n'a pas de mode test ; la chaîne d'essai ne passe jamais par l'IA (spec §2.3.1, §9).
@@ -110,6 +113,8 @@ export function lireConfig(env = process.env) {
       attenteLot: entier(env, 'IA_BATCH_WAIT', 45, erreurs),
       intervalleMin: entier(env, 'IA_MIN_INTERVAL', 30, erreurs),
       maxParJour: entier(env, 'IA_MAX_PER_DAY', 50, erreurs),
+      panne: iaPanne,
+      exports: env.EXPORTS_DIR || 'data/exports',
     },
     app: {
       hote: env.APP_HOST || '127.0.0.1',

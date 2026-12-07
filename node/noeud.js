@@ -5,7 +5,7 @@
 // Tout passe par l'horloge injectée (N1) et le stockage (N4) ; la validité est celle de N3, la même
 // pour ce qu'on reçoit et pour ce qu'on produit (spec 4.2, auto-vérification [B2]).
 
-import { hashBloc, idMessage, messagesHash, signer } from './crypto.js';
+import { hashBloc, idMessage, messagesHash, signer, verifier } from './crypto.js';
 import { appeler, DELAI_BLOCS_MS, DELAI_MS } from './reseau.js';
 import { CLES_ETAT } from './stockage.js';
 import {
@@ -84,6 +84,7 @@ export function creerNoeud(o) {
   const derniersStatuts = new Map(); // id → { status, ecart, heure } (dernier sondage)
   const fenetres = new Map(); // `${route}|${expediteur}` → horodatages des requêtes (spec 8.2, M6)
   const envoisEnCours = new Set();
+  const injoignables = new Set(); // pairs muets au dernier sondage (peers_log, une ligne par passage)
   const minuteries = [];
 
   // ---------- Petits outils ----------
@@ -101,6 +102,15 @@ export function creerNoeud(o) {
     return client({ hote: p.hote, port: p.port, methode, chemin: `/api/v1${chemin}`, corps, delai, adresseLocale });
   }
 
+  /** `peers_log` (dossier §4) : une erreur échangée avec un pair, gardée pour le débogage de la jonction. */
+  function noterPair(pair, sens, route, statut, error, detail = '') {
+    try {
+      stockage.noterPair({ pair, sens, route, statut, error, detail }, horloge.maintenant());
+    } catch (e) {
+      journal.warn(`peers_log : ${e.message}`); // le journal ne doit jamais bloquer le nœud
+    }
+  }
+
   /** Envoi sans attente ni nouvelle tentative (spec 6.2, 7 : « échouent sans bruit »). */
   function envoyerAuxPairs(chemin, corps, sauf = null) {
     for (const p of pairs) {
@@ -108,11 +118,44 @@ export function creerNoeud(o) {
       suivre(
         appelerPair(p, 'POST', chemin, corps)
           .then((r) => {
-            if (r.statut >= 400) journal.warn(`envoi ${chemin} à ${p.id} : ${r.statut} ${r.corps?.error ?? ''}`);
+            if (r.statut >= 400) {
+              journal.warn(`envoi ${chemin} à ${p.id} : ${r.statut} ${r.corps?.error ?? ''}`);
+              noterPair(p.id, 'envoi', `POST ${chemin}`, r.statut, String(r.corps?.error ?? 'HTTP'), r.corps?.detail ?? '');
+            }
           })
-          .catch((e) => journal.info(`envoi ${chemin} à ${p.id} impossible : ${e.message}`)),
+          .catch((e) => {
+            journal.info(`envoi ${chemin} à ${p.id} impossible : ${e.message}`);
+            noterPair(p.id, 'envoi', `POST ${chemin}`, null, 'INJOIGNABLE', e.message);
+          }),
       );
     }
+  }
+
+  /**
+   * Spec 8.3 : `b` et un bloc de notre chaîne ont le même producer et le même créneau, des hash différents
+   * et des signatures valides → les deux sont gardés comme preuve (`double_signatures`) et la console le
+   * dit fort. On n'exclut personne : les six en parlent ensemble. Ne touche pas à la validation.
+   * @returns {boolean} true si une double signature est constatée
+   */
+  function verifierDoubleSignature(b, source) {
+    if (!Number.isSafeInteger(b?.timestamp) || typeof b.producer !== 'string' || !cles[b.producer]) return false;
+    const cr = creneau(b.timestamp);
+    const autres = stockage
+      .blocsDuProducteurEntre(b.producer, cr * CRENEAU_MS, (cr + 1) * CRENEAU_MS - 1)
+      .filter((a) => a.hash !== b.hash);
+    if (autres.length === 0) return false;
+    // Le bloc reçu doit être authentique : son hash recalculé et sa signature (les nôtres le sont déjà).
+    if (hashBloc(b) !== b.hash || !verifier(cles[b.producer], b.hash, b.signature)) return false;
+    for (const a of autres) {
+      if (stockage.noterDoubleSignature(a, b, { creneau: cr, source }, horloge.maintenant())) {
+        journal.warn(
+          `DOUBLE SIGNATURE (spec 8.3) : ${b.producer} a signé deux blocs au créneau ${cr} ` +
+            `(${a.hash.slice(0, 8)}… bloc ${a.index}, ${b.hash.slice(0, 8)}… bloc ${b.index}, vu via ${source}). ` +
+            'Preuve gardée dans la table double_signatures : à signaler aux six.',
+        );
+      }
+    }
+    return true;
   }
 
   function tetesIgnorees() {
@@ -162,17 +205,24 @@ export function creerNoeud(o) {
     const resultats = await Promise.all(
       pairs.map(async (p) => {
         const envoi = horloge.maintenant();
+        const echec = (statut, error, detail) => {
+          // Une ligne par passage à l'état « injoignable », pas une toutes les 10 s.
+          if (!injoignables.has(p.id)) noterPair(p.id, 'sondage', 'GET /status', statut, error, detail);
+          injoignables.add(p.id);
+          return null;
+        };
         try {
           const r = await appelerPair(p, 'GET', '/status');
           const reception = horloge.maintenant();
-          if (r.statut !== 200 || !r.corps) return null;
+          if (r.statut !== 200 || !r.corps) return echec(r.statut, String(r.corps?.error ?? 'HTTP'), r.corps?.detail ?? '');
           if (r.corps.genesis_hash !== zero.hash) {
             journal.warn(`${p.id} : bloc zéro ${String(r.corps.genesis_hash).slice(0, 8)}… différent du nôtre, ignoré`);
-            return null;
+            return echec(200, 'AUTRE_BLOC_ZERO', String(r.corps.genesis_hash));
           }
+          if (injoignables.delete(p.id)) journal.info(`${p.id} répond de nouveau`);
           return { pair: p, status: r.corps, ecart: r.corps.time - (envoi + reception) / 2 };
-        } catch {
-          return null;
+        } catch (e) {
+          return echec(null, 'INJOIGNABLE', e.message);
         }
       }),
     );
@@ -242,12 +292,14 @@ export function creerNoeud(o) {
     const e = validerMessage(m, { cles, origine: 'bloc' });
     if (e) {
       journal.info(`message refusé de ${expediteur} : ${e.statut} ${e.error}`);
+      noterPair(expediteur, 'reception', 'POST /messages', e.statut, e.error, e.detail);
       return refus(e.statut, e.error, e.detail);
     }
     if (stockage.estConnu(m.id)) return reponse(200, { status: 'known' });
     const f = validerMessage(m, { cles, heure: horloge.maintenant(), origine: 'post' });
     if (f) {
       journal.info(`message refusé de ${expediteur} : ${f.statut} ${f.error}`);
+      noterPair(expediteur, 'reception', 'POST /messages', f.statut, f.error, f.detail);
       return refus(f.statut, f.error, f.detail);
     }
     stockage.ajouterEnFile(m, horloge.maintenant());
@@ -257,8 +309,12 @@ export function creerNoeud(o) {
   /** POST /blocks, après 413, 503, 429 et la lecture du JSON (5.2). */
   function recevoirBloc(b, expediteur = 'inconnu') {
     const e = formatBloc(b);
-    if (e) return refus(e.statut, e.error, e.detail);
+    if (e) {
+      noterPair(expediteur, 'reception', 'POST /blocks', e.statut, e.error, e.detail);
+      return refus(e.statut, e.error, e.detail);
+    }
     if (stockage.lireBloc(b.index)?.hash === b.hash) return reponse(200, { status: 'known' });
+    verifierDoubleSignature(b, `POST /blocks de ${expediteur}`);
     const r = validerBloc(b, tete(), {
       cles,
       heure: horloge.maintenant(),
@@ -267,6 +323,7 @@ export function creerNoeud(o) {
     });
     if (r) {
       journal.info(`bloc ${b.index} refusé de ${expediteur} : ${r.statut} ${r.error} (${r.detail})`);
+      noterPair(expediteur, 'reception', 'POST /blocks', r.statut, r.error, r.detail);
       // Fourche ou retard (5.2, 3.4) : interroger les pairs et synchroniser si une chaîne est strictement meilleure.
       if (r.error === 'BAD_LINK') verifierPairs();
       return refus(r.statut, r.error, r.detail);
@@ -454,6 +511,7 @@ export function creerNoeud(o) {
       const e = validerChaine(blocs, { cles, heure: horloge.maintenant(), chaine });
       if (e) {
         journal.warn(`chaîne de ${pair.id} refusée au bloc ${e.index} : ${e.error} (${e.detail})`);
+        noterPair(pair.id, 'reception', `GET /blocks (bloc ${e.index})`, e.statut, e.error, e.detail);
         return null;
       }
       return blocs;
@@ -468,6 +526,8 @@ export function creerNoeud(o) {
     if (!estStrictementMeilleure({ height: nouvelle.index, tip_hash: nouvelle.hash }, t.index, t.hash)) return false;
     let commun = 0;
     while (commun + 1 < blocs.length && stockage.lireBloc(commun + 1)?.hash === blocs[commun + 1].hash) commun++;
+    // Avant de retirer nos blocs : un bloc de l'autre chaîne et un des nôtres signés au même créneau (8.3).
+    for (const b of blocs.slice(commun + 1)) verifierDoubleSignature(b, `chaîne de ${source}`);
     const remis = stockage.remplacerDepuis(commun + 1, blocs.slice(commun + 1), horloge.maintenant());
     marquerChangement();
     journal.info(

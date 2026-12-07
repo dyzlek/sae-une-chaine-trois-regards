@@ -13,6 +13,29 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · Journal des pairs, double signature, A3 à A5 et P4 en avance (Dylan, avec Claude Code)
+**Aujourd'hui (après-midi) :**
+- **S49 fermée de mon côté :** #66 (environnement) et #68 (machine du nœud : veille coupée, Windows Update suspendu jusqu'au 14/12, horloge à -0,15 s) ; fiche T7 remplie à l'aveugle et commitée.
+- **Nœud :** table `peers_log` (erreurs échangées avec les pairs, une ligne par passage à « muet » au sondage) et preuves de double signature (spec 8.3, table `double_signatures`), sans rien changer à la validation.
+- **Worker :** A3 (un seul nouvel essai : secours après un délai, rappel du format après une réponse hors format ; 429, refus, quota ; compteur journalier en base ; `IA_PANNE` pour les imiter), A4 (retraitement le lendemain, lot refusé coupé en deux), A5 (export JSON dans `data/exports/`).
+- **P4 :** pastille d'état dans la page (○ ◐ ● ↺), « confirmé » mis en avant ; vérifié dans le navigateur avec une chaîne de test de 12 blocs (blocs 1 à 9 confirmés).
+- `npm test` : 174 réussis, 5 sautés, 0 échec.
+
+- **Clés publiques réelles** des trois nœuds reçues sur Discord et vérifiées (Ed25519 valides) : `node/cles-reelles.json` complet ; bloc zéro réel `440b204e…`, à comparer avec les deux autres binômes.
+
+**Reste :** A2b (appel OpenRouter réel) ; T2 mercredi avec les autres binômes (leurs nœuds ne répondaient pas cet après-midi) ; comparer le bloc zéro réel avec eux ; Nicolas : polices dans `app/fonts/` (le serveur répond 500 au lieu de 404 tant qu'elles manquent).
+**Décisions :** `D-043`.
+
+### 2026-12-07 · S50 · A2a, N9 et la chaîne de test dans `DB_PATH` (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **PR #73 (P1 de Nicolas)** fusionnée : `main` à jour.
+- **Correctif :** avec `TEST_CHAINE`, la chaîne de test est maintenant écrite dans `DB_PATH` au lieu de la mémoire, donc l'application et le worker la voient. Une autre base n'est jamais effacée, elle est refusée avec un message clair.
+- **A2a (`worker/`) :** table `ai_results` (migration 2), worker par lots (10 au plus, 45 s, 30 s entre deux requêtes), vérification des réponses selon la charte §2, IA simulée déterministe, événement `values_ready`. Essai réel : nœud lancé avec `TEST_CHAINE=chaine-12`, puis worker sur le même fichier → 12 lignes `ok` et 12 `values_ready`.
+- **N9 (`node/ecoute.js`) :** si l'IP Tailscale n'est pas encore là, nouvel essai toutes les 5 s (vérifié avec `HOST_NODE=192.0.2.1`).
+- `npm test` : 157 réussis, 5 sautés, 0 échec.
+
+**Reste :** A2b (appel OpenRouter réel, S2) ; A3, A4 et A5 ; les clés publiques de `noeud-a` et `noeud-b` ; T2 mercredi ; Nicolas : environnement S49 (#67, #68) et T7 (#61).
+
 ### 2026-12-07 · S50 · N8 : API interne et filtre avant signature (issue #30, Nicolas, avec Claude Code)
 **Aujourd'hui (N8 fait lundi, prévu mardi) :**
 - **`node/filtre.js` :** détecte les données personnelles (e-mail, téléphone, lien), les mots interdits et les mots de détresse, comparés en mots entiers sans accents ni majuscules. Limite le débit à 5 envois par 10 s et par visiteur.
@@ -30,7 +53,7 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
   - Dans la file du nœud (`GET /messages/pending`), seuls les deux messages acceptés apparaissent.
 
 **À faire :** déposer la vraie liste des mots interdits (environ 30) et celle des mots de détresse dans `config/` sur chaque poste, hors de Git. L'écran d'écriture (P2) doit afficher `message` et gérer le 409 avec une seconde confirmation.
-**Décisions :** `D-042`.
+**Décisions :** `D-044` (d'abord numérotée `D-042`, renumérotée à la fusion de `main` : `D-042` et `D-043` sont le worker et le journal des pairs de Dylan).
 
 ### 2026-12-07 · S50 · P1 : serveur de l'application (issue #38, Nicolas, avec Claude Code)
 **Aujourd'hui :**
