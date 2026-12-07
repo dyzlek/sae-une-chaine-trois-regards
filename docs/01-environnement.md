@@ -30,9 +30,7 @@ Règles : modèles **gratuits** uniquement ; `openrouter/free` accepté si on **
 
 **Modèle (04/12).** `baidu/ernie-5.5-flash-preview:free` (D-029) est toujours dans la liste des 12 modèles gratuits et répond : 2 à 3 s sur une requête courte. Un premier appel à froid a pris 31 s, et avec `max_tokens` à 20 la réponse était vide : ernie dépense d'abord des jetons de raisonnement (53 à 123 ici). Ne jamais mettre `max_tokens` trop bas.
 
-**Modèle (07/12) : ernie n'est plus gratuit.** Avec la clé de Nicolas, `baidu/ernie-5.5-flash-preview:free` répond `404` « This model is unavailable for free », et propose la version payante (interdite). Il n'est plus dans la liste des modèles `:free` (11 ce jour-là). `openrouter/free` répond toujours. D-029 est donc à revoir avant A2b et l'étape 4 du T7 : choisir un autre modèle gratuit, ou `openrouter/free` en enregistrant le modèle qui a répondu.
-
-**Gemma 4 (07/12, choix de Dylan après le retrait d'ernie).** Il est dans la liste gratuite, en deux tailles : `google/gemma-4-31b-it:free` et `google/gemma-4-26b-a4b-it:free`. Avec la clé de Nicolas, 3 appels courts ont tous été refusés en `429` « temporarily rate-limited upstream » : c'est le fournisseur (Google AI Studio) qui est saturé, pas notre quota, qui en était à 1 sur 50. C'est le même `429` que le 27/11. Si on garde Gemma, le worker doit donc vraiment savoir gérer le `429` (A3), ou repasser sur `openrouter/free`.
+**Modèle (07/12) : ernie n'est plus gratuit.** Avec la clé de Nicolas, `baidu/ernie-5.5-flash-preview:free` répond `404` « This model is unavailable for free », et propose la version payante (interdite). Il n'est plus dans la liste des modèles `:free` (11 ce jour-là). `openrouter/free` répond toujours. Dylan fait le même constat dans D-045 (A2b), avec les essais des autres modèles gratuits. Le soir du 07/12, Dylan passe sur `recursive/flint-v1.1:free` (lent : il raisonne). Ce choix reste à écrire dans une décision qui remplace D-029, avec son délai.
 
 ## 3. Node.js et SQLite
 - [x] Node.js 24 (24.14.1 sur le poste de Dylan, npm 11.11)
