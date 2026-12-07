@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-034 · `verifier` n'est pas plus strict que la spec sur le Base64 des signatures
+- **Date :** 2026-12-07
+- **Contexte :** N2 (`node/crypto.js`). La spec (6.2) demande une signature de 88 caractères Base64. Le dernier caractère avant `==` porte 4 bits de bourrage : deux textes différents (`…Dg==` et `…Dh==`) donnent les mêmes 64 octets.
+- **Décision :** `verifier` contrôle l'alphabet Base64 et la longueur exacte (88 caractères), puis la signature Ed25519. Il ne refuse pas un Base64 dont les bits de bourrage ne sont pas nuls. Il ne lève jamais d'erreur et renvoie `false` sur toute entrée mal formée.
+- **Pourquoi :** Python (`base64.b64decode`, vérifié le 07/12) et PHP acceptent ces signatures. Un nœud plus sévère que les deux autres refuserait des blocs qu'ils acceptent, et la chaîne se séparerait. La signature n'entre dans aucune empreinte : l'accepter ne change ni un `id` ni un `hash`.
+- **Écarté :** décoder puis réencoder et comparer (Base64 « canonique ») : plus sûr en apparence, mais c'est une règle que la spec n'a pas et que les autres binômes n'appliqueront pas.
+
 ### D-033 · Les vecteurs sont calculés par un script Node.js et contrôlés par un second script en Python
 - **Date :** 2026-12-04
 - **Contexte :** C13 demande nos vecteurs v1.1 (cas 30, 32, 36, cas 20 et 23 mis à jour), déposés aux six le 04/12. L'équipe enseignante accepte un script de calcul en S49 (O6, C14).

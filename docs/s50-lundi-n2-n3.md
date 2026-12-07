@@ -79,7 +79,15 @@ Plus les tests de N2 : les 15 valeurs que `generer.mjs` contrôle déjà (bloc z
 - **Signature :** 88 caractères Base64 exactement ; la signature vide du bloc zéro n'est jamais validée. `verifier` doit renvoyer `false` sur une Base64 mal formée, pas planter.
 - **Créneau :** `Math.floor(timestamp / 20000)`, producteur `ordre[créneau % 3]`.
 
-## 5. Ordre de travail proposé
+## 5. À dire à Nicolas au daily (N2 fait le 07/12 avant 9h)
+
+N2 est dans `node/crypto.js`, avec ses tests dans `node/crypto.test.js` (22/22, dont les 15 valeurs de la spec ; `D-034`).
+
+- **Forme des fonctions :** elle suit le §2 ci-dessus. Le seul ajout est le paramètre `ouverture` de `blocZero(chaine, cles, ouverture)`, qui vaut par défaut l'ouverture n° 1 de la chaîne réelle (`1796889600000`). Il y a aussi deux fonctions en plus : `empreinteCles(cles)` et `clePubliqueDepuisGraine(graineHex)`, qui sert à vérifier `.env` au démarrage.
+- **`package.json` (N1) :** il doit contenir `"type": "module"`. Le module est écrit en `import`/`export`, et sans ce réglage Node affiche un avertissement (`MODULE_TYPELESS_PACKAGE_JSON`).
+- **Lancer les tests :** `node --test "node/*.test.js"`, avec un motif de fichiers. `node --test node/` échoue, parce que Node prend le dossier pour un module. Le lanceur T1 et `npm test` doivent donc utiliser un motif.
+
+## 6. Ordre de travail proposé
 
 1. **9h, daily :** valider avec Nicolas la forme du §2 et le format de chargement des cas (T1).
 2. **N2 (2 h) :** `crypto.js`, puis les 15 contrôles de la spec en tests `node:test`.
