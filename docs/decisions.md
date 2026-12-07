@@ -14,6 +14,18 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-041 · Serveur de l'application : Express 5, lecture de la base du nœud, SSE avec reprise par `Last-Event-ID`
+- **Date :** 2026-12-07
+- **Contexte :** P1 (issue #38). La page sur `127.0.0.1:3000` doit montrer la chaîne et ses changements en direct, sans que le navigateur lise la base ni parle au nœud (dossier §2 et §4).
+- **Décision :** `app/serveur.js` exporte `creerApp({ stockage, config, horloge })`, `app/server.js` le démarre. Express 5.3.0 (dépendance exacte). Le serveur lit la base du nœud par `node/stockage.js` sans jamais y écrire. Il sert `GET /api/etat`, `GET /api/chaine?depuis=` (messages dans l'ordre, rang absolu `n`, plus la file), `GET /api/messages/:id` et `GET /api/evenements` (SSE). Il transmet `POST /api/messages` à l'API interne du nœud (`127.0.0.1:PORT_INTERNAL`, N8), seulement le champ `content`, en 3 s au plus, sinon `503 NOEUD_INJOIGNABLE`. Pour le SSE, la table `events` est relue toutes les 500 ms, chaque événement part avec son `id`, et une reconnexion reprend après `Last-Event-ID` (ou `?depuis=` au premier chargement). S'y ajoutent `retry: 2000` et un battement toutes les 15 s. La page (`app/public/`) est en HTML, CSS et JS sans outil de build ; le texte des messages est inséré par `textContent`. Les polices viennent de `app/fonts/` (servi sur `/fonts`), avec la police du système si ce dossier est vide.
+- **Pourquoi :** une fonction qui reçoit le stockage et l'horloge se teste sans réseau ni fichier : 10 tests sur une base en mémoire, dont la reprise SSE sans perte ni doublon. L'`id` d'événement vient de la base, donc une page coupée, rechargée ou ouverte deux fois reçoit la même suite ; c'est le cœur du critère « rien n'est perdu ». Comme seul le nœud écrit, la base garde un seul écrivain (D-039). `textContent` empêche un message d'injecter du HTML dans la page des autres.
+- **Écarté :**
+  - WebSocket : bidirectionnel, ce qui ne sert à rien ici, et sans reprise intégrée comme `Last-Event-ID`.
+  - Requêtes périodiques depuis la page : plus de trafic et un retard visible.
+  - Un appel du nœud vers l'application à chaque changement : il ajouterait un couplage, et un événement serait perdu si l'application est arrêtée.
+  - `node:http` sans Express : il faudrait réécrire les fichiers statiques et la lecture du JSON avec ses limites.
+  - Un framework front avec build : rien à compiler pour une page de démonstration ; P2 pourra en décider.
+
 ### D-040 · Le nœud : un cœur sans HTTP, un serveur mince, un client qui choisit son adresse source
 - **Date :** 2026-12-07
 - **Contexte :** N5 (routes), N6 (production, envoi aux pairs) et N7 (sondage, rattrapage, `SYNCING`, choix de chaîne), issues #27 à #29. Il faut pouvoir tester la production et les fourches sans attendre les vrais créneaux de 20 s, et faire tourner trois nœuds sur un seul PC (spec 6.1).

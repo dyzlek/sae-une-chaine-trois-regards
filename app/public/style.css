@@ -1,0 +1,100 @@
+/* P1 · Page minimale : couleurs et polices de la bible DA (§3.3, §4). L'écran d'écriture vient en P2. */
+
+/* Polices locales (app/fonts/, D-028, licences OFL) : si elles manquent, la pile système prend le relais. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/BricolageGrotesque.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Recursive';
+  src: url('/fonts/Recursive.woff2') format('woff2');
+  font-weight: 300 1000;
+  font-display: swap;
+}
+
+:root {
+  --encre: #08111d;
+  --panneau: rgb(8 17 29 / 0.82);
+  --ecume: rgb(255 255 255 / 0.18);
+  --sel: #f1f5f9;
+  --embruns: #94a3b8;
+  --corail: #f47280;
+  --noeud-a: #38bdf8;
+  --noeud-b: #fbbf24;
+  --noeud-c: #a78bfa;
+  --titre: 'Bricolage Grotesque', system-ui, sans-serif;
+  --texte: 'Recursive', system-ui, sans-serif;
+  --mono: 'Recursive', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, #12324a 0%, var(--encre) 70%);
+  color: var(--sel);
+  font: 400 16px/1.5 var(--texte);
+  font-variation-settings: 'CASL' 0, 'MONO' 0;
+}
+
+h1, h2, h3 { font-family: var(--titre); margin: 0 0 0.5rem; }
+h1 { font-size: 2rem; font-weight: 700; }
+h2 { font-size: 1.15rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; color: var(--embruns); margin-top: 1rem; }
+
+.panneau {
+  background: var(--panneau);
+  border: 1px solid var(--ecume);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+}
+
+.entete { margin: 1rem; }
+.sous-titre { margin: 0; color: var(--embruns); }
+
+main {
+  display: grid;
+  gap: 1rem;
+  margin: 0 1rem 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  main { grid-template-columns: 18rem minmax(0, 1fr) 20rem; align-items: start; }
+}
+
+.donnee { font-family: var(--mono); font-variation-settings: 'MONO' 1; font-size: 0.8rem; }
+.discret { color: var(--embruns); font-weight: 400; }
+
+.etat { margin: 0; display: grid; gap: 0.35rem; }
+.etat div { display: flex; justify-content: space-between; gap: 1rem; }
+.etat dt { color: var(--embruns); }
+.etat dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+
+.messages { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.messages li {
+  border-left: 3px solid var(--couleur-noeud, var(--ecume));
+  padding: 0.25rem 0 0.25rem 0.75rem;
+}
+.messages .contenu { margin: 0; overflow-wrap: anywhere; }
+.messages .meta { color: var(--embruns); }
+.messages .forme { color: var(--couleur-noeud); }
+
+[data-node='noeud-a'] { --couleur-noeud: var(--noeud-a); }
+[data-node='noeud-b'] { --couleur-noeud: var(--noeud-b); }
+[data-node='noeud-c'] { --couleur-noeud: var(--noeud-c); }
+
+.vide { color: var(--embruns); }
+
+.journal { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; max-height: 60vh; overflow: auto; }
+.journal li { color: var(--embruns); overflow-wrap: anywhere; }
+.journal b { color: var(--sel); font-weight: 600; }
+
+.alerte { color: var(--corail); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

@@ -72,7 +72,7 @@ Nœud 25 % · Application 20 % · Direction artistique 20 % · Conception (S48) 
 │   └── decisions.md        choix techniques justifiés (ADR courts)
 ├── node/                  le nœud (config, horloge injectable, chaînes de test ; le reste en N2 à N9)
 ├── worker/                le worker IA (A2a, A2b)
-├── app/                   serveur de l'application, page et œuvre (P1 et suivantes)
+├── app/                   serveur de l'application (P1 : API, SSE), page (public/), polices (fonts/), œuvre à venir
 ├── scripts/               lanceur des trois processus
 ├── tests/                 tests node:test (*.test.js)
 │   └── vectors/           nos cas de test (spec v1.1 : 20 à 26 faits, 30, 32, 36 à venir)
@@ -92,6 +92,7 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 - **Vecteurs (T1, D-037) :** `tests/vecteurs.test.js` rejoue chaque `cas-NN.json` de `tests/vectors/` et de ses sous-dossiers (ranger les cas des autres binômes dans `tests/vectors/binome-1/`, `binome-2/`). Les scénarios réseau sont sautés, les cas `429` sont « todo » (S2).
 
 - `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
+- **Page (P1, D-041) :** `http://127.0.0.1:3000`. Elle montre l'état du nœud, les messages de la chaîne et les événements en direct (SSE `/api/evenements`, reprise par `Last-Event-ID`). L'API de la page : `/api/etat`, `/api/chaine?depuis=`, `/api/messages/:id`, `POST /api/messages` (transmis au nœud).
 - **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` charge une chaîne de `tests/vectors/chaines.json` au démarrage. Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
 - Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-036).
 - **Le nœud (N2 à N7, D-040) :** `node/index.js` écoute l'API de la spec sur `HOST_NODE:8080`, produit à son créneau et sonde ses pairs toutes les 10 s. Code : `crypto.js` (N2), `validite.js` (N3), `stockage.js` (N4), `serveur.js` (N5), `noeud.js` (N5 à N7), `reseau.js` (client vers les pairs), `cles.js` (clés de la chaîne).

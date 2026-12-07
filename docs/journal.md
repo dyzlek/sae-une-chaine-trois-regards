@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · P1 : serveur de l'application (issue #38, Nicolas, avec Claude Code)
+**Aujourd'hui :**
+- **`app/serveur.js` + `app/server.js` :** Express 5.3.0 sur `127.0.0.1:3000`. Il lit la base du nœud sans y écrire : `/api/etat`, `/api/chaine`, `/api/messages/:id`. `POST /api/messages` est transmis à l'API interne du nœud (N8) et renvoie `503` si le nœud ne répond pas.
+- **SSE `/api/evenements` :** relit la table `events` toutes les 500 ms. Chaque événement porte son `id`, et une reconnexion reprend après `Last-Event-ID`.
+- **Page minimale (`app/public/`) :** état du nœud, messages avec la couleur et la forme de chaque nœud (bible DA), et journal des événements en direct. L'écran d'écriture vient en P2.
+- **Tests :** 10 tests (`tests/serveur-app.test.js`), dont la reprise SSE sans perte ni doublon et un événement écrit après la connexion qui arrive bien. `npm test` : 122 réussis, 5 sautés, 0 échec.
+- **Essai dans le navigateur :** base chargée de `chaine-12` et un bloc ajouté toutes les 4 s ; les blocs 8 à 10 apparaissent sans recharger la page.
+
+**Reste :** déposer les polices Bricolage Grotesque et Recursive dans `app/fonts/` (D-028) ; en attendant, la page utilise celles du système. Pour le `POST` réel, il faut l'API interne du nœud (N8).
+**Décisions :** `D-041` (d'abord numérotée `D-040` sur la branche ; renumérotée à la fusion, `D-040` étant la décision du nœud déjà sur `main`).
+
 ### 2026-12-07 · S50 · N5, N6 et N7 : le nœud tourne (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - **N5 (`node/serveur.js`) :** les 5 routes de la spec §6.3, ordre des refus de 6.2 (413, 503, 429 avec `Retry-After`, 400, puis 409/422). Tous nos vecteurs « requete » rejoués **par HTTP**, plus les cas 1, 2, 9, 17 et 27 (`node/serveur.test.js`).
