@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-036 · Un dépôt commun public pour la spec et les vecteurs des six
+- **Date :** 2026-12-07
+- **Contexte :** le 27/11, faute de temps, la spec v1.1 avait été partagée en PDF et nos vecteurs sur Discord, sans dépôt commun (C11, O1 clos). Le lundi 07/12, les cas des binômes 1 et 2 manquent encore, et chaque binôme a sa propre copie de la spec : rien ne dit laquelle fait foi.
+- **Décision :** [dyzlek/sae501-chaine-commune](https://github.com/dyzlek/sae501-chaine-commune), public, créé le 07/12 avec la structure de la spec §11 : `docs/spec.md` (v1.1), `docs/CHANGELOG.md`, `tests/vectors/` (clés de test, chaînes de départ, nos cas 20 à 26, 30, 32, 36, nos deux scripts), un modèle de pull request avec les trois accords, et un README qui rappelle la règle de changement. Notre `docs/spec-commune.md` devient une copie de travail.
+- **Pourquoi :** un seul endroit où chaque binôme dépose ses cas par pull request et où un changement de spec passe par les trois accords (§11). Public plutôt que privé : la spec est déjà publique dans notre dépôt, on n'y met aucun secret (seulement les clés de test), et les enseignants comme les six le lisent sans invitation.
+- **Écarté :** continuer sur Discord (fichiers dispersés, aucune version qui fait foi) ; un dépôt privé comme l'écrit la spec §11 (il faut inviter les huit personnes une à une). **À valider par les trois binômes**, puisque la spec §11 dit « privé ».
+
 ### D-035 · Lanceur maison sans dépendance, mode test par variables `TEST_*`
 - **Date :** 2026-12-07
 - **Contexte :** N1 (issue #23) : lancer et relancer les trois processus (D-005), et permettre au nœud de démarrer avec une horloge injectée et une chaîne de `chaines.json` (spec v1.1 §10.2, « la façon de le faire est libre »).

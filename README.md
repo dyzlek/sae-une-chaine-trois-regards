@@ -109,4 +109,6 @@ npm test       # tests node:test
 
 Accès GitHub : le dépôt est public, l'équipe enseignante peut le consulter directement ; Nicolas en est collaborateur.
 
+Dépôt commun des six (spec v1.1 et vecteurs de test) : [dyzlek/sae501-chaine-commune](https://github.com/dyzlek/sae501-chaine-commune) (`D-036`).
+
 Backlog et suivi des tâches : [tableau GitHub Project](https://github.com/users/dyzlek/projects/5) (une issue par tâche, `D-032`).

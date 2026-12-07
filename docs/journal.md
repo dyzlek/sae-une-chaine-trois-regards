@@ -19,6 +19,15 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 **Décisions :** `D-035` (lanceur maison, mode test par variables `TEST_*`). Format de `PEERS` précisé en `id=adresse:port` (dossier §11).
 **Reste :** relecture par Dylan (pull request) ; T1 et P1 aujourd'hui. Limite connue : sous Windows, tuer le lanceur par programme (pas par Ctrl+C) laisse les trois processus tourner.
 
+### 2026-12-07 · S50 · Dépôt commun des six (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Lien GitHub de notre dépôt déposé sur Moodle (Dylan).
+- **Dépôt commun créé :** [dyzlek/sae501-chaine-commune](https://github.com/dyzlek/sae501-chaine-commune), public, avec la spec v1.1 (`docs/spec.md`), un `CHANGELOG`, nos vecteurs et nos deux scripts (recalcul identique, contrôle Python conforme), un modèle de pull request à trois accords. Les binômes 1 et 2 y déposent leurs cas par pull request.
+- Tailscale : la première tentative avec la clé de la SAÉ a échoué (texte caché collé à la fin de la clé), à refaire.
+
+**Reste :** annoncer le dépôt aux six sur Discord, ajouter les autres membres comme collaborateurs (pseudos GitHub à demander), faire valider par les trois binômes le choix d'un dépôt public (`D-036`).
+**Décisions :** `D-036`.
+
 ### 2026-12-07 · S50 · N3 fini (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - **N1 de Nicolas récupéré** (PR #70) : `package.json` en `"type": "module"`, `npm test` lance `tests/` et `node/`.
