@@ -86,8 +86,10 @@ Nœud 25 % · Application 20 % · Direction artistique 20 % · Conception (S48) 
 ```powershell
 copy .env.example .env
 npm start      # lance et relance le nœud, le worker et le serveur de l'application
-npm test       # tests node:test
+npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 ```
+
+- **Vecteurs (T1, D-037) :** `tests/vecteurs.test.js` rejoue chaque `cas-NN.json` de `tests/vectors/` et de ses sous-dossiers (ranger les cas des autres binômes dans `tests/vectors/binome-1/`, `binome-2/`). Les scénarios réseau sont sautés, les cas `429` sont « todo » (S2).
 
 - `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
 - **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` charge une chaîne de `tests/vectors/chaines.json` au démarrage. Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).

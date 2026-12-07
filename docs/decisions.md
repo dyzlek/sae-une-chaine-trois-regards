@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-037 · Lanceur des vecteurs : un pilote par appel de fonction, remplaçable par un pilote HTTP
+- **Date :** 2026-12-07
+- **Contexte :** T1 (issue du backlog) : rejouer les vecteurs de `tests/vectors/` (les nôtres, puis ceux des binômes 1 et 2) avec `node:test`. Le lundi soir, les cas doivent passer **par appel de fonction** ; les routes (N5) n'arrivent que mardi.
+- **Décision :** `tests/vecteurs.js` lit tous les `cas-NN.json` de `tests/vectors/` **et de ses sous-dossiers** et rejoue chaque cas contre un « pilote » : pour l'instant `tests/pilote-fonctions.js`, un nœud en mémoire qui charge la chaîne de départ (`chargerChaine`), règle l'horloge injectée (`horlogeFixe`, heure du cas puis de chaque étape) et répond aux cinq routes avec `validerMessage` et `validerBloc` (N3), dans l'ordre des refus de 6.2 (413, 503, 400, puis 3.1 ou 3.2, avec 3.1.6 « déjà connu » avant la fenêtre 3.1.7). On compare `statut` et `error`, seuls contractuels, et les autres champs de `attendu` quand la réponse les contient (`syncing`, `height`…). Un `scenario` est sauté (`skip`, paliers 2 et 3) ; un cas qui attend `429` est `todo` (S2, socle §10.0). Un type, une version ou un champ `apres` inconnus font échouer le cas au lieu de le laisser passer.
+- **Pourquoi :** les fichiers des autres binômes se déposent tels quels (un sous-dossier par binôme), sans code à écrire ; le même lanceur servira mardi avec un pilote HTTP sur le vrai nœud, et l'écart entre les deux pilotes montrera une erreur des routes. Échouer sur l'inconnu évite qu'un cas mal lu passe « au vert ».
+- **Écarté :** recopier chaque cas à la main dans un test (ce que fait `validite-cas.test.js` en attendant les fichiers : double saisie, risque d'écart) ; attendre N5 pour tout rejouer par HTTP (rien à montrer le lundi soir) ; comparer `detail` (texte libre, spec 6.2).
+
 ### D-036 · Lanceur maison sans dépendance, mode test par variables `TEST_*`
 - **Date :** 2026-12-07
 - **Contexte :** N1 (issue #23) : lancer et relancer les trois processus (D-005), et permettre au nœud de démarrer avec une horloge injectée et une chaîne de `chaines.json` (spec v1.1 §10.2, « la façon de le faire est libre »).
