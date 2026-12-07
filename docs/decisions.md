@@ -14,14 +14,21 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
-### D-036 · Un dépôt commun public pour la spec et les vecteurs des six
+### D-038 · Un dépôt commun public pour la spec et les vecteurs des six
 - **Date :** 2026-12-07
 - **Contexte :** le 27/11, faute de temps, la spec v1.1 avait été partagée en PDF et nos vecteurs sur Discord, sans dépôt commun (C11, O1 clos). Le lundi 07/12, les cas des binômes 1 et 2 manquent encore, et chaque binôme a sa propre copie de la spec : rien ne dit laquelle fait foi.
 - **Décision :** [dyzlek/sae501-chaine-commune](https://github.com/dyzlek/sae501-chaine-commune), public, créé le 07/12 avec la structure de la spec §11 : `docs/spec.md` (v1.1), `docs/CHANGELOG.md`, `tests/vectors/` (clés de test, chaînes de départ, nos cas 20 à 26, 30, 32, 36, nos deux scripts), un modèle de pull request avec les trois accords, et un README qui rappelle la règle de changement. Notre `docs/spec-commune.md` devient une copie de travail.
 - **Pourquoi :** un seul endroit où chaque binôme dépose ses cas par pull request et où un changement de spec passe par les trois accords (§11). Public plutôt que privé : la spec est déjà publique dans notre dépôt, on n'y met aucun secret (seulement les clés de test), et les enseignants comme les six le lisent sans invitation.
 - **Écarté :** continuer sur Discord (fichiers dispersés, aucune version qui fait foi) ; un dépôt privé comme l'écrit la spec §11 (il faut inviter les huit personnes une à une). **À valider par les trois binômes**, puisque la spec §11 dit « privé ».
 
-### D-035 · Lanceur maison sans dépendance, mode test par variables `TEST_*`
+### D-037 · Lanceur des vecteurs : un pilote par appel de fonction, remplaçable par un pilote HTTP
+- **Date :** 2026-12-07
+- **Contexte :** T1 (issue du backlog) : rejouer les vecteurs de `tests/vectors/` (les nôtres, puis ceux des binômes 1 et 2) avec `node:test`. Le lundi soir, les cas doivent passer **par appel de fonction** ; les routes (N5) n'arrivent que mardi.
+- **Décision :** `tests/vecteurs.js` lit tous les `cas-NN.json` de `tests/vectors/` **et de ses sous-dossiers** et rejoue chaque cas contre un « pilote » : pour l'instant `tests/pilote-fonctions.js`, un nœud en mémoire qui charge la chaîne de départ (`chargerChaine`), règle l'horloge injectée (`horlogeFixe`, heure du cas puis de chaque étape) et répond aux cinq routes avec `validerMessage` et `validerBloc` (N3), dans l'ordre des refus de 6.2 (413, 503, 400, puis 3.1 ou 3.2, avec 3.1.6 « déjà connu » avant la fenêtre 3.1.7). On compare `statut` et `error`, seuls contractuels, et les autres champs de `attendu` quand la réponse les contient (`syncing`, `height`…). Un `scenario` est sauté (`skip`, paliers 2 et 3) ; un cas qui attend `429` est `todo` (S2, socle §10.0). Un type, une version ou un champ `apres` inconnus font échouer le cas au lieu de le laisser passer.
+- **Pourquoi :** les fichiers des autres binômes se déposent tels quels (un sous-dossier par binôme), sans code à écrire ; le même lanceur servira mardi avec un pilote HTTP sur le vrai nœud, et l'écart entre les deux pilotes montrera une erreur des routes. Échouer sur l'inconnu évite qu'un cas mal lu passe « au vert ».
+- **Écarté :** recopier chaque cas à la main dans un test (ce que fait `validite-cas.test.js` en attendant les fichiers : double saisie, risque d'écart) ; attendre N5 pour tout rejouer par HTTP (rien à montrer le lundi soir) ; comparer `detail` (texte libre, spec 6.2).
+
+### D-036 · Lanceur maison sans dépendance, mode test par variables `TEST_*`
 - **Date :** 2026-12-07
 - **Contexte :** N1 (issue #23) : lancer et relancer les trois processus (D-005), et permettre au nœud de démarrer avec une horloge injectée et une chaîne de `chaines.json` (spec v1.1 §10.2, « la façon de le faire est libre »).
 - **Décision :** `scripts/lanceur.js` (~120 lignes, `node:child_process`) lance le nœud, le worker et le serveur avec `--env-file`, préfixe leurs journaux, relance un processus arrêté après 1 s puis 2, 4… 30 s s'il retombe dans la minute, et ne relance pas un processus sorti avec le code 78 (configuration invalide). Le mode test passe par `TEST_HEURE`, `TEST_HORLOGE` (`fixe` ou `defile`) et `TEST_CHAINE`, refusés avec `CHAINE=reelle` ; tout le code lit l'heure par `horloge.maintenant()`, jamais `Date.now()`. Les mêmes fonctions (`horlogeFixe`, `chargerChaine`) servent aux tests par appel de fonction (T1). `PEERS` s'écrit `id=adresse:port`, pour que la table de test du §6.1 (`127.0.0.x`) et le réseau aient le même format.
