@@ -91,7 +91,7 @@ npm test       # tests node:test
 
 - `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
 - **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` charge une chaîne de `tests/vectors/chaines.json` au démarrage. Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
-- Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-032).
+- Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-035).
 
 ## Règles de sécurité
 
@@ -107,4 +107,6 @@ npm test       # tests node:test
 | Binôme 2 | Maxens Sevilla, Rahim Tamhaev | `noeud-b` |
 | Binôme 1 | Mouhamed Al Amine Bah, Hugo Delpuech | `noeud-a` |
 
-Accès GitHub : Nicolas et l'équipe enseignante sont invités sur ce dépôt.
+Accès GitHub : le dépôt est public, l'équipe enseignante peut le consulter directement ; Nicolas en est collaborateur.
+
+Backlog et suivi des tâches : [tableau GitHub Project](https://github.com/users/dyzlek/projects/5) (une issue par tâche, `D-032`).

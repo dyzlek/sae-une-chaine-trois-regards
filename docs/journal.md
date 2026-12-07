@@ -15,8 +15,56 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ### 2026-12-07 · S50 · N1 : structure du dépôt, lanceur, mode test (issue #23, Nicolas, avec Claude Code)
 **Aujourd'hui :** branche `feat/n1-structure-lanceur`. Dossiers `node/`, `worker/`, `app/`, `scripts/` ; `package.json` (ESM, Node ≥ 24, aucune dépendance pour l'instant) ; `.env.example` complet et sans secret (le `.gitignore` l'ignorait à cause de `.env.*` : exception ajoutée). `node/config.js` lit et contrôle le `.env` (erreurs regroupées ; avec `CHAINE=reelle`, refus des adresses de boucle locale et du mode test ; `IA_MODE=reelle` refusé sur la chaîne d'essai). **Mode test (spec v1.1 §10.2) :** horloge injectable (`node/horloge.js` : système, fixe, ou qui défile depuis une heure donnée) et chargement d'une chaîne depuis `tests/vectors/chaines.json` (`node/chaines-test.js`), par variables `TEST_*` ou par appel de fonction. Lanceur `npm start` (`scripts/lanceur.js`) : trois processus, journaux préfixés, relance 1 s → 30 s, pas de relance sur config invalide, Ctrl+C arrête tout. Les trois points d'entrée sont des squelettes (N2 à N9, A2, P1 à venir). 11 tests `node:test` passent ; lanceur essayé à la main (relance du nœud tué, config invalide non relancée).
-**Décisions :** D-032 (lanceur maison, mode test par variables `TEST_*`). Format de `PEERS` précisé en `id=adresse:port` (dossier §11).
+**Fusion avec `main` (N2, début de N3) :** `D-032` à `D-034` étaient déjà pris, la décision du lanceur devient `D-035`. `npm test` lance aussi `node/*.test.js`, et `"type": "module"` fait disparaître l'avertissement noté par Dylan.
+**Décisions :** `D-035` (lanceur maison, mode test par variables `TEST_*`). Format de `PEERS` précisé en `id=adresse:port` (dossier §11).
 **Reste :** relecture par Dylan (pull request) ; T1 et P1 aujourd'hui. Limite connue : sous Windows, tuer le lanceur par programme (pas par Ctrl+C) laisse les trois processus tourner.
+
+### 2026-12-07 · S50 · N2 avant le daily (Dylan, avec Claude Code)
+**Hier :** fin de la S49 (clé publique de `noeud-c`, environnement, fiche du lundi).
+**Aujourd'hui :**
+- **N2 (`node/crypto.js`) :** `sha256`, `idMessage`, `messagesHash`, `hashBloc`, `signer`, `verifier`, `empreinteCles`, `blocZero` (`essai` et `reelle`), `clePubliqueDepuisGraine`. Module pur, repris de `generer.mjs`.
+- **Tests (`node/crypto.test.js`, `node --test "node/*.test.js"`) :** les 15 valeurs de la spec, `chaine-12` recalculée et vérifiée, `verifier` sur des entrées mal formées : 22/22.
+- La graine de `.env` redonne bien la clé publique diffusée (`e8uSmPno…Ero=`).
+- **Début de N3 (`node/validite.js`) :** format d'un message (3.1.1), limites de `content` (3.1.2 : points de code, caractères interdits, espaces au bord sans `trim()`), format d'un bloc (3.2.1). Cas 3, 4, 30 et 31 couverts ; listes identiques à celles de `verifier.py`. Tous les tests : 45/45.
+- Forme des fonctions conforme au §2 de `s50-lundi-n2-n3.md`, **à valider avec Nicolas au daily** (en particulier `blocZero(chaine, cles, ouverture)`).
+
+- **Fin de la S49 :** copie de `.env` hors du dépôt et clé publique postée sur Discord (Dylan). Veille sur secteur coupée. Horloge mesurée : le PC avance de 0,34 à 0,51 s, dans la tolérance. Mises à jour Windows à suspendre une semaine (droits administrateur). Fiche T7 encore à remplir par Dylan, seul. Changements en attente rangés et commités ; `rendus-s48/` (les 4 PDF déposés) ajouté au `.gitignore`, car la bible DA en PDF contient des images sous droits.
+
+**Blocages :** clé Tailscale de la SAÉ attendue sur Moodle. Sans `package.json` (N1, Nicolas), Node affiche un avertissement de type de module : il disparaît avec `"type": "module"`.
+**Décisions :** `D-034`.
+
+### 2026-12-04 · S49 · Préparation de la S50 (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **O3 (#69) :** clé réelle de `noeud-c` générée, graine dans `.env` (ignoré par Git). Clé publique `e8uSmPno4YX3V3zDqtq1R+rq+HZz9DB3T6eUPRpBEro=` notée dans `01-environnement.md` §4.
+- **Environnement (#66) :** Node 24.14.1 et `better-sqlite3` 13.2.0 fonctionnent. ernie est toujours gratuit et répond en 2 à 3 s. Quota de 50 requêtes par jour UTC, remis à zéro à 01:00 heure de Paris.
+- **Horloge (#68) :** le PC avance de 0,7 à 1,1 s par rapport aux en-têtes `Date` HTTPS, et `w32time` est arrêté. Procédure écrite dans `01-environnement.md` §5.
+- **T7 (#61) :** 10 messages, deux fiches à l'aveugle et la grille de résultats dans `test-prompt/t7/`.
+- **Lundi :** fiche N2/N3 dans `s50-lundi-n2-n3.md`.
+
+**Reste :**
+- Publier la clé aux six et faire une copie de `.env` hors du dépôt.
+- Installer Tailscale.
+- Resynchroniser l'horloge et régler la veille et les mises à jour Windows.
+- Remplir les deux fiches T7.
+
+**Blocages :** Tailscale n'est pas installé sur le poste du nœud.
+
+### 2026-12-04 · S49 · Nos vecteurs v1.1 (C13) (Dylan, avec Claude Code)
+**Aujourd'hui :** script `tests/vectors/generer.mjs` (Node.js 24) : il retrouve les 15 valeurs de la spec, puis écrit les cas **30** (280 emojis acceptés, 281 refusés), **32** (bloc 1 à 6 s dans le futur puis 31 s dans le passé : `BAD_TIMESTAMP` deux fois) et **36** (nœud en `SYNCING` : `503` avant `422` et `400`), et passe les cas 20 et 23 en `version_spec` 1.1 (cas 23 recalculé à l'identique). Contrôle indépendant en Python (`verifier.py`) : tout est conforme.
+**Reste :** partager le lien de `tests/vectors/` aux six sur Discord.
+**Décisions :** `D-033`.
+
+### 2026-11-27 · S48 · Réponse des enseignants sur le point O6 (Dylan)
+**Aujourd'hui :** question C14 posée : l'équipe enseignante **accepte** qu'on écrive en S49 le script qui calcule nos vecteurs de test (empreintes SHA-256, signatures Ed25519).
+**Décisions :** nos cas (vecteurs 30, 32, 36, cas 20 et 23 mis à jour, C13) sont déposés aux six le **vendredi 04/12**, comme le prévoit la spec v1.1, au lieu du lundi 07/12. C14 fermée (#22), échéance de C13 avancée (#21).
+
+### 2026-11-27 · S48 · Dernières corrections avant l'export (Dylan)
+**Aujourd'hui :** README : le dépôt est public (la phrase « enseignants invités » était fausse) et renvoie au tableau du backlog ; `a-faire.md` : T7 aligné sur le backlog (notation à l'aveugle) et renvoi aux issues S49 ; moodboard v8 : étiquette « saisons » déplacée près de l'Arcimboldo, PNG réexporté (issue #8).
+**Reste avant 17h :** C10, export et dépôt des 4 PDF sur Moodle ; C14, question aux enseignants.
+
+### 2026-11-27 · S48 · Backlog sur GitHub (Dylan)
+**Aujourd'hui :** le backlog v2.1 est passé dans GitHub (`D-032`) : 57 tâches en issues (#9 à #65, plus C15 = #4 et C10 = #6), 4 tâches de préparation S49 (#66 à #69), jalons S48 / S49 / S50 / S2, labels par domaine et priorité, et un [tableau Project](https://github.com/users/dyzlek/projects/5) avec estimation et échéance. Les 12 tâches S48 déjà faites sont fermées. `06-backlog.md` renvoie au tableau.
+**Décisions :** `D-032`.
 
 ### 2026-11-27 · S48 · Issues #4, #5, #8 : versions, C15, rangement moodboard (Nicolas, avec Claude Code)
 **Aujourd'hui :** bible DA citée en **v1.6** dans le dossier, la charte, le backlog et `a-faire.md` (#5). `D-029` et `D-030` marquées « validée par Dylan et Nicolas le 27/11 », `D-001 à D-030` dans `07-evaluation.md`, C15 ☑ (#4). Rangement du moodboard (#8) : `images-v7/` → `images-v8/` (liens de `moodboard-sources.md` et du journal mis à jour), doublon `D1-mario3-world3.gif` supprimé (le `.png` est gardé), `moodboard-v7-planche.png` → `archive-v7-dylan.png`.

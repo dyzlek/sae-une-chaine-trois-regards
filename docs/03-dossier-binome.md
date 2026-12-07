@@ -298,7 +298,7 @@ Puis ouvrir `http://127.0.0.1:3000`.
 | `NODE_SEED_HEX` | Graine privée Ed25519 (secrète) | 64 caractères hexadécimaux |
 | `CHAINE` | `essai` (bloc zéro d'essai et clés de test, pour tous les tests) ou `reelle` (bloc zéro réel et clés réelles) ; un seul réglage pour les deux, spec v1.1 §2.3.1. La chaîne d'essai a son propre fichier SQLite et ne passe jamais par l'IA | `essai` |
 | `PEERS` | Pairs, sous la forme `id=adresse:port` (IP Tailscale si les noms ne sont pas résolus, spec décision 13). Avec `CHAINE=essai` seulement, `noeud-a=127.0.0.1:8080,...` pour tester sur un seul PC (spec §6.1) | `noeud-a=noeud-a:8080,noeud-b=noeud-b:8080` |
-| `TEST_HEURE`, `TEST_HORLOGE`, `TEST_CHAINE` | Mode test (`CHAINE=essai` seulement, spec v1.1 §10.2) : heure injectée en ms, `fixe` ou `defile`, nom d'une chaîne de `tests/vectors/chaines.json` chargée au démarrage (D-032) | `1796889615000`, `fixe`, `genese+bloc1` |
+| `TEST_HEURE`, `TEST_HORLOGE`, `TEST_CHAINE` | Mode test (`CHAINE=essai` seulement, spec v1.1 §10.2) : heure injectée en ms, `fixe` ou `defile`, nom d'une chaîne de `tests/vectors/chaines.json` chargée au démarrage (D-035) | `1796889615000`, `fixe`, `genese+bloc1` |
 | `HOST_NODE` | Adresse d'écoute de l'API de la spec : l'IP Tailscale (réessai toutes les 5 s si Tailscale n'est pas lancé) ; en test sur un seul PC, une adresse `127.0.0.x` par nœud (spec §6.1) | `100.x.y.z` |
 | `PORT_NODE` | Port de l'API de la spec (tailnet) | `8080` |
 | `PORT_INTERNAL` | API interne, 127.0.0.1 | `8081` |

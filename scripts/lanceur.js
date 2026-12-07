@@ -1,5 +1,5 @@
 // Lance et relance les trois processus de noeud-c (dossier §2, backlog N1) :
-// le nœud, le worker IA et le serveur de l'application. Sans dépendance (D-032).
+// le nœud, le worker IA et le serveur de l'application. Sans dépendance (D-035).
 //
 //   npm start                                   les trois, avec .env
 //   npm start -- --env .env.noeud-a             un autre fichier de configuration

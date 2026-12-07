@@ -1,0 +1,62 @@
+{
+  "version_spec": "1.1",
+  "numero": 30,
+  "nom": "280 emojis simples acceptés, 281 refusés",
+  "section": "2.1 (M2), 3.1.2",
+  "type": "requete",
+  "etat_initial": {
+    "chaine": "genese",
+    "file_d_attente": [],
+    "heure_du_noeud": 1796889615000
+  },
+  "etapes": [
+    {
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/messages",
+        "corps": {
+          "version": 1,
+          "id": "548c7df8a7ce9ea6612ee5977556e5b880bd3bde8cc6fbebb3b9faaaeb431a86",
+          "node": "noeud-b",
+          "timestamp": 1796889605000,
+          "content": "🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱",
+          "signature": "5cuJQHn2/1JbqheDDRA4Q7LsUWXQCixWMJN/MEp5ukSs8RO6mbFxt0fbmK4Y/lJA3KeceTB3QO4+3lY43NzdCA=="
+        }
+      },
+      "attendu": {
+        "statut": 201
+      }
+    },
+    {
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/messages",
+        "corps": {
+          "version": 1,
+          "id": "f6b50e03605fae18fdcffb89ec9593929b88a3e3efb9b85509755355b7a6f147",
+          "node": "noeud-b",
+          "timestamp": 1796889605001,
+          "content": "🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋🌊🔥🌱🌋",
+          "signature": "aKLlJx7EA+fv/enNgv8XkYG3DxLD6hjh63WTORJXvxMzXGloCuXIXgrdUpgcVPIPvgPjAgeKg0dH4Rk1g/aLCA=="
+        }
+      },
+      "attendu": {
+        "statut": 422,
+        "error": "MESSAGE_LIMITS"
+      }
+    }
+  ],
+  "mesures": {
+    "etape_1": {
+      "points_de_code": 280,
+      "unites_utf16": 560,
+      "octets_utf8": 1120
+    },
+    "etape_2": {
+      "points_de_code": 281,
+      "unites_utf16": 562,
+      "octets_utf8": 1124
+    }
+  },
+  "explication": "Quatre emojis d'un seul point de code (U+1F30B, U+1F30A, U+1F525, U+1F331) répétés dans cet ordre. Chacun compte 1 (spec 2.1) mais occupe 2 unités en UTF-16 : un nœud JavaScript qui compte avec texte.length trouve 560 et refuse à tort le premier message. Les deux messages sont recalculés et signés par noeud-b : seule la longueur fait échouer le second (règle 3.1.2, avant les règles 4 et 5). Les deux corps restent sous 8 Ko (pas de 413)."
+}

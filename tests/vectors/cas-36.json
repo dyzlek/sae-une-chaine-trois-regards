@@ -1,0 +1,99 @@
+{
+  "version_spec": "1.1",
+  "numero": 36,
+  "nom": "Nœud en SYNCING qui reçoit un bloc invalide",
+  "section": "6.2 (ordre des refus, M6), 7.1",
+  "type": "requete",
+  "etat_initial": {
+    "chaine": "genese",
+    "file_d_attente": [],
+    "heure_du_noeud": 1796889615000,
+    "etat_du_noeud": "SYNCING",
+    "comment_l_obtenir": "Démarrer le nœud en mode test (réglage essai) sans qu'aucun pair ne réponde : il reste en SYNCING pendant ses 10 essais de 3 s (spec 7.2), soit environ 30 à 60 s. Les étapes 1 à 3 se jouent dans ce délai."
+  },
+  "etapes": [
+    {
+      "requete": {
+        "methode": "GET",
+        "chemin": "/api/v1/status"
+      },
+      "attendu": {
+        "statut": 200,
+        "syncing": true
+      }
+    },
+    {
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/blocks",
+        "corps": {
+          "version": 1,
+          "index": 1,
+          "timestamp": 1796889610000,
+          "previous_hash": "9af1db54d0c85ea360676841bb029ce5371987373ad199f80ba7d3f5ba652b08",
+          "producer": "noeud-a",
+          "messages": [
+            {
+              "version": 1,
+              "id": "b3bca9b7e87d09c8e6754051d2ec82ce06a3107ebf2f401e6e8945283e71192e",
+              "node": "noeud-a",
+              "timestamp": 1796889603000,
+              "content": "Il pleut sur Béziers ce matin.",
+              "signature": "MDaU5p5ra2cUCfZuZeLzwTu/pAZQEmYH/AGL1c9fv0jQM9GdFIShIfxFq6Kx8ZtVU4+zLMM2++mKECqsdrRhDg=="
+            }
+          ],
+          "messages_hash": "4960c0f56cd9d1c72f0cd9788cb50d3ddf89623a8bd6fe6fa4d86d2772d85cab",
+          "hash": "7c8f7209446cda42875929688c6e65510decac8e0119d7cdc7ddf2b5ed5bc6be",
+          "signature": "3XfK6VTVQ9Q84O/ydnBao5G3UlKcm1+aEPCjmHCsR8SUpDJE4zT9YSQW+alwFNoG6nYrr8LgctutmgPd3dYoBA=="
+        }
+      },
+      "attendu": {
+        "statut": 503,
+        "error": "SYNCING"
+      }
+    },
+    {
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/blocks",
+        "corps_brut": "{"
+      },
+      "attendu": {
+        "statut": 503,
+        "error": "SYNCING"
+      }
+    },
+    {
+      "apres": "sortie de SYNCING (plus aucun essai en cours), même heure du nœud",
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/blocks",
+        "corps": {
+          "version": 1,
+          "index": 1,
+          "timestamp": 1796889610000,
+          "previous_hash": "9af1db54d0c85ea360676841bb029ce5371987373ad199f80ba7d3f5ba652b08",
+          "producer": "noeud-a",
+          "messages": [
+            {
+              "version": 1,
+              "id": "b3bca9b7e87d09c8e6754051d2ec82ce06a3107ebf2f401e6e8945283e71192e",
+              "node": "noeud-a",
+              "timestamp": 1796889603000,
+              "content": "Il pleut sur Béziers ce matin.",
+              "signature": "MDaU5p5ra2cUCfZuZeLzwTu/pAZQEmYH/AGL1c9fv0jQM9GdFIShIfxFq6Kx8ZtVU4+zLMM2++mKECqsdrRhDg=="
+            }
+          ],
+          "messages_hash": "4960c0f56cd9d1c72f0cd9788cb50d3ddf89623a8bd6fe6fa4d86d2772d85cab",
+          "hash": "7c8f7209446cda42875929688c6e65510decac8e0119d7cdc7ddf2b5ed5bc6be",
+          "signature": "3XfK6VTVQ9Q84O/ydnBao5G3UlKcm1+aEPCjmHCsR8SUpDJE4zT9YSQW+alwFNoG6nYrr8LgctutmgPd3dYoBA=="
+        }
+      },
+      "attendu": {
+        "statut": 422,
+        "error": "BAD_SIGNATURE"
+      }
+    }
+  ],
+  "explication": "Le bloc est le bloc 1 de la spec 2.2, avec la signature du même hash par la clé de noeud-b : seule la règle 3.2.6 échoue (contrôle de l'étape 4). Pendant le rattrapage, 503 SYNCING passe avant 400 et avant les codes de validité (6.2) : le bloc invalide (étape 2) et le JSON illisible (étape 3, corps_brut = le texte « { » envoyé tel quel) donnent tous deux 503, et GET /status répond toujours (étape 1). Rien n'est stocké."
+}

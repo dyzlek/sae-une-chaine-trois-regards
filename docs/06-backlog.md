@@ -9,6 +9,8 @@
 
 > **Test :** en lisant ce plan, on sait ce qui doit fonctionner chaque soir, et qui s'en occupe.
 
+**Le suivi vivant est sur GitHub (D-032).** Chaque tâche de ce backlog est une issue au même code dans son titre (« N3 · … »), assignée, avec son label de domaine, sa priorité et son jalon de semaine : [tableau du backlog](https://github.com/users/dyzlek/projects/5) (champs Estimation, Échéance, Priorité, Statut) · [issues](https://github.com/dyzlek/sae-une-chaine-trois-regards/issues) · [jalons S48, S49, S50, S2](https://github.com/dyzlek/sae-une-chaine-trois-regards/milestones). Les tâches faites en S48 y sont fermées. Ce fichier reste la version figée remise au jury ; en cas d'écart, le tableau GitHub fait foi pour l'état du jour.
+
 **Estimations** en heures de travail (une journée de SAÉ ≈ 7 h par personne). **Priorité :** **I** = indispensable (sans elle, la démo ou la jonction échoue) · **+** = en plus si le temps le permet. **Statut :** ☐ à faire · ◐ en cours · ☑ fait.
 
 **Capacité.** S50 : 5 jours × 7 h = 35 h chacun. S2 : 4 jours de travail + l'oral, soit environ 28 h chacun. Le backlog indispensable de S50 remplit **33 h pour Dylan (2 h de marge) et 35 h pour Nicolas (pas de marge)** , car le rattrapage (N7) est estimé à 5 h et l'appel réel à l'IA (A2b) est en S2, avec une IA simulée en S50 (A2a). N7 est coupé en deux : 3 h le mercredi (7 h de tâches ce jour-là pour Dylan) et les 2 dernières heures le jeudi matin, avant la jonction. La règle « si le jeudi échoue » (section 3) couvre le reste. Tout le « en plus » attend la S2.
@@ -32,11 +34,11 @@
 | C9 | Relire dossier v0.14 et charte v1.4 | Nicolas | 1 h | I | ven. 27/11 | ☑ validés à l'oral par Nicolas le 27/11 |
 | C16 | Test mesuré du prompt `p2` : un lot de 10 messages, 17 envois, choix du modèle (D-029) | Dylan | 1 h | I | ven. 27/11 | ☑ [test-prompt/](test-prompt/README.md) |
 | C15 | Relire les ajouts du 27/11 : dossier v0.15 et charte v1.5 (`D-029`, `D-030`) | Nicolas | ½ h | I | ven. 27/11, avant 17h | ☑ relu et validé le 27/11 (Dylan et Nicolas) |
-| C10 | Export PDF des 4 rendus (schéma `architecture.svg`, polices intégrées) | Dylan | 2 h | I | ven. 27/11, avant 17h | ☐ |
+| C10 | Export PDF des 4 rendus (schéma `architecture.svg`, polices intégrées) | Dylan | 2 h | I | ven. 27/11, avant 17h | ☑ (27/11) |
 | C11 | Partage de la spec commune aux six (PDF, pas de dépôt commun) | les six | — | I | ven. 27/11 | ☑ |
 | C12 | Proposer la spec v1.1 aux six ([réponses à la relecture](spec-commune/propositions-v1.1.md)) | Dylan | 3 h | **I** | ven. 27/11 | ☑ validée le 26/11 |
-| C13 | Nos nouveaux vecteurs v1.1 : 30, 32 et 36, cas 20 et 23 mis à jour (`version_spec` 1.1) | Dylan | 2 h | I | lun. 07/12 (ven. 04/12 si O6 est accepté) | ☐ |
-| C14 | Demander à l'équipe enseignante si un script de calcul des vecteurs est accepté en S49 (spec v1.1, point ouvert O6) ; sans accord, dépôt des cas le lun. 07/12 | Dylan | ¼ h | I | ven. 27/11 | ☐ |
+| C13 | Nos nouveaux vecteurs v1.1 : 30, 32 et 36, cas 20 et 23 mis à jour (`version_spec` 1.1) | Dylan | 2 h | I | **ven. 04/12** (O6 accepté le 27/11) | ☑ fait le 04/12 (`tests/vectors/generer.mjs`, contrôle `verifier.py`) |
+| C14 | Demander à l'équipe enseignante si un script de calcul des vecteurs est accepté en S49 (spec v1.1, point ouvert O6) ; sans accord, dépôt des cas le lun. 07/12 | Dylan | ¼ h | I | ven. 27/11 | ☑ oui : script de calcul des vecteurs accepté en S49, dépôt des cas le ven. 04/12 |
 
 ### Nœud (spec)
 
@@ -161,7 +163,7 @@ Voir dossier §10 ; la colonne « Qui » du backlog l'applique tâche par tâche
 | Nicolas | Tailscale installé (`sae-nicolas`), compte et clé OpenRouter ; Node.js 24, `better-sqlite3` et `three` installés en local ; polices variables **Bricolage Grotesque** et **Recursive** chargées en local (`app/fonts/`, D-028) ; relecture des sections 2, 3 et 6 de la spec v1.1 (pour relire le nœud dès le lundi) | même vérification ; une scène Three.js vide et les deux polices s'affichent hors ligne |
 | À deux | Veille et mises à jour Windows désactivées sur la machine du nœud ; **horloge :** tester la vérification manuelle (NTP bloqué sur eduroam, spec §10.3) | un message échangé sur le groupe du binôme |
 
-Écrire du code en S49 n'est prévu que si l'équipe enseignante l'accepte (question posée) ; le plan de la S50 ne compte pas dessus.
+En S49, l'équipe enseignante accepte le **script de calcul de nos vecteurs** (point ouvert O6, réponse du 27/11) : Dylan produit C13 et dépose nos cas aux six le **ven. 04/12**. Le reste du code attend la S50 ; le plan de la S50 ne compte sur rien d'autre.
 
 ---
 
