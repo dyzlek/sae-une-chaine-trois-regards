@@ -14,7 +14,7 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
-### D-035 · Lanceur maison sans dépendance, mode test par variables `TEST_*`
+### D-036 · Lanceur maison sans dépendance, mode test par variables `TEST_*`
 - **Date :** 2026-12-07
 - **Contexte :** N1 (issue #23) : lancer et relancer les trois processus (D-005), et permettre au nœud de démarrer avec une horloge injectée et une chaîne de `chaines.json` (spec v1.1 §10.2, « la façon de le faire est libre »).
 - **Décision :** `scripts/lanceur.js` (~120 lignes, `node:child_process`) lance le nœud, le worker et le serveur avec `--env-file`, préfixe leurs journaux, relance un processus arrêté après 1 s puis 2, 4… 30 s s'il retombe dans la minute, et ne relance pas un processus sorti avec le code 78 (configuration invalide). Le mode test passe par `TEST_HEURE`, `TEST_HORLOGE` (`fixe` ou `defile`) et `TEST_CHAINE`, refusés avec `CHAINE=reelle` ; tout le code lit l'heure par `horloge.maintenant()`, jamais `Date.now()`. Les mêmes fonctions (`horlogeFixe`, `chargerChaine`) servent aux tests par appel de fonction (T1). `PEERS` s'écrit `id=adresse:port`, pour que la table de test du §6.1 (`127.0.0.x`) et le réseau aient le même format.
