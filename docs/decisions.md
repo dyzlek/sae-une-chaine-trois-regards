@@ -14,6 +14,28 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-048 · Valeurs locales (A1) : un module partagé dans `node/`, trois points de la charte précisés, valeurs jointes aux messages et aux `message_state`
+- **Date :** 2026-12-07 · A1 faite par Dylan (prévue pour Nicolas, qui garde P2 et O1 à O4)
+- **Contexte :** charte §2, « Le calcul exact » ; dossier §5. Avec l'IA lente de D-047, beaucoup de messages n'auront que ces valeurs : elles sculptent l'œuvre en prévision.
+- **Décision :**
+  - `node/valeurs-locales.js` : `valeursLocales(texte, id, { interdits })` est une fonction pure, sans écriture ni dépendance, qui renvoie le même format que l'IA. Le lexique `l2` y est écrit une fois, et un test le compare mot pour mot au tableau de la charte (95 mots et emojis).
+  - **Trois points que la charte laisse ouverts :**
+    - la « part des lettres en majuscules » est le nombre de majuscules (`\p{Lu}`) divisé par le nombre de lettres (`\p{L}`) du texte d'origine. C'est ce que donne l'exemple de la charte (2 / 56) ;
+    - un mot répété compte une fois, mais un mot nié et le même mot non nié comptent chacun une fois ;
+    - la `joie` douce de la règle anti-monotonie garde `chaleur` ≥ 0,55 **après** la variation légère, pour que la promesse de la charte tienne toujours.
+  - **`masquer` :** on réutilise les détecteurs du filtre N8 (`node/filtre.js` : e-mail, téléphone, lien) et la liste `config/mots-interdits.txt`.
+  - **Serveur de l'application :** chaque message entré dans un bloc reçoit `values` et `values_source` dans `/api/chaine`, dans `/api/messages/:id` et dans les événements `message_state` qui portent un `block_index`. Ce sont les valeurs de l'IA s'il existe une ligne `ok` dans `ai_results`, sinon les valeurs locales. Un message encore en file a `values: null`. L'événement `values_ready` du worker apporte ensuite l'observation.
+- **Pourquoi :**
+  - Le module est dans `node/` parce qu'il est « partagé avec le nœud » (backlog A1) et qu'il réutilise le filtre N8.
+  - Joindre les valeurs aux événements évite à l'œuvre un appel à l'API par message : elle sculpte dès l'événement `dans_un_bloc`.
+  - Le test contre la charte empêche le code et la charte de diverger.
+- **Écarté :**
+  - Calculer les valeurs dans le navigateur : le serveur masque déjà les contenus (P3), et la liste de mots interdits ne doit pas partir chez le visiteur.
+  - Les écrire en base : la charte veut un calcul à la volée, reconstructible à l'identique.
+- **Limite connue :** la charte garde l'apostrophe dans les mots, donc `l'amour` ou `c'est` ne sont pas reconnus comme `amour`. Un lexique `l3` pourrait couper à l'apostrophe, comme le filtre N8. On ne le change pas sans changer la charte, puisque chaque développeur doit trouver les mêmes valeurs.
+
+---
+
 ### D-047 · Modèle fixe `recursive/flint-v1.1:free` en lots de 3, raisonnement court, délai de 180 s ; `google/gemma-4-31b-it:free` en secours (remplace D-029)
 - **Date :** 2026-12-07 · décidé par Dylan, **à valider par Nicolas**
 - **Contexte :** depuis le 27/11, `baidu/ernie-5.5-flash-preview:free` (D-029) n'est plus gratuit : OpenRouter répond 404. Mesures du 07/12 (D-045 ; une douzaine de requêtes au total) :

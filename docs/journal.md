@@ -13,6 +13,15 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · A1 : valeurs locales (Dylan, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **A1 (`node/valeurs-locales.js`) :** le calcul exact de la charte §2 : lexique `l2`, négation simple, règle anti-monotonie, variation tirée de l'`id`, `masquer` par le filtre N8. Un test vérifie que le lexique est identique au tableau de la charte, et un autre l'exemple « Fatigué… » (0,00 / 0,20 / 0,34, `tristesse`).
+- **Serveur de l'application :** `values` et `values_source` (`ia`, sinon `local`) sur chaque message dans un bloc, dans `/api/chaine`, `/api/messages/:id` et les `message_state` du flux SSE. Vérifié sur la base de la chaîne d'essai.
+- `npm test` : 214 réussis, 5 sautés, 0 échec.
+
+**Reste :** O1 à O4 (Nicolas) lisent `values` et `values_source` pour sculpter l'œuvre.
+**Décisions :** `D-048`.
+
 ### 2026-12-07 · S50 · Nouveau modèle de l'IA : flint-v1.1 en lots de 3 (Dylan, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **D-047 (remplace D-029) :** `recursive/flint-v1.1:free` fixe, avec un raisonnement court, en lots de 3 et avec un délai de 180 s ; `google/gemma-4-31b-it:free` en secours. Config, `.env.example`, charte §3, dossier §5 et README mis à jour. `npm test` : 202 réussis, 5 sautés, 0 échec.

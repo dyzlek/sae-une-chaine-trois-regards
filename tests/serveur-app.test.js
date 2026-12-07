@@ -112,7 +112,8 @@ test('SSE : rattrapage complet, puis reprise après Last-Event-ID sans rien perd
 
   const debut = await lireSSE(`${base}/api/evenements`, tous.length);
   assert.deepEqual(debut.map((e) => e.id), tous.map((e) => e.id));
-  assert.deepEqual(debut[0].data, tous[0].data);
+  // Les champs écrits par le nœud arrivent intacts (A1 ajoute values et values_source aux message_state).
+  for (const [i, e] of tous.entries()) for (const [cle, v] of Object.entries(e.data)) assert.deepEqual(debut[i].data[cle], v);
 
   // Reconnexion après le premier : le navigateur renvoie Last-Event-ID.
   const reprise = await lireSSE(`${base}/api/evenements`, tous.length - 1, { 'Last-Event-ID': String(tous[0].id) });
@@ -177,4 +178,26 @@ test('route inconnue : 404 en JSON', async (t) => {
   const r = await fetch(`${base}/api/rien`);
   assert.equal(r.status, 404);
   assert.equal((await r.json()).error, 'NOT_FOUND');
+});
+
+test("A1 : valeurs pour l'œuvre, locales puis celles de l'IA dès que ai_results a une ligne ok", async (t) => {
+  const { base, stockage } = await demarrer(t, { blocs: 2 });
+  const [m1, m2] = [CHAINES['chaine-12'][1].messages[0], CHAINES['chaine-12'][2].messages[0]];
+  const IA = { energie: 0.1, chaleur: 0.2, densite: 0.3, emotion: 'calme', masquer: false };
+  stockage.db
+    .prepare(`INSERT INTO ai_results (message_id, block_index, model_requested, model_used, "values", status, processed_at, prompt_version)
+              VALUES (?, 2, 'm', 'm', ?, 'ok', ?, 'p2')`)
+    .run(m2.id, JSON.stringify(IA), HEURE);
+
+  const c = await (await fetch(`${base}/api/chaine`)).json();
+  const [a, b] = c.messages;
+  assert.equal(a.values_source, 'local');
+  assert.deepEqual(Object.keys(a.values), ['energie', 'chaleur', 'densite', 'emotion', 'masquer']);
+  assert.deepEqual(b, { ...b, values: IA, values_source: 'ia' });
+  assert.deepEqual((await (await fetch(`${base}/api/messages/${m1.id}`)).json()).values, a.values, 'mêmes valeurs locales partout');
+
+  // Un message_state d'un message dans un bloc porte ses valeurs ; un message en file n'en a pas.
+  const evenements = await lireSSE(`${base}/api/evenements`, stockage.lireEvenements(0, 1000).length);
+  const etat = evenements.find((e) => e.type === 'message_state' && e.data.id === m1.id && e.data.block_index === 1);
+  assert.deepEqual([etat.data.values, etat.data.values_source], [a.values, 'local']);
 });

@@ -6,11 +6,16 @@
 //   avec son `id` : après une coupure, le navigateur renvoie `Last-Event-ID` et reprend sans rien perdre.
 // - Transmet l'écriture d'un message à l'API interne du nœud (N8, 127.0.0.1:8081), sans la contourner.
 //
-// À venir : écran d'écriture (P2), masquage côté serveur (P3 : `content` retiré des messages masqués),
-// valeurs locales et de l'IA pour l'œuvre (A1, A2), légende (P5).
+// - Ajoute à chaque message entré dans un bloc ses valeurs pour l'œuvre (A1, D-048) : celles de l'IA
+//   (`values_source: ia`) si `ai_results` a une ligne `ok`, sinon les valeurs locales (`local`, charte §2),
+//   calculées à la volée, jamais écrites en base. Les événements `message_state` d'un message dans un bloc
+//   les portent aussi : l'œuvre sculpte dès l'entrée dans le bloc (prévision), puis `values_ready` (observation).
+//
+// À venir : écran d'écriture (P2), masquage côté serveur (P3 : `content` retiré des messages masqués), légende (P5).
 
 import express from 'express';
 import { fileURLToPath } from 'node:url';
+import { valeursLocales } from '../node/valeurs-locales.js';
 
 export const INTERVALLE_EVENEMENTS_MS = 500; // dossier §4
 export const BATTEMENT_SSE_MS = 15_000; // commentaire SSE pour garder la connexion ouverte
@@ -22,7 +27,7 @@ const DOSSIER_PUBLIC = fileURLToPath(new URL('./public/', import.meta.url));
 const DOSSIER_POLICES = fileURLToPath(new URL('./fonts/', import.meta.url));
 
 // Une ligne `messages` de la chaîne, telle que l'application la montre (rang absolu n : bible §6.1).
-function versMessageApp(ligne, rang) {
+function versMessageApp(ligne, rang, valeurs) {
   return {
     n: rang,
     id: ligne.message.id,
@@ -32,6 +37,7 @@ function versMessageApp(ligne, rang) {
     state: ligne.state,
     block_index: ligne.block_index,
     position: ligne.position,
+    ...valeurs(ligne),
   };
 }
 
@@ -54,13 +60,32 @@ export function formatEvenementSSE(e) {
  * @param {{ maintenant(): number }} options.horloge  horloge injectable (N1)
  * @param {number} [options.intervalle]  relecture de `events` en ms
  * @param {typeof fetch} [options.fetch]  pour joindre l'API interne (remplaçable en test)
+ * @param {string[][]} [options.interdits]  liste de mots (charte §4), pour `masquer` des valeurs locales
  */
-export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EVENEMENTS_MS, fetch: fetcher = fetch }) {
+export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EVENEMENTS_MS, fetch: fetcher = fetch, interdits = [] }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '8kb' }));
 
   const clients = new Set();
+
+  // ---------- Valeurs pour l'œuvre (A1) ----------
+  const resultatIA = stockage.db.prepare(
+    "SELECT \"values\" FROM ai_results WHERE message_id = ? AND status = 'ok' ORDER BY id DESC LIMIT 1",
+  );
+  /** `{ values, values_source }` d'un message entré dans un bloc ; `null` tant qu'il attend dans la file. */
+  function valeurs(ligne) {
+    if (ligne?.block_index === null || ligne?.block_index === undefined) return { values: null, values_source: null };
+    const ia = resultatIA.get(ligne.message.id);
+    if (ia) return { values: JSON.parse(ia.values), values_source: 'ia' };
+    return { values: valeursLocales(ligne.message.content, ligne.message.id, { interdits }), values_source: 'local' };
+  }
+  /** Un `message_state` d'un message dans un bloc reçoit ses valeurs ; les autres événements passent tels quels. */
+  function enrichir(e) {
+    if (e.type !== 'message_state' || e.data?.block_index === null || e.data?.block_index === undefined) return e;
+    const ligne = stockage.lireMessage(e.data.id);
+    return ligne ? { ...e, data: { ...e.data, ...valeurs(ligne) } } : e;
+  }
 
   // ---------- Page ----------
   app.use(express.static(DOSSIER_PUBLIC, { index: 'index.html' }));
@@ -90,7 +115,7 @@ export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EV
     let rang = 0;
     for (const bloc of stockage.lireChaine()) {
       for (const m of bloc.messages) {
-        if (rang >= depuis && messages.length < LIMITE_MESSAGES) messages.push(versMessageApp(stockage.lireMessage(m.id), rang));
+        if (rang >= depuis && messages.length < LIMITE_MESSAGES) messages.push(versMessageApp(stockage.lireMessage(m.id), rang, valeurs));
         rang++;
       }
     }
@@ -100,7 +125,7 @@ export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EV
   app.get('/api/messages/:id', (req, res) => {
     const m = stockage.lireMessage(req.params.id);
     if (!m) return res.status(404).json({ error: 'NOT_FOUND', detail: 'message inconnu' });
-    res.json({ id: m.message.id, node: m.message.node, timestamp: m.message.timestamp, content: m.message.content, state: m.state, block_index: m.block_index, position: m.position });
+    res.json({ id: m.message.id, node: m.message.node, timestamp: m.message.timestamp, content: m.message.content, state: m.state, block_index: m.block_index, position: m.position, ...valeurs(m) });
   });
 
   // ---------- Écrire un message : transmis à l'API interne du nœud (N8) ----------
@@ -151,7 +176,7 @@ export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EV
     do {
       lus = stockage.lireEvenements(client.dernier, LIMITE_EVENEMENTS);
       for (const e of lus) {
-        client.res.write(formatEvenementSSE(e));
+        client.res.write(formatEvenementSSE(enrichir(e)));
         client.dernier = e.id;
       }
     } while (lus.length === LIMITE_EVENEMENTS);

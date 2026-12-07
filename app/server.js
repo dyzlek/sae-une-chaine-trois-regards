@@ -4,6 +4,7 @@
 import { lireConfig } from '../node/config.js';
 import { horlogeDepuisConfig } from '../node/horloge.js';
 import { ouvrirStockage } from '../node/stockage.js';
+import { chargerListe } from '../node/filtre.js';
 import { CODE_CONFIG_INVALIDE } from '../scripts/codes-sortie.js';
 import { creerApp } from './serveur.js';
 
@@ -18,7 +19,9 @@ try {
 // La base appartient au nœud : l'application l'ouvre sans bloc zéro (elle n'écrit jamais la chaîne).
 const stockage = ouvrirStockage(config.dbPath);
 const horloge = horlogeDepuisConfig(config);
-const app = creerApp({ stockage, config, horloge });
+// Liste de mots de la charte §4, pour `masquer` des valeurs locales (A1) : la vraie si elle existe, sinon l'exemple.
+const interdits = chargerListe('mots-interdits').liste;
+const app = creerApp({ stockage, config, horloge, interdits });
 
 const serveur = app.listen(config.app.port, config.app.hote, () => {
   console.log(`page sur http://${config.app.hote}:${config.app.port} (base ${config.dbPath}, chaîne ${config.chaine})`);
