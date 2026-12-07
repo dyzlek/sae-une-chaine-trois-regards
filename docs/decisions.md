@@ -14,6 +14,31 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-042 · API interne du nœud : filtre avant signature sans IA, débit par adresse du navigateur, listes hors de Git
+- **Date :** 2026-12-07
+- **Contexte :** N8 (issue #30). Un message écrit dans notre application doit passer le filtre de la charte §4.1 **avant** que le nœud ne le signe, car un message signé ne s'efface jamais (spec §8.1). Le serveur de l'application (P1, D-041) transmet `POST /api/messages` au nœud.
+- **Décision :**
+  - `node/filtre.js` regroupe des fonctions pures : données personnelles (e-mail, téléphone, lien), liste de mots interdits, liste de détresse, et débit de 5 envois par 10 s et par visiteur.
+  - `node/api-interne.js` est un serveur `node:http` qui n'écoute que sur `127.0.0.1:PORT_INTERNAL` et n'a qu'une route, `POST /internal/messages`.
+  - **Ordre des refus :** 413, puis 429 avec `Retry-After`, puis 400, puis le filtre (422 `PERSONAL_DATA`, 422 `FORBIDDEN_WORD`, 409 `CONFIRMATION_REQUIRED`), puis le nœud (`creerMessage` : 422 `MESSAGE_LIMITS`, 503 `CLOCK_SKEW` ou `CLOCK_BACKWARD`). Chaque refus porte `message`, le texte de la charte à montrer au visiteur.
+  - **Comparaison des mots :** en mots entiers et contigus, sans accents ni majuscules, avec la même normalisation que les valeurs locales (charte §2).
+  - **Détresse :** un message de détresse n'est jamais refusé. Le 409 demande de le renvoyer avec `confirme: true`, après l'avertissement 3114 (P2).
+  - **Visiteur :** il est identifié par l'adresse du navigateur, que le serveur de l'application transmet dans l'en-tête `X-Visiteur`.
+  - **Listes :** `config/mots-interdits.txt` et `config/mots-detresse.txt` sont ignorés par Git. Les exemples `*.example.txt` sont versionnés et servent quand les vrais fichiers manquent, ce que le nœud signale dans son journal.
+- **Pourquoi :**
+  - Le filtre est immédiat, gratuit et ne consomme pas le quota d'IA (charte §4.1).
+  - Ce sont des fonctions pures, que P3 réutilisera pour masquer à l'affichage les messages des autres nœuds.
+  - Le débit est vérifié avant le filtre, sinon on pourrait essayer des variantes d'un mot interdit sans limite.
+  - L'en-tête `X-Visiteur` est sûr parce que l'API n'écoute que la machine elle-même.
+  - Le mot trouvé et le texte refusé ne sont jamais renvoyés ni écrits dans les journaux.
+  - 23 tests, dont un vrai nœud par HTTP qui vérifie qu'un message refusé n'est ni signé ni conservé, et qu'un message accepté passe la validation de la spec.
+- **Écarté :**
+  - Filtrer avec l'IA : appels doublés, attente, et une IA en panne bloquerait l'écriture (charte §4.1).
+  - Filtrer dans le serveur de l'application : on pourrait le contourner en appelant l'API interne directement, alors que c'est le nœud qui signe.
+  - Identifier le visiteur par un cookie : la page n'a pas de compte (charte §4.4), et un cookie s'efface en un clic.
+  - Une comparaison par sous-chaîne : elle bloquerait « contente » à cause de « con ».
+  - Un refus des messages de détresse : on ferait taire la personne (D-030, charte §4.1).
+
 ### D-041 · Serveur de l'application : Express 5, lecture de la base du nœud, SSE avec reprise par `Last-Event-ID`
 - **Date :** 2026-12-07
 - **Contexte :** P1 (issue #38). La page sur `127.0.0.1:3000` doit montrer la chaîne et ses changements en direct, sans que le navigateur lise la base ni parle au nœud (dossier §2 et §4).

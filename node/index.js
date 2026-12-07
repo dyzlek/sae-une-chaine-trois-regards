@@ -1,11 +1,13 @@
 // Processus 2 : le nœud (dossier §2). Branche la configuration (N1), les clés et la validité (N2, N3),
-// la base SQLite (N4), les routes de la spec (N5), la production (N6), le sondage et le rattrapage (N7).
-// À venir : API interne 127.0.0.1:8081 (N8, filtre avant signature), nouvelles tentatives d'écoute (N9).
+// la base SQLite (N4), les routes de la spec (N5), la production (N6), le sondage et le rattrapage (N7),
+// et l'API interne 127.0.0.1:PORT_INTERNAL (N8, filtre avant signature). À venir : nouvelles tentatives d'écoute (N9).
 
 import { lookup } from 'node:dns/promises';
+import { creerApiInterne } from './api-interne.js';
 import { blocZero } from './crypto.js';
 import { chargerCles } from './cles.js';
 import { lireConfig, resumeConfig } from './config.js';
+import { chargerListe } from './filtre.js';
 import { horlogeDepuisConfig } from './horloge.js';
 import { chaineDepuisConfig } from './chaines-test.js';
 import { creerNoeud, SONDAGE_MS } from './noeud.js';
@@ -107,6 +109,22 @@ serveur.listen(config.portNode, config.hostNode, async () => {
   }
 });
 
+// API interne (N8) : seulement sur 127.0.0.1, appelée par le serveur de l'application.
+const listes = {};
+for (const [cle, nom] of [['interdits', 'mots-interdits'], ['detresse', 'mots-detresse']]) {
+  const l = chargerListe(nom);
+  listes[cle] = l.liste;
+  if (l.exemple) journal.warn(`${nom} : liste d'exemple utilisée (${l.liste.length} entrées) ; la vraie liste va dans config/${nom}.txt`);
+  else journal.info(`${nom} : ${l.liste.length} entrées`);
+}
+const apiInterne = creerApiInterne(noeud, { horloge, journal, ...listes });
+apiInterne.on('error', (e) => {
+  console.error(`API interne : écoute impossible sur 127.0.0.1:${config.portInternal} : ${e.code ?? e.message}`);
+  process.exit(1);
+});
+apiInterne.listen(config.portInternal, '127.0.0.1', () => {
+  console.log(`API interne sur http://127.0.0.1:${config.portInternal}/internal/messages`);
+});
 const minuteries = [];
 function arreter(signal) {
   console.log(`arrêt (${signal})`);

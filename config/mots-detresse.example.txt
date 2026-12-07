@@ -1,0 +1,15 @@
+# Liste d'exemple des mots qui laissent penser à une détresse (charte §4.1). Seul cet exemple est dans Git.
+# La vraie liste est config/mots-detresse.txt : ignorée par Git, tenue comme celle des mots interdits.
+#
+# Un message qui contient l'une de ces entrées n'est PAS refusé : l'application affiche le 3114,
+# rappelle que le message est public et définitif, et demande une seconde confirmation.
+# Un mot ou une expression par ligne, comparé en mots entiers, sans accents ni majuscules.
+suicide
+suicider
+me suicider
+me tuer
+en finir
+mourir
+envie de mourir
+me faire du mal
+scarifier

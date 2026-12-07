@@ -111,11 +111,15 @@ export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EV
     try {
       const r = await fetcher(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({ content }),
+        // X-Visiteur : l'adresse du navigateur, pour le débit par visiteur du nœud (N8, charte §4.1).
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Visiteur': req.socket.remoteAddress ?? 'inconnu' },
+        // confirme : seconde confirmation après l'avertissement de détresse (409 CONFIRMATION_REQUIRED).
+        body: JSON.stringify({ content, confirme: req.body.confirme === true }),
         signal: AbortSignal.timeout(DELAI_API_INTERNE_MS),
       });
       const corps = await r.json().catch(() => ({ error: 'INTERNAL', detail: 'réponse illisible du nœud' }));
+      const attente = r.headers.get('retry-after'); // 429 du débit par visiteur (N8)
+      if (attente) res.set('Retry-After', attente);
       res.status(r.status).json(corps);
     } catch {
       res.status(503).json({ error: 'NOEUD_INJOIGNABLE', detail: 'l\'API interne du nœud ne répond pas' });

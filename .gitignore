@@ -6,6 +6,10 @@
 *auth-key*
 secrets/
 
+# Listes de mots de la charte §4.1 : seuls les exemples sont publics (dossier §11)
+config/mots-interdits.txt
+config/mots-detresse.txt
+
 # Outils locaux de l'assistant (on partage seulement les hooks et settings.json)
 .claude/*
 !.claude/settings.json

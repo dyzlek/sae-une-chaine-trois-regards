@@ -13,6 +13,25 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · N8 : API interne et filtre avant signature (issue #30, Nicolas, avec Claude Code)
+**Aujourd'hui (N8 fait lundi, prévu mardi) :**
+- **`node/filtre.js` :** détecte les données personnelles (e-mail, téléphone, lien), les mots interdits et les mots de détresse, comparés en mots entiers sans accents ni majuscules. Limite le débit à 5 envois par 10 s et par visiteur.
+- **`node/api-interne.js` :** `POST /internal/messages` sur `127.0.0.1:PORT_INTERNAL`, branché dans `node/index.js`.
+  - Refus : 413, 429 (avec `Retry-After`), 400, 422 ou 409 venant du filtre, puis 422 ou 503 venant du nœud. Chaque refus porte le texte de la charte pour le visiteur.
+  - Réussite : 201 avec `id` et `state: en_attente`.
+- **Listes :** les exemples `config/*.example.txt` sont versionnés ; les vraies listes sont ignorées par Git.
+- **Serveur de l'application :** il transmet maintenant `confirme`, l'adresse du navigateur (`X-Visiteur`) et le `Retry-After` d'un 429.
+- **Tests :** 23 tests N8, plus un test P1. `npm test` : 158 réussis, 5 sautés, 0 échec.
+- **Essai réel :** `npm start -- --seulement noeud,app` avec une config d'essai. Par `POST /api/messages` sur la page :
+  - le message normal donne 201 ;
+  - le téléphone et le mot interdit donnent 422 ;
+  - la détresse donne 409, puis 201 une fois confirmée ;
+  - le 6e envoi donne 429.
+  - Dans la file du nœud (`GET /messages/pending`), seuls les deux messages acceptés apparaissent.
+
+**À faire :** déposer la vraie liste des mots interdits (environ 30) et celle des mots de détresse dans `config/` sur chaque poste, hors de Git. L'écran d'écriture (P2) doit afficher `message` et gérer le 409 avec une seconde confirmation.
+**Décisions :** `D-042`.
+
 ### 2026-12-07 · S50 · P1 : serveur de l'application (issue #38, Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **`app/serveur.js` + `app/server.js` :** Express 5.3.0 sur `127.0.0.1:3000`. Il lit la base du nœud sans y écrire : `/api/etat`, `/api/chaine`, `/api/messages/:id`. `POST /api/messages` est transmis à l'API interne du nœud (N8) et renvoie `503` si le nœud ne répond pas.
