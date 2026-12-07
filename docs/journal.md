@@ -13,6 +13,21 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · Environnement de Nicolas (issue #67, Nicolas, avec Claude Code)
+**Aujourd'hui :**
+- **`three` 0.187.0** est installé (dépendance exacte). Une scène avec un octaèdre se crée sans erreur.
+- **Polices locales (D-028) dans `app/fonts/`** :
+  - Bricolage Grotesque (`wght` 200 à 800) et Recursive (`wght` 300 à 1000, axe `MONO`), en woff2, sous-ensemble latin ;
+  - source : paquets `@fontsource-variable` 5.3.1, licence OFL 1.1 (`app/fonts/LICENCES.md`) ;
+  - vérifié dans le navigateur : les deux polices sont chargées depuis `/fonts`, sans service extérieur.
+- **`.env`** est créé depuis `.env.example` ; il est ignoré par Git.
+- **Node** 26.13 et `better-sqlite3` 13.2.0 étaient déjà en place.
+
+**Reste pour fermer #67 (à faire par Nicolas) :**
+- Tailscale tourne sous le compte personnel : il faut rejoindre le tailnet de la SAÉ avec la clé d'accès, puis vérifier que `tailscale status` liste les autres machines.
+- Mettre la clé OpenRouter dans `.env`.
+- Relire les sections 2, 3 et 6 de la spec v1.1.
+
 ### 2026-12-07 · S50 · A2a, N9 et la chaîne de test dans `DB_PATH` (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - **PR #73 (P1 de Nicolas)** fusionnée : `main` à jour.
