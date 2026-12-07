@@ -1,12 +1,13 @@
-// Processus 3 : le worker IA (dossier §2 et §5). IA simulée (A2a) ; à venir : appel OpenRouter réel
-// (A2b), pannes (A3), retraitement (A4), export (A5).
+// Processus 3 : le worker IA (dossier §2 et §5). IA simulée (A2a), pannes et nouvel essai (A3),
+// retraitement (A4), export JSON (A5) ; à venir : appel OpenRouter réel (A2b).
 // Il ne parle jamais au nœud : il lit et écrit SQLite. Son plantage ne touche pas la chaîne.
 
 import { lireConfig } from '../node/config.js';
 import { horlogeDepuisConfig } from '../node/horloge.js';
 import { ouvrirStockage } from '../node/stockage.js';
 import { CODE_CONFIG_INVALIDE } from '../scripts/codes-sortie.js';
-import { appelerIASimulee, MODELE_SIMULE } from './ia-simulee.js';
+import { exporterResultats } from './export.js';
+import { creerIASimulee, MODELE_SIMULE } from './ia-simulee.js';
 import { creerWorker } from './worker.js';
 
 let config;
@@ -24,15 +25,26 @@ const journal = { info: (m) => console.log(m), warn: (m) => console.warn(`ATTENT
 // c'est le nœud qui l'écrit et le vérifie.
 const stockage = ouvrirStockage(config.dbPath);
 
+const horloge = horlogeDepuisConfig(config);
+
+// A5 : export JSON de ai_results dans data/exports/ (toutes les 50 lignes et à l'arrêt).
+function exporter() {
+  const e = exporterResultats(stockage.db, { dossier: config.ia.exports, chaine: config.chaine, heure: horloge.maintenant() });
+  console.log(`export : ${e.lignes} ligne(s) de ai_results dans ${e.chemin}`);
+}
+
 let worker = null;
 if (config.ia.mode === 'simulee') {
-  console.log('IA simulée : aucun appel réseau, aucun quota consommé');
+  const panne = config.ia.panne === 'aucune' ? '' : `, panne imitée : ${config.ia.panne}`;
+  console.log(`IA simulée : aucun appel réseau, aucun quota OpenRouter consommé${panne}`);
   worker = creerWorker({
     db: stockage.db,
-    appeler: appelerIASimulee,
+    appeler: creerIASimulee({ panne: config.ia.panne }),
     modeleDemande: MODELE_SIMULE,
+    modeleSecours: `${MODELE_SIMULE}-secours`,
     reglages: config.ia,
-    horloge: horlogeDepuisConfig(config),
+    horloge,
+    exporter,
     journal,
   });
   worker.demarrer();
@@ -49,6 +61,11 @@ function arreter(signal) {
   console.log(`arrêt (${signal})`);
   worker?.arreter();
   clearInterval(veille);
+  try {
+    exporter();
+  } catch (e) {
+    console.warn(`ATTENTION export à l'arrêt : ${e.message}`);
+  }
   stockage.fermer();
   process.exit(0);
 }

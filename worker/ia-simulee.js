@@ -8,6 +8,7 @@
 // ne changerait rien à l'écran et on ne verrait pas l'arrivée des valeurs.
 
 import { createHash } from 'node:crypto';
+import { ErreurIA } from './erreur-ia.js';
 
 export const MODELE_SIMULE = 'simulee';
 
@@ -43,9 +44,48 @@ export function valeursSimulees(texte) {
 /**
  * Même contrat que l'appel réel (A2b) : un lot `[{ n, texte }]` → la réponse brute et le modèle qui a répondu.
  * @param {{ n: number, texte: string }[]} lot
+ * @param {{ modele?: string }} [options] `modele` : celui que le worker demande (enregistré tel quel)
  * @returns {Promise<{ texte: string, modele: string }>}
  */
-export async function appelerIASimulee(lot) {
+export async function appelerIASimulee(lot, { modele = MODELE_SIMULE } = {}) {
   const resultats = lot.map(({ n, texte }) => ({ n, ...valeursSimulees(texte) }));
-  return { texte: JSON.stringify({ resultats }), modele: MODELE_SIMULE };
+  return { texte: JSON.stringify({ resultats }), modele };
+}
+
+/**
+ * A3 · IA simulée qui imite une panne (`IA_PANNE`), pour voir le worker la traverser sans quota :
+ *   - `delai`, `hors_format`, `lot_incomplet` : le PREMIER essai d'un lot échoue, le nouvel essai réussit ;
+ *   - `429` : le premier appel du processus reçoit un 429 (Retry-After 10 s), les suivants passent ;
+ *   - `refus` : tout lot est refusé ; `quota` : quota du jour épuisé à chaque appel.
+ * @param {{ panne?: string }} [o]
+ */
+export function creerIASimulee({ panne = 'aucune' } = {}) {
+  let premier429 = true;
+  return async function appeler(lot, options = {}) {
+    const premierEssai = (options.essai ?? 1) === 1;
+    switch (panne) {
+      case 'delai':
+        if (premierEssai) throw new ErreurIA('TIMEOUT', 'simulé : pas de réponse en 20 s');
+        break;
+      case 'hors_format':
+        if (premierEssai) return { texte: 'Bien sûr ! Voici mon analyse des messages : ils sont variés.', modele: options.modele ?? MODELE_SIMULE };
+        break;
+      case 'lot_incomplet':
+        if (premierEssai && lot.length > 1) return appelerIASimulee(lot.slice(0, -1), options);
+        break;
+      case '429':
+        if (premier429) {
+          premier429 = false;
+          throw new ErreurIA('HTTP_429', 'simulé : trop de requêtes', { retryAfter: 10 });
+        }
+        break;
+      case 'refus':
+        throw new ErreurIA('REFUSED', 'simulé : le modèle refuse de répondre');
+      case 'quota':
+        throw new ErreurIA('QUOTA', "simulé : 50 requêtes gratuites déjà faites aujourd'hui");
+      default:
+        break;
+    }
+    return appelerIASimulee(lot, options);
+  };
 }

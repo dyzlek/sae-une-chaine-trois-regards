@@ -8,7 +8,7 @@ import { chargerCles } from './cles.js';
 import { lireConfig, resumeConfig } from './config.js';
 import { horlogeDepuisConfig } from './horloge.js';
 import { chaineDepuisConfig } from './chaines-test.js';
-import { creerNoeud, SONDAGE_MS } from './noeud.js';
+import { CONFIRMATION_BLOCS, creerNoeud, SONDAGE_MS } from './noeud.js';
 import { creerServeur } from './serveur.js';
 import { ecouterAvecReprises } from './ecoute.js';
 import { ouvrirStockage } from './stockage.js';
@@ -75,6 +75,8 @@ function chargerChaineTest(base, chaineTest, { dbPath, test }) {
     );
   }
   for (const b of chaineTest.slice(1)) base.ajouterBloc(b, horloge.maintenant());
+  // Spec 5.3, condition 1 : les blocs qui ont déjà 3 blocs au-dessus sont confirmés (P4).
+  if (fin.index > CONFIRMATION_BLOCS) base.confirmerJusqua(fin.index - CONFIRMATION_BLOCS, horloge.maintenant());
 }
 
 const noeud = creerNoeud({

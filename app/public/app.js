@@ -4,6 +4,8 @@
 
 const FORMES = { 'noeud-a': '▲', 'noeud-b': '■', 'noeud-c': '◆' }; // double encodage forme + couleur (bible §3.2)
 const ETATS = { en_attente: 'en attente', dans_un_bloc: 'dans un bloc', confirme: 'confirmé', remis_en_attente: 'remis en attente' };
+// P4 · Pastille d'état (bible DA, tableau des repères) : la forme dit l'état sans compter sur la couleur.
+const PASTILLES = { en_attente: '○', dans_un_bloc: '◐', confirme: '●', remis_en_attente: '↺' };
 const MAX_JOURNAL = 50;
 
 const $ = (id) => document.getElementById(id);
@@ -17,13 +19,18 @@ function element(tag, { classe, texte, attrs } = {}) {
 }
 
 function ligneMessage(m) {
-  const li = element('li', { attrs: { 'data-node': m.node } });
+  const li = element('li', { attrs: { 'data-node': m.node, 'data-state': m.state ?? '' } });
   li.append(element('p', { classe: 'contenu', texte: m.content }));
   const meta = element('p', { classe: 'meta donnee' });
   meta.append(element('span', { classe: 'forme', texte: `${FORMES[m.node] ?? '·'} `, attrs: { 'aria-hidden': 'true' } }));
   const ou = m.block_index != null ? `bloc ${m.block_index}` : 'file';
   const rang = m.n != null ? `n° ${m.n} · ` : '';
-  meta.append(`${rang}${m.node} · ${ou} · ${ETATS[m.state] ?? m.state ?? ''}`);
+  meta.append(`${rang}${m.node} · ${ou} · `);
+  // Confirmé : 3 blocs au-dessus, ou 60 s sans changement et même tête chez les pairs (spec 5.3, décidé par le nœud).
+  const infobulle = m.state === 'confirme' ? { title: 'définitif : 3 blocs au-dessus, ou 60 s stables avec la même tête chez les pairs' } : {};
+  const etat = element('span', { classe: 'etat-message', attrs: infobulle });
+  etat.append(element('span', { classe: 'pastille', texte: PASTILLES[m.state] ?? '·', attrs: { 'aria-hidden': 'true' } }), ` ${ETATS[m.state] ?? m.state ?? ''}`);
+  meta.append(etat);
   li.append(meta);
   return li;
 }
