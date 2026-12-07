@@ -96,6 +96,45 @@ const MIGRATIONS = [
   -- Un message ne passe qu'une fois AVEC SUCCÈS par l'IA (dossier §5).
   CREATE UNIQUE INDEX ai_results_ok ON ai_results (message_id) WHERE status = 'ok';
   `,
+  // 3 · journal des pairs et preuves de double signature (dossier §4, spec 8.3)
+  `
+  -- Erreurs échangées avec les pairs, pour comprendre une jonction qui échoue (dossier §4).
+  --   sens = 'envoi'    : un pair a refusé ce que nous lui envoyions, ou ne répondait pas ;
+  --          'reception': nous avons refusé ce qu'un pair nous envoyait ;
+  --          'sondage'  : un pair est devenu injoignable au sondage (une ligne par passage, pas toutes les 10 s).
+  CREATE TABLE peers_log (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    pair       TEXT    NOT NULL,
+    sens       TEXT    NOT NULL CHECK (sens IN ('envoi', 'reception', 'sondage')),
+    route      TEXT    NOT NULL,
+    statut     INTEGER,
+    error      TEXT    NOT NULL,
+    detail     TEXT    NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+
+  -- Spec 8.3 : même producer, même créneau, hash différents, signatures valides. Les deux blocs complets
+  -- sont gardés comme preuve (hash_a < hash_b, pour ne garder qu'une fois chaque paire).
+  CREATE TABLE double_signatures (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    producer TEXT    NOT NULL,
+    creneau  INTEGER NOT NULL,
+    hash_a   TEXT    NOT NULL,
+    hash_b   TEXT    NOT NULL,
+    bloc_a   TEXT    NOT NULL,
+    bloc_b   TEXT    NOT NULL,
+    source   TEXT    NOT NULL,
+    vu_le    INTEGER NOT NULL,
+    UNIQUE (hash_a, hash_b)
+  );
+  `,
+  // 4 · tentatives de l'IA (A3, A4) : de quel lot, quel essai (1 ou 2, un seul nouvel essai), retraitement ou non
+  `
+  ALTER TABLE ai_results ADD COLUMN lot TEXT;
+  ALTER TABLE ai_results ADD COLUMN lot_taille INTEGER;
+  ALTER TABLE ai_results ADD COLUMN essai INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE ai_results ADD COLUMN retraitement INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 // Transaction IMMEDIATE : le nœud et le worker peuvent ouvrir la base au même moment ; le second attend
@@ -165,6 +204,13 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
     ecrireEtat: db.prepare('INSERT INTO node_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'),
     evenement: db.prepare('INSERT INTO events (type, data, created_at) VALUES (?, ?, ?)'),
     evenements: db.prepare('SELECT * FROM events WHERE id > ? ORDER BY id LIMIT ?'),
+    duProducteurEntre: db.prepare('SELECT idx FROM blocks WHERE producer = ? AND timestamp BETWEEN ? AND ? ORDER BY idx'),
+    noterPair: db.prepare(`INSERT INTO peers_log (pair, sens, route, statut, error, detail, created_at)
+      VALUES (@pair, @sens, @route, @statut, @error, @detail, @created_at)`),
+    journalPairs: db.prepare('SELECT * FROM peers_log ORDER BY id DESC LIMIT ?'),
+    doubleSignature: db.prepare(`INSERT OR IGNORE INTO double_signatures (producer, creneau, hash_a, hash_b, bloc_a, bloc_b, source, vu_le)
+      VALUES (@producer, @creneau, @hash_a, @hash_b, @bloc_a, @bloc_b, @source, @vu_le)`),
+    doublesSignatures: db.prepare('SELECT * FROM double_signatures ORDER BY id'),
   };
 
   const evenement = (type, data, heure) => r.evenement.run(type, JSON.stringify(data), heure);
@@ -322,6 +368,40 @@ export function ouvrirStockage(chemin, { blocZero } = {}) {
 
     /** Événements d'id > `apres` (pour le serveur de l'application). */
     lireEvenements: (apres = 0, limite = 100) => r.evenements.all(apres, limite).map((e) => ({ ...e, data: JSON.parse(e.data) })),
+
+    /** Les blocs de notre chaîne signés par `producer` entre `debut` et `fin` inclus (un créneau : spec 8.3). */
+    blocsDuProducteurEntre: (producer, debut, fin) => r.duProducteurEntre.all(producer, debut, fin).map((x) => lireBloc(x.idx)),
+
+    /**
+     * `peers_log` : une erreur échangée avec un pair (dossier §4).
+     * @param {{ pair: string, sens: 'envoi' | 'reception' | 'sondage', route: string, statut?: number | null,
+     *   error: string, detail?: string }} e
+     */
+    noterPair: (e, heure) =>
+      void r.noterPair.run({ statut: null, detail: '', ...e, detail: String(e.detail ?? '').slice(0, 500), created_at: heure }),
+    /** Les dernières lignes de `peers_log`, la plus récente d'abord. */
+    lireJournalPairs: (limite = 100) => r.journalPairs.all(limite),
+
+    /**
+     * Garde la preuve d'une double signature (spec 8.3). Les deux blocs, complets.
+     * @returns {boolean} true si cette paire est nouvelle
+     */
+    noterDoubleSignature(blocA, blocB, { creneau, source }, heure) {
+      const [a, b] = blocA.hash < blocB.hash ? [blocA, blocB] : [blocB, blocA];
+      return (
+        r.doubleSignature.run({
+          producer: a.producer,
+          creneau,
+          hash_a: a.hash,
+          hash_b: b.hash,
+          bloc_a: JSON.stringify(a),
+          bloc_b: JSON.stringify(b),
+          source,
+          vu_le: heure,
+        }).changes === 1
+      );
+    },
+    lireDoublesSignatures: () => r.doublesSignatures.all().map((x) => ({ ...x, bloc_a: JSON.parse(x.bloc_a), bloc_b: JSON.parse(x.bloc_b) })),
 
     fermer: () => db.close(),
   };

@@ -13,6 +13,14 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · A2b : l'appel OpenRouter réel (Dylan, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **A2b (`worker/openrouter.js`) :** l'appel réel a le même contrat que l'IA simulée. Il enregistre le modèle qui a vraiment répondu et range chaque erreur d'OpenRouter dans les codes du worker (délai, quota, 429, refus, réseau). Le prompt `p2` est dans `worker/prompt.js`, vérifié par un test contre la charte §3. `npm run essai-ia` permet d'essayer hors de la chaîne. 14 tests avec un faux `fetch` ; `npm test` : 202 réussis, 5 sautés, 0 échec.
+- **Vrais appels (environ 8 requêtes) :** notre clé est valide (offre gratuite). Mais `baidu/ernie-5.5-flash-preview:free` (D-029) **n'est plus gratuit**. `flint-v1.1` répond juste en 122 s (il raisonne), les deux `gemma` sont saturés, et `nemotron` exige d'accepter l'entraînement sur nos données.
+
+**Blocages :** choisir à deux un nouveau modèle gratuit, et son délai, avant jeudi (D-045). Sans ce choix, la chaîne réelle n'aura que des valeurs locales.
+**Décisions :** `D-045`.
+
 ### 2026-12-07 · S50 · Environnement de Nicolas (issue #67, Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **`three` 0.187.0** est installé (dépendance exacte). Une scène avec un octaèdre se crée sans erreur.
@@ -26,11 +34,32 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - **Tailscale :** le poste a rejoint le tailnet de la SAÉ sous le nom `sae-nicolas` (100.99.51.51), dans un second profil (`tailscale login`, le profil perso reste disponible avec `tailscale switch`). `tailscale status` liste `noeud-c`, `noeud-b` et `noeud-b-secours` ; `noeud-c` répond au ping en 70 ms par le relais de Paris.
 - **Horloge :** le PC avance de 1,46 s par rapport à `time.windows.com`, au-delà de notre tolérance d'1 s.
 - **OpenRouter :** compte et clé créés par Nicolas, rangée dans `.env` seulement. La clé a un plafond de crédits à 0 et une date d'expiration après la soutenance. Elle est sur l'offre Free (50 requêtes par jour). `openrouter/free` répond.
-- **Problème trouvé :** `baidu/ernie-5.5-flash-preview:free`, le modèle de D-029, répond `404` « unavailable for free ». Il n'existe plus qu'en version payante. Il faut le remplacer avant A2b et l'étape 4 du T7 ; décision à prendre à deux (voir `01-environnement.md` §2).
+- **Problème trouvé :** `baidu/ernie-5.5-flash-preview:free`, le modèle de D-029, répond `404` « unavailable for free ». Il n'existe plus qu'en version payante. Dylan fait le même constat dans D-045, puis passe sur `flint` le soir ; ce choix reste à écrire dans une décision qui remplace D-029.
 
 **Reste pour fermer #67 (à faire par Nicolas) :**
 - Remettre l'horloge à l'heure (droits administrateur), puis remesurer.
 - Relire les sections 2, 3 et 6 de la spec v1.1.
+
+### 2026-12-07 · S50 · Premier essai à deux avec noeud-b sur Tailscale, T4 sans l'œuvre (Dylan, avec Claude Code)
+**Aujourd'hui (fin d'après-midi) :**
+- **T2, B-C :** noeud-c et noeud-b s'échangent blocs et messages dans les deux sens sur la chaîne d'essai (hauteur 3, même tête). Notre message avec accents et 🌙 arrive intact dans le bloc 3 de noeud-b. Le message vide envoyé exprès par noeud-b est bien refusé (`400 MESSAGE_FORMAT`). Détail sur #56.
+- **T4 sans l'œuvre :** page → API interne (N8) → bloc de noeud-b → worker (IA simulée, `values_ready`) → « confirmé » dans la page sans recharger. Détail sur #58.
+- **Horloge :** noeud-b était à 7,3 s en début d'après-midi (noeud-c a cessé de produire, comme prévu par la condition 8), puis à environ -0,25 s.
+
+**Blocages :** noeud-a pas encore sur Tailscale (A-B et A-C restent à faire avant mercredi matin) ; chez noeud-b, un « à » perdu avant signature (U+FFFD dans leur bloc 1) ; polices de `app/fonts/` toujours absentes (500).
+
+### 2026-12-07 · S50 · Journal des pairs, double signature, A3 à A5 et P4 en avance (Dylan, avec Claude Code)
+**Aujourd'hui (après-midi) :**
+- **S49 fermée de mon côté :** #66 (environnement) et #68 (machine du nœud : veille coupée, Windows Update suspendu jusqu'au 14/12, horloge à -0,15 s) ; fiche T7 remplie à l'aveugle et commitée.
+- **Nœud :** table `peers_log` (erreurs échangées avec les pairs, une ligne par passage à « muet » au sondage) et preuves de double signature (spec 8.3, table `double_signatures`), sans rien changer à la validation.
+- **Worker :** A3 (un seul nouvel essai : secours après un délai, rappel du format après une réponse hors format ; 429, refus, quota ; compteur journalier en base ; `IA_PANNE` pour les imiter), A4 (retraitement le lendemain, lot refusé coupé en deux), A5 (export JSON dans `data/exports/`).
+- **P4 :** pastille d'état dans la page (○ ◐ ● ↺), « confirmé » mis en avant ; vérifié dans le navigateur avec une chaîne de test de 12 blocs (blocs 1 à 9 confirmés).
+- `npm test` : 174 réussis, 5 sautés, 0 échec.
+
+- **Clés publiques réelles** des trois nœuds reçues sur Discord et vérifiées (Ed25519 valides) : `node/cles-reelles.json` complet ; bloc zéro réel `440b204e…`, à comparer avec les deux autres binômes.
+
+**Reste :** A2b (appel OpenRouter réel) ; T2 mercredi avec les autres binômes (leurs nœuds ne répondaient pas cet après-midi) ; comparer le bloc zéro réel avec eux ; Nicolas : polices dans `app/fonts/` (le serveur répond 500 au lieu de 404 tant qu'elles manquent).
+**Décisions :** `D-043`.
 
 ### 2026-12-07 · S50 · A2a, N9 et la chaîne de test dans `DB_PATH` (Dylan, avec Claude Code)
 **Aujourd'hui :**
@@ -41,7 +70,25 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - `npm test` : 157 réussis, 5 sautés, 0 échec.
 
 **Reste :** A2b (appel OpenRouter réel, S2) ; A3, A4 et A5 ; les clés publiques de `noeud-a` et `noeud-b` ; T2 mercredi ; Nicolas : environnement S49 (#67, #68) et T7 (#61).
-**Décisions :** `D-042`.
+
+### 2026-12-07 · S50 · N8 : API interne et filtre avant signature (issue #30, Nicolas, avec Claude Code)
+**Aujourd'hui (N8 fait lundi, prévu mardi) :**
+- **`node/filtre.js` :** détecte les données personnelles (e-mail, téléphone, lien), les mots interdits et les mots de détresse, comparés en mots entiers sans accents ni majuscules. Limite le débit à 5 envois par 10 s et par visiteur.
+- **`node/api-interne.js` :** `POST /internal/messages` sur `127.0.0.1:PORT_INTERNAL`, branché dans `node/index.js`.
+  - Refus : 413, 429 (avec `Retry-After`), 400, 422 ou 409 venant du filtre, puis 422 ou 503 venant du nœud. Chaque refus porte le texte de la charte pour le visiteur.
+  - Réussite : 201 avec `id` et `state: en_attente`.
+- **Listes :** les exemples `config/*.example.txt` sont versionnés ; les vraies listes sont ignorées par Git.
+- **Serveur de l'application :** il transmet maintenant `confirme`, l'adresse du navigateur (`X-Visiteur`) et le `Retry-After` d'un 429.
+- **Tests :** 23 tests N8, plus un test P1. `npm test` : 158 réussis, 5 sautés, 0 échec.
+- **Essai réel :** `npm start -- --seulement noeud,app` avec une config d'essai. Par `POST /api/messages` sur la page :
+  - le message normal donne 201 ;
+  - le téléphone et le mot interdit donnent 422 ;
+  - la détresse donne 409, puis 201 une fois confirmée ;
+  - le 6e envoi donne 429.
+  - Dans la file du nœud (`GET /messages/pending`), seuls les deux messages acceptés apparaissent.
+
+**À faire :** déposer la vraie liste des mots interdits (environ 30) et celle des mots de détresse dans `config/` sur chaque poste, hors de Git. L'écran d'écriture (P2) doit afficher `message` et gérer le 409 avec une seconde confirmation.
+**Décisions :** `D-044` (d'abord numérotée `D-042`, renumérotée à la fusion de `main` : `D-042` et `D-043` sont le worker et le journal des pairs de Dylan).
 
 ### 2026-12-07 · S50 · P1 : serveur de l'application (issue #38, Nicolas, avec Claude Code)
 **Aujourd'hui :**

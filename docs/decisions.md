@@ -14,6 +14,100 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-045 · Appel OpenRouter réel (A2b) : erreurs rangées dans les codes du worker, prompt vérifié contre la charte ; le modèle de D-029 n'est plus gratuit
+- **Date :** 2026-12-07
+- **Contexte :** A2b (issue #34), avancée avant la jonction : avec `IA_MODE=reelle`, le worker n'écrivait rien, donc l'œuvre de la chaîne réelle serait restée sur ses valeurs locales le 10/12. Le reste du worker (lots, A3, A4, A5) était déjà fait (D-042, D-043).
+- **Décision :**
+  - `worker/openrouter.js` a le même contrat que l'IA simulée : un lot `[{ n, texte }]` donne `{ texte, modele }`, où `modele` est le champ `model` de la réponse, c'est-à-dire le modèle qui a **réellement** répondu (`model_used`, spec §9).
+  - **Requête :** prompt `p2`, température 0,2, `provider.data_collection: deny` (charte §3 et §4.3). Le délai coupe vraiment la requête (`AbortSignal.timeout`), au lieu de la laisser tourner après l'abandon du worker.
+  - **Erreurs rangées dans les codes du worker (A3) :**
+    - 408 ou délai dépassé → `TIMEOUT` ;
+    - 429 « par jour » et 402 → `QUOTA` ;
+    - autre 429 → `HTTP_429`, avec `Retry-After`, sinon `X-RateLimit-Reset`, sinon 60 s ;
+    - 403, `finish_reason: content_filter` ou `refusal` → `REFUSED` ;
+    - le reste (400, 401, 404, 5xx, `error` dans une réponse 200, corps illisible, réseau coupé) → `RESEAU`, qui passe par le modèle de secours comme un délai dépassé.
+  - **Rappel du format :** pour l'unique nouvel essai après une réponse hors format, une phrase est ajoutée à la fin du message système ; le prompt `p2` reste en tête, donc `prompt_version` ne change pas.
+  - **Le prompt vit dans `worker/prompt.js`**, et un test le compare caractère pour caractère au bloc « Message système » de la charte §3.
+  - **Démarrage :** la clé est vérifiée par `GET /key`, qui ne consomme pas de requête. Sans clé, le worker s'arrête avec le code « configuration invalide » et n'est pas relancé (D-036) ; le nœud et l'application continuent.
+  - **`npm run essai-ia`** vérifie la clé, puis envoie un lot (les trois exemples de la charte) hors de la chaîne. `--cle-seulement` ne consomme rien.
+- **Pourquoi :**
+  - Le worker ne connaît que cinq codes : tout ce qui est propre à OpenRouter reste dans un seul fichier, testable avec un faux `fetch`, sans réseau ni quota (14 tests).
+  - Un 401 ou un 404 rangé en `RESEAU` reçoit un seul nouvel essai, puis les valeurs locales : il ne bloque pas le worker, et le journal en donne la raison.
+- **Écarté :**
+  - Une bibliothèque cliente d'OpenRouter ou d'OpenAI : une seule route, `fetch` suffit, sans dépendance.
+  - `response_format` (JSON imposé) : tous les fournisseurs gratuits ne le prennent pas, et notre lecture (`reponse.js`) accepte déjà le texte autour du JSON.
+- **Constat du 07/12 (environ 8 requêtes) :**
+  - `baidu/ernie-5.5-flash-preview:free` (D-029) **n'est plus gratuit** : OpenRouter répond 404 et ne propose que la version payante.
+  - `recursive/flint-v1.1:free` répond juste, mais en **122 s** pour 3 messages : c'est un modèle qui raisonne (1 842 jetons de réflexion, même avec l'effort réglé sur « faible »).
+  - `openrouter/free` tombe sur `flint` : pas de réponse en 90 s.
+  - `google/gemma-4-31b-it:free` et `gemma-4-26b-a4b-it:free` sont saturés chez Google (429).
+  - `nvidia/nemotron-3.5-lightning:free` exige d'accepter l'entraînement sur nos données, ce que refuse la charte §4.3.
+- **À décider à deux (remplace D-029) :** le modèle fixe, son délai, et s'il faut refaire le test de la charte §3. Tant que rien n'est décidé, `OPENROUTER_MODEL` garde sa valeur par défaut, qui échoue (404) : chaque lot passe alors par le modèle de secours, puis par les valeurs locales.
+
+---
+
+### D-044 · API interne du nœud : filtre avant signature sans IA, débit par adresse du navigateur, listes hors de Git
+- **Date :** 2026-12-07
+- **Contexte :** N8 (issue #30). Un message écrit dans notre application doit passer le filtre de la charte §4.1 **avant** que le nœud ne le signe, car un message signé ne s'efface jamais (spec §8.1). Le serveur de l'application (P1, D-041) transmet `POST /api/messages` au nœud.
+- **Décision :**
+  - `node/filtre.js` regroupe des fonctions pures : données personnelles (e-mail, téléphone, lien), liste de mots interdits, liste de détresse, et débit de 5 envois par 10 s et par visiteur.
+  - `node/api-interne.js` est un serveur `node:http` qui n'écoute que sur `127.0.0.1:PORT_INTERNAL` et n'a qu'une route, `POST /internal/messages`.
+  - **Ordre des refus :** 413, puis 429 avec `Retry-After`, puis 400, puis le filtre (422 `PERSONAL_DATA`, 422 `FORBIDDEN_WORD`, 409 `CONFIRMATION_REQUIRED`), puis le nœud (`creerMessage` : 422 `MESSAGE_LIMITS`, 503 `CLOCK_SKEW` ou `CLOCK_BACKWARD`). Chaque refus porte `message`, le texte de la charte à montrer au visiteur.
+  - **Comparaison des mots :** en mots entiers et contigus, sans accents ni majuscules, avec la même normalisation que les valeurs locales (charte §2).
+  - **Détresse :** un message de détresse n'est jamais refusé. Le 409 demande de le renvoyer avec `confirme: true`, après l'avertissement 3114 (P2).
+  - **Visiteur :** il est identifié par l'adresse du navigateur, que le serveur de l'application transmet dans l'en-tête `X-Visiteur`.
+  - **Listes :** `config/mots-interdits.txt` et `config/mots-detresse.txt` sont ignorés par Git. Les exemples `*.example.txt` sont versionnés et servent quand les vrais fichiers manquent, ce que le nœud signale dans son journal.
+- **Pourquoi :**
+  - Le filtre est immédiat, gratuit et ne consomme pas le quota d'IA (charte §4.1).
+  - Ce sont des fonctions pures, que P3 réutilisera pour masquer à l'affichage les messages des autres nœuds.
+  - Le débit est vérifié avant le filtre, sinon on pourrait essayer des variantes d'un mot interdit sans limite.
+  - L'en-tête `X-Visiteur` est sûr parce que l'API n'écoute que la machine elle-même.
+  - Le mot trouvé et le texte refusé ne sont jamais renvoyés ni écrits dans les journaux.
+  - 23 tests, dont un vrai nœud par HTTP qui vérifie qu'un message refusé n'est ni signé ni conservé, et qu'un message accepté passe la validation de la spec.
+- **Écarté :**
+  - Filtrer avec l'IA : appels doublés, attente, et une IA en panne bloquerait l'écriture (charte §4.1).
+  - Filtrer dans le serveur de l'application : on pourrait le contourner en appelant l'API interne directement, alors que c'est le nœud qui signe.
+  - Identifier le visiteur par un cookie : la page n'a pas de compte (charte §4.4), et un cookie s'efface en un clic.
+  - Une comparaison par sous-chaîne : elle bloquerait « contente » à cause de « con ».
+  - Un refus des messages de détresse : on ferait taire la personne (D-030, charte §4.1).
+
+### D-043 · Journal des pairs et preuves de double signature ; worker : un seul nouvel essai, retraitement le lendemain, export JSON ; pastille d'état
+- **Date :** 2026-12-07
+- **Contexte :** avant la jonction du 10/12, il faut pouvoir comprendre après coup pourquoi un pair refuse ou se tait (dossier §4, `peers_log`) et garder la preuve d'une double signature (spec 8.3). A3, A4, A5 et P4 étaient prévus en S2, mais ils ne demandent ni réseau ni quota : ils sont faits en avance.
+- **Décision :**
+  - **Base (migrations 3 et 4) :**
+    - `peers_log` (pair, sens `envoi`, `reception` ou `sondage`, route, statut, code, détail) ;
+    - `double_signatures` (les deux blocs complets, une seule fois par paire) ;
+    - dans `ai_results`, les colonnes `lot`, `lot_taille`, `essai` (1 ou 2) et `retraitement`.
+  - **`peers_log` :**
+    - une ligne quand un pair refuse ce que nous lui envoyons, ou ne répond pas ;
+    - une ligne quand nous refusons un message, un bloc ou une chaîne d'un pair ;
+    - une ligne quand un pair **devient** muet au sondage, et pas une toutes les 10 s. Une console indique aussi quand il répond de nouveau.
+  - **Double signature (8.3) :** à chaque bloc reçu, et avant d'adopter une autre chaîne, le nœud cherche dans sa chaîne un bloc du même producteur au même créneau avec un autre `hash`. Si le hash recalculé et la signature du bloc reçu sont valides, les deux blocs sont gardés comme preuve et la console l'écrit en majuscules. La validation ne change pas, et personne n'est exclu.
+  - **A3 :** un seul nouvel essai par lot.
+    - Délai dépassé (20 s) : 5 s d'attente, puis le modèle de secours avec 90 s.
+    - Réponse hors format ou lot incomplet : même modèle, avec un rappel du format.
+    - 429 : pause selon `Retry-After`, rien n'est écrit, et le même lot repart ensuite.
+    - Refus du modèle : `refused`, sans nouvel essai.
+    - Quota épuisé chez le fournisseur : le compteur passe au plafond.
+    - Compteur journalier (jour UTC) dans `node_state` : il compte chaque tentative et survit à un redémarrage.
+    - L'IA simulée imite chaque panne avec `IA_PANNE`. Le worker ne voit que cinq codes d'erreur (`worker/erreur-ia.js`), ceux que l'appel réel (A2b) devra produire.
+  - **A4 :** le retraitement n'a lieu que si aucun nouveau message n'attend. Il reprend une seule fois un message sans succès dont la dernière tentative date d'un jour précédent, du plus récent au plus ancien. Un lot refusé de plusieurs messages est repris coupé en deux ; un message refusé seul n'est jamais repris (il est masqué, charte §4.2).
+  - **A5 :** `data/exports/ai_results-<chaîne>.json`, écrit à côté puis renommé, toutes les 50 lignes et à l'arrêt du worker, plus une copie par jour.
+  - **P4 :** la page montre la pastille d'état de la bible DA (○ ◐ ● ↺), avec « confirmé » mis en avant. Une chaîne de test chargée au démarrage confirme ses blocs qui ont déjà 3 blocs au-dessus (spec 5.3, condition 1).
+- **Pourquoi :**
+  - Pendant la jonction, `peers_log` répond à la question « qui refuse quoi, et pourquoi » sans relire trois consoles.
+  - La spec demande de garder la preuve d'une double signature, pas de punir.
+  - Un seul nouvel essai et le retraitement le lendemain protègent le quota de 50 requêtes. Un retraitement le même jour échouerait sans doute pour la même raison et consommerait des requêtes pour rien.
+  - Des codes d'erreur fixés avant A2b permettent de tester toutes les pannes sans appel réel.
+- **Écarté :**
+  - Journaliser chaque sondage muet : une ligne toutes les 10 s par pair noierait les vraies erreurs.
+  - Refuser un bloc à cause d'une double signature : la spec 5.1 départage déjà, et exclure un nœud se décide à six.
+  - Réessayer plusieurs fois : le quota.
+  - Reprendre un échec le jour même.
+  - Un export à chaque ligne : beaucoup d'écritures pour rien.
+- **Limites :** le délai dépassé est mesuré par le worker (`Promise.race`), mais l'appel réel devra aussi s'annuler lui-même (A2b). Le refus d'un message seul est enregistré (`refused`, `lot_taille = 1`), mais c'est le masquage de P3 qui le cachera. Les polices de `app/fonts/` manquent encore, et le serveur répond `500` au lieu de `404` pour ces deux fichiers (P1 et #67, Nicolas).
+
 ### D-042 · Worker A2a (IA simulée, même vérification que l'IA réelle), écoute avec nouvelles tentatives (N9), `TEST_CHAINE` écrite dans `DB_PATH`
 - **Date :** 2026-12-07
 - **Contexte :** A2a (#33) et N9 (#31). Et un défaut vu en reliant le nœud à P1 : avec `TEST_CHAINE`, le nœud gardait la chaîne de test en mémoire, alors que l'application et le worker lisent le fichier `DB_PATH`. Ils ne voyaient donc aucun bloc.

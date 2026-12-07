@@ -87,6 +87,11 @@ main {
 [data-node='noeud-b'] { --couleur-noeud: var(--noeud-b); }
 [data-node='noeud-c'] { --couleur-noeud: var(--noeud-c); }
 
+/* P4 · état d'un message : pastille (bible DA), « confirmé » mis en avant, « remis en attente » signalé */
+.etat-message .pastille { display: inline-block; width: 1.1em; text-align: center; }
+[data-state='confirme'] .etat-message { color: var(--sel); font-weight: 600; }
+[data-state='remis_en_attente'] .etat-message { color: var(--corail); }
+
 .vide { color: var(--embruns); }
 
 .journal { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; max-height: 60vh; overflow: auto; }
