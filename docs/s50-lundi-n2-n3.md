@@ -88,6 +88,8 @@ N2 est dans `node/crypto.js`, avec ses tests dans `node/crypto.test.js` (22/22, 
 - **Début de N3 (`node/validite.js`, fait aussi avant le daily) :** seulement les règles sans contexte : `formatMessage` (3.1.1, `400 MESSAGE_FORMAT`), `limitesContenu` (3.1.2, `422 MESSAGE_LIMITS`) et `formatBloc` (3.2.1, `400 BLOCK_FORMAT`). Elles renvoient `null` ou `{ statut, error, detail }`, avec `detail` en plus du §2 (texte libre pour les journaux, non contractuel). Cas 3, 4, 30 et 31 couverts. `validerMessage`, `validerBloc` et `validerChaine` attendent la forme de `ctx` validée au daily.
 - **Lancer les tests :** `node --test "node/*.test.js"`, avec un motif de fichiers. `node --test node/` échoue, parce que Node prend le dossier pour un module. Le lanceur T1 et `npm test` doivent donc utiliser un motif.
 
+**Fait le 07/12 après N1 :** N3 complet (`validerMessage`, `validerBloc`, `validerChaine`), forme du §2 gardée telle quelle. Tous les cas du §3 passent (`node/validite-cas.test.js`, `npm test` : 86/86). Trois choix d'interprétation dans `D-035`.
+
 ## 6. Ordre de travail proposé
 
 1. **9h, daily :** valider avec Nicolas la forme du §2 et le format de chargement des cas (T1).

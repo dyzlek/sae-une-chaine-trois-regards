@@ -21,6 +21,16 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 - **Pourquoi :** trois processus ne justifient pas un outil à installer ; un code court que nous savons expliquer à l'oral. Le délai croissant évite une boucle de relance qui remplit la console ; relancer une configuration fausse ne la répare pas. Une horloge injectée partout est la seule façon de rejouer les vecteurs à leur `heure_du_noeud`.
 - **Écarté :** `pm2` (outil global, fichiers et démon en plus) ; `concurrently` et `nodemon` (dépendances pour un besoin de 120 lignes, et `nodemon` relance sur modification, pas sur plantage) ; un service Windows (pas portable, droits d'administrateur) ; simuler l'heure en modifiant l'horloge du PC (fausse les autres programmes et les pairs) ; un en-tête HTTP pour fixer l'heure (le code testé ne serait plus celui du réseau, même raison qu'en spec §6.1).
 
+### D-035 · N3 : trois points où la spec laisse un choix, réglés comme le contrôle Python
+- **Date :** 2026-12-07
+- **Contexte :** N3 (`node/validite.js`). La spec v1.1 fixe les règles et leur ordre, mais trois détails ne sont pas écrits noir sur blanc.
+- **Décision :**
+  1. **Fenêtre de 60 s d'un message (3.1.7) :** « à moins de 60 s » se lit au sens strict. Par `POST`, un écart de 60 000 ms exactement est refusé. Pour la file d'un pair (`GET /messages/pending`), un message « de plus de 60 s dans le futur » est sauté : 60 000 ms pile est donc pris. Les bornes des blocs (5 s et 30 s) restent incluses, comme la spec le dit.
+  2. **Créneau d'un horodatage négatif :** `ordre[(timestamp // 20000) mod 3]` se calcule avec un modulo positif, comme en Python. En JavaScript, `%` donnerait un indice négatif.
+  3. **Bloc zéro différent dans une chaîne téléchargée (3.3) :** la spec ne donne pas de code (le pair est ignoré, 6.2). `validerChaine` renvoie `409 BAD_LINK` avec `index: 0`. Ce code ne part jamais dans une réponse HTTP : il sert aux journaux et au rattrapage.
+- **Pourquoi :** les mêmes choix que `tests/vectors/verifier.py` (`abs(...) >= 60000`, `%` de Python), écrit le 04/12 de façon indépendante : deux lectures de la spec qui concordent. Pour le point 2, un nœud JavaScript ne doit pas trouver un producteur différent de celui d'un nœud Python ou PHP. Pour le point 3, `409` est déjà le code d'un lien qui ne se raccroche pas à ma chaîne (3.4).
+- **Écarté :** une fenêtre de 60 s incluse (contraire au mot « moins ») ; un code nouveau comme `BAD_GENESIS` (absent de la spec, les autres binômes ne le connaîtraient pas). **À confirmer avec les six** au prochain point de spec : les points 1 et 3.
+
 ### D-034 · `verifier` n'est pas plus strict que la spec sur le Base64 des signatures
 - **Date :** 2026-12-07
 - **Contexte :** N2 (`node/crypto.js`). La spec (6.2) demande une signature de 88 caractères Base64. Le dernier caractère avant `==` porte 4 bits de bourrage : deux textes différents (`…Dg==` et `…Dh==`) donnent les mêmes 64 octets.

@@ -19,6 +19,15 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 **Décisions :** `D-035` (lanceur maison, mode test par variables `TEST_*`). Format de `PEERS` précisé en `id=adresse:port` (dossier §11).
 **Reste :** relecture par Dylan (pull request) ; T1 et P1 aujourd'hui. Limite connue : sous Windows, tuer le lanceur par programme (pas par Ctrl+C) laisse les trois processus tourner.
 
+### 2026-12-07 · S50 · N3 fini (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **N1 de Nicolas récupéré** (PR #70) : `package.json` en `"type": "module"`, `npm test` lance `tests/` et `node/`.
+- **N3 (`node/validite.js`) :** `validerMessage(m, ctx)` (règles 3.1.1 à 3.1.5 et 3.1.7, `ctx.origine` = `post`, `pending`, `bloc` ou `disque`), `validerBloc(b, precedent, ctx)` (règles 3.2.1 à 3.2.10, 9b seulement avec `post`), `validerChaine(blocs, ctx)` (3.3, le résultat donne aussi l'`index` du premier bloc refusé), plus `creneau` et `producteurDu`.
+- **Tests (`node/validite-cas.test.js`) :** tous les cas du lundi passent par appel de fonction : 3 à 8, 10 à 14, 18, 19, 23, 28 à 32, plus 1, 9, 22 et les chaînes de `chaines.json`. Nos cas (22, 23, 30, 32) sont lus dans `tests/vectors/` ; ceux des binômes 1 et 2, pas encore reçus, sont reconstruits d'après la table 10.2. `npm test` : 86/86.
+
+**Reste :** brancher les fichiers des binômes 1 et 2 dans le lanceur T1 dès qu'ils arrivent ; confirmer avec les six les deux points ouverts de `D-035`.
+**Décisions :** `D-035`.
+
 ### 2026-12-07 · S50 · N2 avant le daily (Dylan, avec Claude Code)
 **Hier :** fin de la S49 (clé publique de `noeud-c`, environnement, fiche du lundi).
 **Aujourd'hui :**
