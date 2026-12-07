@@ -56,8 +56,10 @@ $lo=[double]::MinValue; $hi=[double]::MaxValue; foreach($u in 'https://www.googl
 
 **Première mesure (poste de Dylan, 04/12/2026, à la maison) :** le PC **avance de 0,7 à 1,1 s** (Google, Cloudflare, Microsoft et OpenRouter concordent). Le service de temps de Windows (`w32time`) est **arrêté**, en démarrage manuel : rien ne resynchronise l'heure. À corriger avant le 07/12.
 
+**Mesure du 07/12/2026 (lundi, vers 5h, à la maison) :** le PC **avance de 0,34 à 0,51 s** : dans la tolérance d'1 s, rien à corriger. `w32time` est de nouveau arrêté (il ne démarre qu'à la main, droits administrateur) : remesurer au début de chaque séance. Veille sur secteur coupée le même jour (`powercfg /change standby-timeout-ac 0`).
+
 ## Suivi par personne
 | Personne | Tailscale OK | OpenRouter OK | Node 24 + better-sqlite3 | Horloge | Hostname |
 |---|---|---|---|---|---|
-| Dylan (fait tourner le nœud, dossier §10) | ☐ (pas installé au 04/12) | ☑ (vérifié le 23/11, D-019 ; quota et ernie revérifiés le 04/12) | ☑ (04/12) | ◐ mesurée, à resynchroniser | `noeud-c` |
+| Dylan (fait tourner le nœud, dossier §10) | ◐ installé le 04/12 (1.106.4), encore sur le tailnet perso et nommé `laptop-617nmq31` : à passer sur le tailnet SAÉ en `noeud-c` | ☑ (vérifié le 23/11, D-019 ; quota et ernie revérifiés le 04/12) | ☑ (04/12) | ☑ +0,34 à 0,51 s le 07/12, à remesurer à chaque séance | `noeud-c` |
 | Nicolas | ☐ | ☐ | ☐ | ☐ | `sae-nicolas` |

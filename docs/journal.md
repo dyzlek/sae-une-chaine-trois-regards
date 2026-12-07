@@ -22,6 +22,8 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - **Début de N3 (`node/validite.js`) :** format d'un message (3.1.1), limites de `content` (3.1.2 : points de code, caractères interdits, espaces au bord sans `trim()`), format d'un bloc (3.2.1). Cas 3, 4, 30 et 31 couverts ; listes identiques à celles de `verifier.py`. Tous les tests : 45/45.
 - Forme des fonctions conforme au §2 de `s50-lundi-n2-n3.md`, **à valider avec Nicolas au daily** (en particulier `blocZero(chaine, cles, ouverture)`).
 
+- **Fin de la S49 :** copie de `.env` hors du dépôt et clé publique postée sur Discord (Dylan). Veille sur secteur coupée. Horloge mesurée : le PC avance de 0,34 à 0,51 s, dans la tolérance. Mises à jour Windows à suspendre une semaine (droits administrateur). Fiche T7 encore à remplir par Dylan, seul. Changements en attente rangés et commités ; `rendus-s48/` (les 4 PDF déposés) ajouté au `.gitignore`, car la bible DA en PDF contient des images sous droits.
+
 **Blocages :** clé Tailscale de la SAÉ attendue sur Moodle. Sans `package.json` (N1, Nicolas), Node affiche un avertissement de type de module : il disparaît avec `"type": "module"`.
 **Décisions :** `D-034`.
 

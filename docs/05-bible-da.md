@@ -41,6 +41,8 @@ Les enrichissements « en plus » (§6.5) ne changent pas cette lecture : l'œuv
 
 **Planche v8 en vigueur (27/11/2026, après le retour de l'enseignante) :** sur une nouvelle page du fichier Figma, [Moodboard v8 · Terre commune (culture)](https://www.figma.com/design/3kuh5BiZHfMOCHNWPh9dXD/?node-id=93-3), export 1920 × 1200 [moodboard-terre/moodboard-planche.png](moodboard-terre/moodboard-planche.png). Elle conserve la mise en page collée validée de la v6 (halo aqua, fond crème `#F4F1E8`, palette §3.1, carte typo **Bricolage Grotesque + Recursive**), mais remplace les vues répétitives de côtes par **12 références issues de 10 domaines culturels** qui racontent tout le cheminement de l'œuvre (« émotion → naissance volcanique → végétation & vivant → saisons/climat → voyage d'île en île ») :
 
+![Moodboard v8 · Terre commune : 12 références issues de 10 domaines culturels, palette §3.1 et duo typographique Bricolage Grotesque + Recursive.](moodboard-terre/moodboard-planche.png)
+
 | Domaine culturel | Référence retenue | Ce qu'elle apporte à *Terre commune* |
 | --- | --- | --- |
 | Cinéma | *Lava* (Pixar, 2014) *(citation pédagogique)* | Le volcan qui entre en éruption selon son émotion |
@@ -130,6 +132,8 @@ Nous retenons **un duo typographique cohérent et peu commun**, utilisé **parto
 ## 5. Symbole : le cristal-île
 
 **Planche :** [symbole/planche-symbole.png](symbole/planche-symbole.png) (calculée par [symbole/symbole.js](symbole/symbole.js), outil de dessin et non code du projet, D-031). **Fichiers :** [symbole.svg](symbole/symbole.svg) (référence), [favicon.svg](symbole/favicon.svg), [symbole-mono-sel.svg](symbole/symbole-mono-sel.svg), [symbole-mono-encre.svg](symbole/symbole-mono-encre.svg). Choix : `D-026`.
+
+![Planche du symbole cristal-île : déclinaisons, tailles de 500 px à 16 px, versions monochromes et interdits.](symbole/planche-symbole.png)
 
 ### 5.1 L'idée
 
@@ -299,6 +303,12 @@ Trois vues 16:9 (1920 × 1080) de l'application, calculées avec les formules de
 | **1 · Vide** (0 message) | [1-vide.png](esquisses/1-vide.png) | Océan vierge, lumière d'aube ; panneau discret avec titre, symbole, consigne et `0 message · 0 % de terre` |
 | **2 · Quelques messages** (10) | [2-quelques.png](esquisses/2-quelques.png) | ≈ 9 % de terre : premiers îlots, un phare, un voilier, un filaire en **prévision**, un haut-fond sous la pluie, une brume (message masqué), balises des 3 nœuds |
 | **3 · Beaucoup de messages** (300) | [3-beaucoup.png](esquisses/3-beaucoup.png) | ≈ 45 % de terre : grande île centrale, anneau d'océan toujours visible ; tous les biomes et éléments de §6 |
+
+![Esquisse 1 · Vide (0 message) : océan vierge en 3D, lumière d'aube, interface cartographique discrète.](esquisses/1-vide.png)
+
+![Esquisse 2 · Quelques messages (10) : premiers îlots, phare, voilier, filaire en prévision, brume de message masqué et balises des 3 nœuds.](esquisses/2-quelques.png)
+
+![Esquisse 3 · Beaucoup de messages (300) : grande île centrale, anneau marin permanent, tous les biomes et éléments de §6.](esquisses/3-beaucoup.png)
 
 ---
 
