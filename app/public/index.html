@@ -21,12 +21,15 @@
   <canvas id="scene" class="scene" aria-hidden="true"></canvas>
   <p class="etiquette-base donnee" id="etiquette-base" hidden></p>
 
+  <!-- Bible §8.1 : l'île au centre, l'interface sur les bords ; les panneaux de détail se replient. -->
+  <button type="button" class="bascule-panneaux donnee" id="bascule-panneaux" aria-controls="panneaux" aria-expanded="true">LÉGENDE · HISTORIQUE <span aria-hidden="true">[ − ]</span></button>
+
   <header class="panneau entete">
     <h1>Terre commune</h1>
     <p class="sous-titre">Une chaîne, trois regards · <span class="donnee" id="noeud">noeud-c</span></p>
   </header>
 
-  <main>
+  <main id="panneaux">
     <section class="panneau" aria-labelledby="titre-etat">
       <h2 id="titre-etat">État du nœud</h2>
       <dl class="etat">
@@ -89,6 +92,19 @@
   </div>
 
   <script type="module" src="/app.js"></script>
+  <script>
+    // Replier ou montrer les panneaux de détail ; repliés d'office sur un écran étroit (téléphone).
+    (() => {
+      const bouton = document.getElementById('bascule-panneaux');
+      const regler = (ouverts) => {
+        document.body.classList.toggle('panneaux-replies', !ouverts);
+        bouton.setAttribute('aria-expanded', String(ouverts));
+        bouton.lastElementChild.textContent = ouverts ? '[ − ]' : '[ + ]';
+      };
+      regler(matchMedia('(min-width: 900px)').matches);
+      bouton.addEventListener('click', () => regler(document.body.classList.contains('panneaux-replies')));
+    })();
+  </script>
   <script type="module">
     import { demarrerOeuvre } from '/oeuvre/index.js';
     demarrerOeuvre().catch((e) => console.error('Œuvre :', e));

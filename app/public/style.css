@@ -113,6 +113,81 @@ main {
 .scene[hidden] { display: none; }
 .entete, main { position: relative; z-index: 1; }
 
+/* ---------- Mise en page autour de l'île (bible §8.1) ----------
+   La scène occupe tout l'écran ; les panneaux sont posés sur les bords et laissent passer la souris
+   ailleurs (pointer-events), pour qu'on puisse faire tourner l'île au centre. */
+.entete, main, .bascule-panneaux { pointer-events: none; }
+.entete, main > *, .bascule-panneaux { pointer-events: auto; }
+
+.entete {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 2px;
+  max-width: calc(100% - 32px);
+}
+.entete h1 { font-size: 1.4rem; margin: 0; }
+.entete .sous-titre { font-size: 0.85rem; }
+
+.bascule-panneaux {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--panneau);
+  border: 1px solid var(--ecume);
+  border-radius: 2px;
+  color: var(--sel);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.bascule-panneaux span { color: var(--noeud-b); }
+
+main {
+  position: fixed;
+  inset: 76px 16px auto auto;
+  z-index: 1;
+  margin: 0;
+  width: min(22rem, calc(100% - 32px));
+  max-height: calc(100vh - 76px - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+main .panneau { border-radius: 2px; padding: 12px 16px; backdrop-filter: blur(6px); }
+main .panneau h2 { font-size: 1rem; }
+/* Les messages et le journal défilent dans leur panneau au lieu d'allonger la page. */
+main section:nth-child(2) { min-height: 0; flex: 0 1 auto; overflow-y: auto; }
+main section:nth-child(3) { flex: 0 0 auto; }
+body { overflow: hidden; } /* tout est fixé sur la scène : la page elle-même ne défile pas */
+main .journal { max-height: 9rem; }
+body.panneaux-replies main { display: none; }
+
+/* Écran large : l'état du nœud passe à gauche, sous le titre ; messages et journal restent à droite. */
+@media (min-width: 1100px) {
+  main section:first-child {
+    position: fixed;
+    top: 100px;
+    left: 16px;
+    width: 16rem;
+  }
+}
+@media (max-width: 899px) {
+  /* Tablette et téléphone : les panneaux ouverts prennent la largeur, au-dessus de la console. */
+  main { inset: 76px 16px auto 16px; width: auto; max-height: calc(100vh - 76px - 230px); }
+}
+@media (max-width: 639px) {
+  /* Téléphone : le bouton passe sous le titre au lieu de le chevaucher. */
+  .bascule-panneaux { top: 80px; right: auto; left: 16px; min-height: 36px; }
+  main { inset: 124px 16px auto 16px; max-height: calc(100vh - 124px - 330px); }
+}
+
 /* Rappel qu'on regarde une base de test (?base=…) et non la chaîne. */
 .etiquette-base {
   position: fixed;

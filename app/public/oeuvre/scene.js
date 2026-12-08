@@ -22,33 +22,59 @@ export function amplitudeVagues(energieMoyenne5 = 0) {
 }
 
 // Lumière d'aube de l'esquisse 1 (bible §7) : chaleur moyenne 0,5. O6 fera varier le ciel avec `chaleur`.
+// Le brouillard a la couleur exacte de l'horizon : la mer lointaine se fond dans le ciel au lieu de virer au kaki.
 const AUBE = {
-  cielHaut: '#12314F',
-  cielMilieu: '#5E8CA0',
-  horizon: '#F2CCA0',
-  brouillard: '#C8B9A6',
-  hemiCiel: 0xffe3c2,
-  soleil: 0xffd2a0,
-  eau: 0x1d6582,
+  cielHaut: '#0F2A47',
+  cielMilieu: '#3F6E8E',
+  cielBas: '#B9A9A0',
+  horizon: '#F1C9A0',
+  brouillard: '#E9C6A4',
+  hemiCiel: 0xcfe0f0,
+  hemiSol: 0x0e2a3c,
+  soleil: 0xffc890,
+  halo: 'rgba(255, 214, 160, ',
+  eau: 0x1b6684,
 };
+/** Direction du soleil d'aube : bas, derrière l'île, pour un chemin de reflets sur l'eau vers la caméra. */
+const DIRECTION_SOLEIL = new THREE.Vector3(-0.35, 0.16, -1).normalize();
 
+// Ciel : dégradé vertical (équirectangulaire, v = 0,5 à l'horizon) et halo du soleil levant dans sa direction.
 function domeDeCiel() {
+  const L = 1024;
+  const H = 512;
   const c = document.createElement('canvas');
-  c.width = 4;
-  c.height = 512;
+  c.width = L;
+  c.height = H;
   const g = c.getContext('2d');
-  const d = g.createLinearGradient(0, 0, 0, 512);
+  const d = g.createLinearGradient(0, 0, 0, H);
+  // La caméra ne voit que quelques degrés au-dessus de l'horizon : le dégradé est serré près de v = 0,5.
   d.addColorStop(0, AUBE.cielHaut);
-  d.addColorStop(0.38, AUBE.cielMilieu);
+  d.addColorStop(0.36, AUBE.cielHaut);
+  d.addColorStop(0.455, AUBE.cielMilieu);
+  d.addColorStop(0.488, AUBE.cielBas);
   d.addColorStop(0.5, AUBE.horizon);
-  d.addColorStop(0.56, COULEURS.abysse);
-  d.addColorStop(1, '#091E30');
+  d.addColorStop(0.5, AUBE.brouillard);
+  d.addColorStop(1, AUBE.brouillard);
   g.fillStyle = d;
-  g.fillRect(0, 0, 4, 512);
+  g.fillRect(0, 0, L, H);
+  // Position du soleil dans la texture, dans le repère de SphereGeometry (x = −cos 2πu, z = sin 2πu).
+  const u = (Math.atan2(DIRECTION_SOLEIL.z, -DIRECTION_SOLEIL.x) / (2 * Math.PI) + 1) % 1;
+  const v = 0.5 - Math.asin(DIRECTION_SOLEIL.y) / Math.PI;
+  for (const dx of [-L, 0, L]) {
+    const x = u * L + dx;
+    const y = v * H;
+    const halo = g.createRadialGradient(x, y, 0, x, y, H * 0.16);
+    halo.addColorStop(0, `${AUBE.halo}0.95)`);
+    halo.addColorStop(0.06, `${AUBE.halo}0.85)`);
+    halo.addColorStop(0.3, `${AUBE.halo}0.3)`);
+    halo.addColorStop(1, `${AUBE.halo}0)`);
+    g.fillStyle = halo;
+    g.fillRect(0, 0, L, H);
+  }
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(
-    new THREE.SphereGeometry(180, 32, 16),
+    new THREE.SphereGeometry(180, 64, 32),
     new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, fog: false, depthWrite: false }),
   );
 }
@@ -68,10 +94,11 @@ function terrain() {
 
 // Vagues sur la carte graphique : trois houles qui se croisent, de hauteur crête ≈ uAmplitude.
 function ocean(uniformes) {
-  const geo = new THREE.PlaneGeometry(240, 240, 160, 160);
+  // Facettes d'environ 2,7 unités : assez grandes pour que chacune accroche ou non la lumière du soleil.
+  const geo = new THREE.PlaneGeometry(240, 240, 88, 88);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.MeshStandardMaterial({
-    color: AUBE.eau, flatShading: true, transparent: true, opacity: 0.74, roughness: 0.18, metalness: 0.15,
+    color: AUBE.eau, flatShading: true, transparent: true, opacity: 0.78, roughness: 0.22, metalness: 0,
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTemps = uniformes.uTemps;
@@ -109,8 +136,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   scene.add(domeDeCiel());
 
   // Caméra de l'esquisse 1 : basse et cinématographique, l'île au centre.
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
-  camera.position.set(0, 13.5, 31);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 400);
+  camera.position.set(0, 9.5, 33); // assez basse pour garder un tiers de ciel au-dessus de l'horizon
   const controles = new OrbitControls(camera, canvas);
   controles.target.set(0, 0.4, 0);
   controles.enableDamping = true;
@@ -120,9 +147,9 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   controles.maxPolarAngle = Math.PI * 0.46; // jamais sous la surface de l'eau
   controles.update();
 
-  scene.add(new THREE.HemisphereLight(AUBE.hemiCiel, COULEURS.abysse, 0.95));
-  const soleil = new THREE.DirectionalLight(AUBE.soleil, 1.85);
-  soleil.position.set(-22, 28, 16);
+  scene.add(new THREE.HemisphereLight(AUBE.hemiCiel, AUBE.hemiSol, 1.35));
+  const soleil = new THREE.DirectionalLight(AUBE.soleil, 2.4);
+  soleil.position.copy(DIRECTION_SOLEIL).multiplyScalar(60);
   soleil.castShadow = true;
   soleil.shadow.mapSize.set(1024, 1024);
   Object.assign(soleil.shadow.camera, { near: 5, far: 90, left: -24, right: 24, top: 24, bottom: -24 });
