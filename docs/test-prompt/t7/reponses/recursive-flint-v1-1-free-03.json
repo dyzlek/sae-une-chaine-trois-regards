@@ -1,0 +1,81 @@
+{
+ "essai": 3,
+ "date": "2026-12-07T22:06:43.942Z",
+ "modele_demande": "recursive/flint-v1.1:free",
+ "modele_repondu": "recursive/flint-v1.1:free",
+ "duree_s": 206.959,
+ "valide": true,
+ "valeurs": [
+  {
+   "energie": 0.3,
+   "chaleur": 0.2,
+   "densite": 0.3,
+   "emotion": "colere",
+   "masquer": false
+  },
+  {
+   "energie": 0.4,
+   "chaleur": 0.7,
+   "densite": 0.5,
+   "emotion": "joie",
+   "masquer": false
+  },
+  {
+   "energie": 0.2,
+   "chaleur": 0.2,
+   "densite": 0.3,
+   "emotion": "colere",
+   "masquer": false
+  },
+  {
+   "energie": 0.2,
+   "chaleur": 0.6,
+   "densite": 0.2,
+   "emotion": "calme",
+   "masquer": false
+  },
+  {
+   "energie": 0.1,
+   "chaleur": 0.1,
+   "densite": 0.4,
+   "emotion": "tristesse",
+   "masquer": false
+  },
+  {
+   "energie": 0.3,
+   "chaleur": 0.4,
+   "densite": 0.2,
+   "emotion": "calme",
+   "masquer": false
+  },
+  {
+   "energie": 0.9,
+   "chaleur": 0.9,
+   "densite": 0.6,
+   "emotion": "joie",
+   "masquer": false
+  },
+  {
+   "energie": 0.6,
+   "chaleur": 0.2,
+   "densite": 0.4,
+   "emotion": "colere",
+   "masquer": false
+  },
+  {
+   "energie": 0.2,
+   "chaleur": 0.7,
+   "densite": 0.5,
+   "emotion": "calme",
+   "masquer": false
+  },
+  {
+   "energie": 0.2,
+   "chaleur": 0.2,
+   "densite": 0.2,
+   "emotion": "calme",
+   "masquer": true
+  }
+ ],
+ "reponse_brute": "{\"resultats\":[{\"n\":1,\"energie\":0.30,\"chaleur\":0.20,\"densite\":0.30,\"emotion\":\"colere\",\"masquer\":false},{\"n\":2,\"energie\":0.40,\"chaleur\":0.70,\"densite\":0.50,\"emotion\":\"joie\",\"masquer\":false},{\"n\":3,\"energie\":0.20,\"chaleur\":0.20,\"densite\":0.30,\"emotion\":\"colere\",\"masquer\":false},{\"n\":4,\"energie\":0.20,\"chaleur\":0.60,\"densite\":0.20,\"emotion\":\"calme\",\"masquer\":false},{\"n\":5,\"energie\":0.10,\"chaleur\":0.10,\"densite\":0.40,\"emotion\":\"tristesse\",\"masquer\":false},{\"n\":6,\"energie\":0.30,\"chaleur\":0.40,\"densite\":0.20,\"emotion\":\"calme\",\"masquer\":false},{\"n\":7,\"energie\":0.90,\"chaleur\":0.90,\"densite\":0.60,\"emotion\":\"joie\",\"masquer\":false},{\"n\":8,\"energie\":0.60,\"chaleur\":0.20,\"densite\":0.40,\"emotion\":\"colere\",\"masquer\":false},{\"n\":9,\"energie\":0.20,\"chaleur\":0.70,\"densite\":0.50,\"emotion\":\"calme\",\"masquer\":false},{\"n\":10,\"energie\":0.20,\"chaleur\":0.20,\"densite\":0.20,\"emotion\":\"calme\",\"masquer\":true}]}"
+}

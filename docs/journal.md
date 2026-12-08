@@ -13,6 +13,24 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-07 · S50 · T7 : l'IA réelle contre nos deux fiches (Dylan et Nicolas, avec Claude Code)
+**Aujourd'hui (soir) :**
+- **Envois :** le lot des 10 messages trois fois à `recursive/flint-v1.1:free` (prompt `p2`, D-047). Les 3 réponses sont valides (352 s, 239 s, 207 s) et gardées dans `docs/test-prompt/t7/reponses/`. Les envois 2 et 3 ont été refaits : la mise en veille du PC, sur batterie, avait coupé les connexions.
+- **Score (règle large, fixée avant les envois) :** `emotion` juste **23 / 30 (77 %)**, sous l'objectif de 80 %. `masquer` : 30 / 30. Contre Dylan seul : 14 / 30 ; contre Nicolas seul : 18 / 30.
+- **Écarts :** le n° 6 (« ça va, je crois… ») est lu `calme` au lieu de `tristesse`, et le n° 8 (l'ironie sur le tram) est lu `colere` 3 fois.
+
+**Blocages :** objectif pas atteint. À décider à deux : la référence du n° 8 est-elle discutable (la charte dit « une colère froide donne `colere` »), ou faut-il un prompt `p3` ? Garder le PC branché pendant que le nœud tourne.
+
+### 2026-12-07 · S50 · T2 terminé : les trois nœuds sur la chaîne d'essai (Dylan, avec Claude Code)
+**Aujourd'hui (fin de journée) :**
+- **T2 complet (#56 fermée) :** `noeud-a` a rejoint le tailnet vers 16 h 20.
+  - Bloc 5 de `noeud-a` accepté par `noeud-c` ; bloc 7 de `noeud-c` accepté par `noeud-a` et `noeud-b`.
+  - Un message de `noeud-c` est arrivé dans la file de `noeud-a` en 1,5 s, texte intact.
+  - Même tête chez les trois (hauteur 7, `5054d684…`).
+- **Horloges :** `noeud-a` à +1,17 s de nous, `noeud-b` à −0,56 s, soit 1,7 s entre eux, près du seuil de 2 s. À régler en début de séance jeudi (spec 10.3, étape 2).
+
+**Reste :** T3 jeudi (spec 10.3 : cas de test, coupure de 2 minutes, redémarrage des trois, puis chaîne réelle) ; T4 attend l'œuvre (O1 à O4).
+
 ### 2026-12-07 · S50 · P2 : écran d'écriture ; noeud-a a rejoint la chaîne d'essai (Dylan, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **P2 (`app/public/ecrire.js`) :** console d'écriture en bas de la page (bible §8.1 et §8.2) :
