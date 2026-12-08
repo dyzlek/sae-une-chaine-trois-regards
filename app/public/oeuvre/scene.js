@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, NB_SOMMETS, COULEURS, biome } from './terrain.js';
-import { smoothstep } from './alea.js';
+import { smoothstep, mulberry32 } from './alea.js';
 
 /** Échelle verticale : une unité de `h` vaut 1,48 unité de scène (comme les esquisses de la bible §7). */
 export const ECHELLE_HAUTEUR = 1.48;
@@ -39,6 +39,100 @@ const AUBE = {
 const DIRECTION_SOLEIL = new THREE.Vector3(-0.35, 0.16, -1).normalize();
 
 // Ciel : dégradé vertical (équirectangulaire, v = 0,5 à l'horizon) et halo du soleil levant dans sa direction.
+// ---------- Effet planète (essai) ----------
+// En dézoomant, le monde plat se courbe sur une sphère de rayon R = 1 / uCourbure, centrée sous l'île :
+// un point à la distance r du centre part d'un angle θ = r / R. Écrit sans soustraction de grands nombres
+// ((R + y) cos θ − R = y cos θ − 2 sin²(θ/2) / k) pour rester précis quand la courbure est presque nulle.
+const COURBURE_GLSL = `
+uniform float uCourbure;
+vec3 courber(vec3 p) {
+  float r = length(p.xz);
+  if (uCourbure < 1e-7 || r < 1e-4) return p;
+  float th = min(r * uCourbure, 3.14159);
+  vec2 d = p.xz / r;
+  float s = sin(th);
+  float h = sin(0.5 * th);
+  float rayon = s / uCourbure + p.y * s;
+  return vec3(d.x * rayon, p.y * cos(th) - 2.0 * h * h / uCourbure, d.y * rayon);
+}
+`;
+/** Rayon de la planète entièrement dézoomée, et distances de caméra où la courbure commence puis est complète. */
+const RAYON_PLANETE = 34;
+const DEBUT_PLANETE = 48;
+const FIN_PLANETE = 170;
+
+/** Ajoute la courbure au shader d'un matériau (après `apres`, qui vaut la fin de begin_vertex par défaut). */
+function courbable(materiau, uniformes, apres = '') {
+  const precedent = materiau.onBeforeCompile;
+  materiau.onBeforeCompile = (shader, renderer) => {
+    precedent?.call(materiau, shader, renderer);
+    shader.uniforms.uCourbure = uniformes.uCourbure;
+    shader.vertexShader = `${COURBURE_GLSL}
+${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>${apres}
+      transformed = courber(transformed);`,
+    );
+  };
+  return materiau;
+}
+
+/** Étoiles de l'espace, visibles seulement en vue planète. */
+function etoiles() {
+  const alea = mulberry32(20261208);
+  const n = 1600;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = alea() * 2 - 1;
+    const a = alea() * Math.PI * 2;
+    const r = Math.sqrt(1 - u * u);
+    pos.set([300 * r * Math.cos(a), 300 * u, 300 * r * Math.sin(a)], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({ color: 0xdfe8f5, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }),
+  );
+}
+
+/** Halo d'atmosphère autour de la planète : plus lumineux sur le bord (effet de Fresnel), côté soleil. */
+function atmosphere() {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uOpacite: { value: 0 }, uSoleil: { value: DIRECTION_SOLEIL.clone() } },
+    vertexShader: `
+      varying vec3 vNormale;
+      varying vec3 vVue;
+      void main() {
+        vec4 monde = modelMatrix * vec4(position, 1.0);
+        vNormale = normalize(mat3(modelMatrix) * normal);
+        vVue = normalize(cameraPosition - monde.xyz);
+        gl_Position = projectionMatrix * viewMatrix * monde;
+      }`,
+    fragmentShader: `
+      uniform float uOpacite;
+      uniform vec3 uSoleil;
+      varying vec3 vNormale;
+      varying vec3 vVue;
+      void main() {
+        // Faces arrière d'une sphère 1,12 fois plus grande que la planète : |n·v| vaut 0 au bord du halo
+        // et environ 0,45 au ras de la planète ; la lueur va donc du bord de la planète vers l'espace.
+        float lueur = pow(clamp(abs(dot(vNormale, vVue)) / 0.45, 0.0, 1.0), 3.0);
+        float jour = 0.25 + 0.75 * max(dot(vNormale, uSoleil) * 0.5 + 0.5, 0.0);
+        vec3 couleur = mix(vec3(0.35, 0.65, 1.0), vec3(1.0, 0.85, 0.65), max(dot(vNormale, uSoleil), 0.0));
+        gl_FragColor = vec4(couleur * lueur * jour * uOpacite, 1.0);
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.BackSide,
+    fog: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.12, 64, 32), mat);
+  mesh.visible = false;
+  return mesh;
+}
+
 function domeDeCiel() {
   const L = 1024;
   const H = 512;
@@ -75,17 +169,17 @@ function domeDeCiel() {
   texture.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(
     new THREE.SphereGeometry(180, 64, 32),
-    new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, fog: false, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, fog: false, depthWrite: false, transparent: true }),
   );
 }
 
-function terrain() {
+function terrain(uniformes) {
   const geo = new THREE.PlaneGeometry(TAILLE, TAILLE, COTE - 1, COTE - 1);
   geo.rotateX(-Math.PI / 2); // sommet k = ligne iz, colonne ix : le même ordre que terrain.js (indice(ix, iz))
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NB_SOMMETS * 3), 3));
   const mesh = new THREE.Mesh(
     geo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.84, metalness: 0.04 }),
+    courbable(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.84, metalness: 0.04 }), uniformes),
   );
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -109,8 +203,12 @@ function ocean(uniformes) {
       float houle = sin(0.45 * position.x + 0.30 * position.z + 0.9 * uTemps)
                   + 0.50 * cos(0.25 * position.x - 0.50 * position.z + 0.6 * uTemps)
                   + 0.25 * sin(0.90 * position.x + 0.70 * position.z + 1.7 * uTemps);
-      transformed.y += uAmplitude * houle / 1.75;`,
+      transformed.y += uAmplitude * houle / 1.75;
+      transformed = courber(transformed);`,
     );
+    shader.uniforms.uCourbure = uniformes.uCourbure;
+    shader.vertexShader = `${COURBURE_GLSL}
+${shader.vertexShader}`;
   };
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -133,17 +231,23 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(AUBE.brouillard, BROUILLARD_DEFAUT);
-  scene.add(domeDeCiel());
+  scene.background = new THREE.Color('#030812'); // l'espace, derrière le ciel d'aube qui s'efface en vue planète
+  const ciel = domeDeCiel();
+  scene.add(ciel);
+  const cielEtoile = etoiles();
+  scene.add(cielEtoile);
+  const halo = atmosphere();
+  scene.add(halo);
 
   // Caméra de l'esquisse 1 : basse et cinématographique, l'île au centre.
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 400);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 1200);
   camera.position.set(0, 9.5, 33); // assez basse pour garder un tiers de ciel au-dessus de l'horizon
   const controles = new OrbitControls(camera, canvas);
   controles.target.set(0, 0.4, 0);
   controles.enableDamping = true;
   controles.enablePan = false; // le bassin reste au centre
   controles.minDistance = 12;
-  controles.maxDistance = 70;
+  controles.maxDistance = 260; // au-delà de 48, le monde se courbe en planète (essai)
   controles.maxPolarAngle = Math.PI * 0.46; // jamais sous la surface de l'eau
   controles.update();
 
@@ -156,20 +260,22 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   soleil.shadow.bias = -0.0005;
   scene.add(soleil);
 
-  const sol = terrain();
+  const uniformes = { uTemps: { value: 0 }, uAmplitude: { value: amplitudeVagues() }, uCourbure: { value: 0 } };
+  const sol = terrain(uniformes);
   scene.add(sol);
-
-  const uniformes = { uTemps: { value: 0 }, uAmplitude: { value: amplitudeVagues() } };
-  scene.add(ocean(uniformes));
+  const mer = ocean(uniformes);
+  scene.add(mer);
 
   // Fond marin autour du bassin, à la hauteur de son bord (h ≈ −0,9) et éclairé comme lui :
   // le bord carré du terrain ne se voit pas à travers l'eau.
+  // Subdivisé et placé dans la géométrie (pas par mesh.position) pour pouvoir se courber avec le reste.
+  const geoFond = new THREE.PlaneGeometry(240, 240, 88, 88);
+  geoFond.rotateX(-Math.PI / 2);
+  geoFond.translate(0, -0.95 * ECHELLE_HAUTEUR, 0);
   const fond = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240),
-    new THREE.MeshStandardMaterial({ color: COULEURS.abysse, roughness: 0.84, metalness: 0.04 }),
+    geoFond,
+    courbable(new THREE.MeshStandardMaterial({ color: COULEURS.abysse, roughness: 0.84, metalness: 0.04, flatShading: true }), uniformes),
   );
-  fond.rotation.x = -Math.PI / 2;
-  fond.position.y = -0.95 * ECHELLE_HAUTEUR;
   fond.receiveShadow = true;
   scene.add(fond);
 
@@ -205,7 +311,19 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     // Écran en hauteur (téléphone) : on recule pour garder tout le bassin dans le champ, et l'image remonte
     // d'un quart d'écran pour que l'île reste au-dessus de la console, qui occupe le bas (bible §8.1).
     camera.zoom = Math.min(1, camera.aspect / 1.2);
-    if (camera.aspect < 1) camera.setViewOffset(l, h, 0, h * 0.25, l, h);
+    cadrer();
+  }
+  // Décalage de l'image vers le haut : un quart d'écran sur téléphone, et la planète remonte au-dessus de la
+  // console quand on dézoome.
+  let decalageActuel = null;
+  function cadrer(p = 0) {
+    const l = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!l || !h) return;
+    const decalage = Math.max(camera.aspect < 1 ? 0.25 : 0, 0.2 * p);
+    if (decalage === decalageActuel) return;
+    decalageActuel = decalage;
+    if (decalage > 0) camera.setViewOffset(l, h, 0, h * decalage, l, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
@@ -214,11 +332,46 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   redimensionner();
 
   // ---------- Boucle d'affichage ----------
+  const vueSoleil = new THREE.Vector3();
+  const lumiere = new THREE.Vector3();
+  const AXE_Y = new THREE.Vector3(0, 1, 0);
+  const couleurBrouillard = new THREE.Color(AUBE.brouillard);
+  const couleurEspace = new THREE.Color('#0B1A2E');
   const horloge = new THREE.Timer();
   renderer.setAnimationLoop((temps) => {
     horloge.update(temps);
     if (!mouvementReduit) uniformes.uTemps.value = horloge.getElapsed();
     controles.update();
+    // Vue planète : la courbure, l'espace étoilé et la transparence du brouillard suivent la distance de la caméra.
+    const p = smoothstep(DEBUT_PLANETE, FIN_PLANETE, camera.position.distanceTo(controles.target));
+    uniformes.uCourbure.value = p / RAYON_PLANETE;
+    ciel.position.copy(camera.position);
+    cielEtoile.position.copy(camera.position);
+    // Le ciel d'aube s'efface vite (pas de longue phase grise à moitié transparente) et le brouillard
+    // vire au bleu nuit de l'espace.
+    const nuit = smoothstep(0.02, 0.22, p);
+    ciel.material.opacity = 1 - nuit;
+    cielEtoile.material.opacity = nuit;
+    scene.fog.color.copy(couleurBrouillard).lerp(couleurEspace, nuit);
+    scene.fog.density = BROUILLARD_DEFAUT * (1 - 0.9 * p);
+    soleil.castShadow = p < 0.01; // la carte d'ombre ne connaît pas la courbure
+    // Le halo suit le rayon réel de la courbure (sinon il ne colle pas à la planète pendant le recul).
+    const rayon = p > 0 ? 1 / uniformes.uCourbure.value : 0;
+    halo.visible = p > 0.25;
+    halo.scale.setScalar(rayon);
+    halo.position.set(0, -rayon, 0);
+    halo.material.uniforms.uOpacite.value = smoothstep(0.25, 1, p);
+    // Mer opaque en vue planète : les coins du carré d'océan se replient sous la planète et ne doivent pas
+    // se voir par transparence.
+    mer.material.opacity = 0.78 + 0.22 * smoothstep(0, 0.4, p);
+    mer.material.roughness = 0.22 + 0.4 * p; // reflet du soleil diffus vu de loin, pas un carré brillant
+    // En vue planète, le soleil passe sur le côté de la caméra pour montrer une face éclairée, pas la nuit.
+    vueSoleil.copy(camera.position).normalize().applyAxisAngle(AXE_Y, 0.9);
+    vueSoleil.y = Math.abs(vueSoleil.y) + 0.35;
+    lumiere.copy(DIRECTION_SOLEIL).lerp(vueSoleil.normalize(), smoothstep(0.2, 0.8, p)).normalize();
+    soleil.position.copy(lumiere).multiplyScalar(60);
+    halo.material.uniforms.uSoleil.value.copy(lumiere);
+    cadrer(Math.round(p * 50) / 50);
     renderer.render(scene, camera);
   });
 
@@ -235,5 +388,6 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     },
     scene,
     camera,
+    uniformes,
   };
 }

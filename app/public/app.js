@@ -64,9 +64,24 @@ async function rafraichirMessages() {
   $('liste-file').replaceChildren(...c.file.map(ligneMessage));
 }
 
+// Le journal parle comme un humain : une phrase par événement, au lieu du JSON brut.
+const ETATS_LISIBLES = { en_attente: 'en attente', dans_un_bloc: 'dans un bloc', confirme: 'confirmé', remis_en_attente: 'remis en attente' };
+function phraseEvenement(type, data) {
+  const court = data?.id ? `${data.id.slice(0, 8)}…` : '';
+  if (type === 'message_state') {
+    const bloc = data.block_index != null ? ` (bloc ${data.block_index})` : '';
+    return ['Message', `${court} ${ETATS_LISIBLES[data.state] ?? data.state}${bloc}`];
+  }
+  if (type === 'values_ready') return ["Lu par l'IA", `${court} ${data.values?.emotion ?? ''}`];
+  if (type === 'chain_reorganized') return ['Chaîne réorganisée', `depuis le bloc ${data.depuis ?? '?'}`];
+  return [type, ''];
+}
+
 function noterEvenement(type, data) {
   const li = element('li');
-  li.append(element('b', { texte: type }), ` ${JSON.stringify(data)}`);
+  const [titre, detail] = phraseEvenement(type, data);
+  const heure = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  li.append(element('span', { texte: heure, classe: 'heure' }), ' ', element('b', { texte: titre }), ` ${detail}`);
   const j = $('journal');
   j.prepend(li);
   while (j.children.length > MAX_JOURNAL) j.lastChild.remove();
