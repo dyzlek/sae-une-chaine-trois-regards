@@ -36,6 +36,21 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · O2 en essai : l'île sculptée par les messages (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **O2 (`app/public/oeuvre/sculpture.js`), branche `essai/o2-sculpture` :** la règle de la bible §6.2 :
+  - point d'impact en spirale d'angle d'or ;
+  - noyau gaussien ;
+  - formules par émotion ;
+  - masque côtier, amortissement, compression et plafond.
+
+  Les messages sont rejoués à chaque chargement, et le `% de terre` s'affiche à côté du nom du nœud.
+- **Mesures :** 8 % de terre à 10 messages, 25 % à 30, 35 % à 100, 45 % à 300 (bible : 9, 20, 35, 45 %). Vu dans le navigateur avec `?base=10` et `?base=300`.
+- `npm test` : 237 réussis, 5 sautés, 0 échec (7 tests de plus dans `tests/sculpture.test.js`).
+
+**Reste :** validation par Nicolas (c'est sa tâche). Les couleurs se fondent entre sommets au lieu d'être nettes par facette. Les objets viennent avec O3, la prévision et la brume avec O4. Les messages arrivés en direct ne sculptent pas encore sans recharger la page.
+**Décisions :** `D-051`.
+
 ### 2026-12-09 · S50 · O1 : interface allégée et mer jusqu'à l'horizon (Dylan, avec Claude Code)
 **Hier :** T7 (77 % d'émotions justes) ; essai de vue planète sur `essai/o1-fond-interface` (branche poussée, sans PR).
 **Aujourd'hui :**
