@@ -223,19 +223,19 @@ function facteurPlage(lx, lz, pente) {
 function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5) {
   let h = s.h;
 
-  // Raffinement haute résolution de l'arête vive du cratère inversé dès la 1re éruption
+  // Raffinement haute résolution de l'arête vive du cratère inversé dès la 1re éruption (cône volcanique haut et affirmé)
   if (foyer && foyer.eruptions >= 1) {
     const d = Math.hypot(lx - foyer.x, lz - foyer.z);
-    if (d < 4.1) {
-      const progression = clamp(0.65 + foyer.eruptions * 0.07, 0.65, 1);
+    if (d < 4.5) {
+      const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
       const nervure = 0.92 + 0.12 * fbm(0.65 * lx, 0.65 * lz);
-      let alt = 3.45 * progression * Math.exp(-(d * d) / (2 * 1.82 * 1.82)) * nervure;
-      const hCrat = 2.32 * progression;
+      let alt = 5.4 * progression * Math.exp(-(d * d) / (2 * 2.0 * 2.0)) * nervure;
+      const hCrat = 3.75 * progression;
       if (alt > hCrat) {
         alt = hCrat - (alt - hCrat) * 1.5; // inversion nette au bord du cratère !
       }
-      const pVolc = smoothstep(4.1, 1.85, d) * smoothstep(0.15, 0.55, s.volc);
-      h = h * (1 - pVolc) + Math.max(alt, d > 1.1 ? h : alt) * pVolc;
+      const pVolc = smoothstep(4.5, 2.0, d) * smoothstep(0.15, 0.55, s.volc);
+      h = h * (1 - pVolc) + Math.max(alt, d > 1.25 ? h : alt) * pVolc;
       return h * ECHELLE_HAUTEUR;
     }
   }
@@ -732,7 +732,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const plage = facteurPlage(lx, lz, pente);
 
       // Arbres : strictement sur herbe (0,38 ≤ h ≤ 1,55), pente < 28° (tan 28° ≈ 0,53), jamais dans/sur le volcan
-      const loinVolcan = !foyer || Math.hypot(lx - foyer.x, lz - foyer.z) > 3.0;
+      const loinVolcan = !foyer || Math.hypot(lx - foyer.x, lz - foyer.z) > 3.4;
       if (arbres.length < MAX_ARBRES && s.h >= 0.38 && s.h <= 1.55 && s.volc < 0.25 && pente < 0.52 && loinVolcan) {
         const wx = lx * ECHELLE_MONDE;
         const wz = lz * ECHELLE_MONDE;
@@ -797,17 +797,17 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
     // Disque de lave émissif et panache de fumée dès la 1re éruption volcanique
     if (foyer && foyer.eruptions >= 1) {
-      const progression = clamp(0.65 + foyer.eruptions * 0.07, 0.65, 1);
-      const yBord = 2.32 * progression * ECHELLE_HAUTEUR;
-      const yLave = Math.max(foyer.hFond + 0.34, 1.42 * progression) * ECHELLE_HAUTEUR;
-      const rayonInterne = 0.72 * ECHELLE_MONDE * (0.65 + 0.35 * progression); // strictement < rayon cratère
-      decors.disqueLave.position.set(foyer.x * ECHELLE_MONDE, Math.min(yLave, yBord - 0.5), foyer.z * ECHELLE_MONDE);
+      const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
+      const yBord = 3.75 * progression * ECHELLE_HAUTEUR;
+      const yLave = Math.max(foyer.hFond + 0.5, 2.55 * progression) * ECHELLE_HAUTEUR;
+      const rayonInterne = 0.84 * ECHELLE_MONDE * (0.72 + 0.28 * progression); // strictement < rayon cratère
+      decors.disqueLave.position.set(foyer.x * ECHELLE_MONDE, Math.min(yLave, yBord - 0.65), foyer.z * ECHELLE_MONDE);
       decors.disqueLave.scale.setScalar(rayonInterne);
       decors.disqueLave.visible = true;
       decors.fumee.count = NB_FUMEE;
       volcanActif = {
         x: foyer.x * ECHELLE_MONDE,
-        y: yBord - 0.18,
+        y: yBord - 0.25,
         z: foyer.z * ECHELLE_MONDE,
       };
     } else {
@@ -822,10 +822,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     if (!volcanActif || decors.fumee.count === 0) return;
     for (let i = 0; i < NB_FUMEE; i++) {
       const phase = ((temps * 0.16 + i / NB_FUMEE) % 1 + 1) % 1;
-      const altitude = phase * 5.1;
-      const deriveX = phase * 2.5 + Math.sin(phase * 5.0 + i * 1.7) * 0.4;
-      const deriveZ = -phase * 1.1 + Math.cos(phase * 4.2 + i * 2.3) * 0.35;
-      const taille = Math.sin(phase * Math.PI) * (0.76 + phase * 1.15);
+      const altitude = phase * 6.8;
+      const deriveX = phase * 3.1 + Math.sin(phase * 5.0 + i * 1.7) * 0.48;
+      const deriveZ = -phase * 1.3 + Math.cos(phase * 4.2 + i * 2.3) * 0.42;
+      const taille = Math.sin(phase * Math.PI) * (0.95 + phase * 1.4);
       dummy.position.set(volcanActif.x + deriveX, volcanActif.y + altitude, volcanActif.z + deriveZ);
       dummy.rotation.set(phase * 1.4 + i, phase * 1.8 + i * 0.7, i * 0.5);
       dummy.scale.setScalar(Math.max(0.01, taille));
