@@ -1,0 +1,45 @@
+{
+  "version_spec": "1.1",
+  "numero": 18,
+  "nom": "Bloc 2 de noeud-a dans le même créneau que le bloc 1, recalculé, avec un autre message",
+  "section": "3.2.5",
+  "type": "requete",
+  "etat_initial": {
+    "chaine": "genese+bloc1",
+    "file_d_attente": [],
+    "heure_du_noeud": 1796889619000
+  },
+  "etapes": [
+    {
+      "requete": {
+        "methode": "POST",
+        "chemin": "/api/v1/blocks",
+        "corps": {
+          "version": 1,
+          "index": 2,
+          "timestamp": 1796889619000,
+          "previous_hash": "7c8f7209446cda42875929688c6e65510decac8e0119d7cdc7ddf2b5ed5bc6be",
+          "producer": "noeud-a",
+          "messages": [
+            {
+              "version": 1,
+              "id": "740dd8201021bebcc746029e42a5c05b13da827da11990bfc35819a3b8b54e34",
+              "node": "noeud-a",
+              "timestamp": 1796889605000,
+              "content": "Il fait beau sur les allées Paul-Riquet.",
+              "signature": "80Q3i5VELd1/JMlm7m1aKqCl/IZ6CVWfJQailxzlof7/djvsyDHOrgLJFNV6X3ClhNSAIfv/e8vl6ISaS884CQ=="
+            }
+          ],
+          "messages_hash": "554ec8adff7972baf03642af0927201227ac28d8db662caf1c29ff75607f7c87",
+          "hash": "5442cf628f831cc10d5df30f0ec13b596068d12144d62b028c25ee0926b0e33c",
+          "signature": "SO7GQB9A6ss2J9GSDExQnOcmlxQAIo2gOFoqatecjwAaUOvXrjGQWIF80bzwJ/cYHqkrHAdivW+ES9Ww9uTJCw=="
+        }
+      },
+      "attendu": {
+        "statut": 422,
+        "error": "BAD_TIMESTAMP"
+      }
+    }
+  ],
+  "explication": "Bloc 2 daté 1796889619000, créneau 89844480 comme le bloc 1 : noeud-a est bien le producteur du créneau (règle 4), mais le créneau n’est pas après celui du bloc précédent (règle 5)."
+}
