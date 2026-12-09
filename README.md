@@ -68,6 +68,7 @@ Nœud 25 % · Application 20 % · Direction artistique 20 % · Conception (S48) 
 │   ├── 05-bible-da.md      les 8 éléments
 │   ├── 06-backlog.md       tâches, estimations, plan S50/S2
 │   ├── 07-evaluation.md    critères et auto-suivi
+│   ├── 09-jonction.md      procédure du 10/12 (T3) et bout en bout (T4)
 │   ├── journal.md          journal de bord + dailies
 │   └── decisions.md        choix techniques justifiés (ADR courts)
 ├── node/                  le nœud (spec, stockage, production, rattrapage, API interne et filtre N8)
@@ -109,6 +110,7 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 - **Le worker IA (A2a, D-042) :** `worker/index.js` lit `DB_PATH`, envoie les messages des blocs par lots à l'IA **simulée** (`IA_MODE=simulee`, sans réseau ni quota) et écrit `ai_results` et les événements `values_ready`. Pour voir les valeurs arriver tout de suite en test : `IA_BATCH_WAIT=0` et `IA_MIN_INTERVAL=0`. Avec `IA_MODE=reelle` (chaîne réelle seulement), il appelle OpenRouter avec `OPENROUTER_API_KEY` (A2b, D-045).
 - **Essayer l'IA réelle hors de la chaîne :** `npm run essai-ia -- --cle-seulement` vérifie la clé sans consommer de requête ; `npm run essai-ia -- --modele <modèle>` envoie un lot de 3 messages (**une** requête du quota du jour, non comptée par le worker). Modèle par défaut : `recursive/flint-v1.1:free` en lots de 3, environ 2 minutes par lot ; secours : `google/gemma-4-31b-it:free` (D-047).
 - **Pannes de l'IA (A3 à A5, D-043) :** `IA_PANNE=delai` (ou `hors_format`, `lot_incomplet`, `refus`, `429`, `quota`) fait imiter une panne à l'IA simulée ; un seul nouvel essai par lot, retraitement des échecs le lendemain, export JSON de `ai_results` dans `data/exports/` (toutes les 50 lignes et à l'arrêt du worker).
+- **Jonction du jeudi (T3, D-052) :** `npm run jonction -- etat`, `horloges`, `tete`, `suivre`, `zero` ou `tout` : une commande par étape de la spec §10.3. Le script lit seulement `/status` des trois nœuds (adresses du `.env`, ou `--noeuds`) et l'heure d'un site HTTPS. Compte rendu dans `data/jonction/`. Procédure : [docs/09-jonction.md](docs/09-jonction.md).
 - **T5 en répétition (D-046) :** `npm run repetition-t5` lance trois nœuds sur `127.0.0.1` à `.3` et le worker de `noeud-c`, provoque une fourche, arrête le worker pendant plus d'un créneau puis redémarre brutalement les trois nœuds ; 16 vérifications, environ une minute (journaux dans `data/t5/journaux/`). Les ports `127.0.0.x:8080` et `18181` à `18381` doivent être libres.
 - **Pendant la jonction :** la table `peers_log` garde les erreurs échangées avec les pairs, et `double_signatures` les preuves d'un nœud qui signe deux blocs au même créneau (spec 8.3). Les lire : `node -e "const D=require('better-sqlite3');console.table(new D('data/node-essai.db',{readonly:true}).prepare('select * from peers_log order by id desc limit 20').all())"`.
 - **Tailscale pas encore connecté :** le nœud réessaie d'écouter sur `HOST_NODE` toutes les 5 s (N9) au lieu de quitter.
