@@ -247,3 +247,88 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--sel); out
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Interface minimaliste (essai O1) ----------
+   Verre neutre presque noir au lieu du bleu (le bleu de la scène ne se confond plus avec les panneaux),
+   une colonne étroite à droite, panneaux repliables, console resserrée. */
+:root {
+  --panneau: rgb(10 10 12 / 0.5);
+  --ecume: rgb(255 255 255 / 0.08);
+  --embruns: rgb(241 245 249 / 0.55);
+}
+body { padding-bottom: 0; }
+
+.panneau {
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.entete {
+  position: fixed; top: 16px; left: 20px; margin: 0; z-index: 2;
+  background: none; border: 0; padding: 0; backdrop-filter: none;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+}
+.entete h1 { font-size: 1.15rem; font-weight: 600; letter-spacing: 0.01em; margin: 0; }
+.sous-titre { font-size: 0.75rem; }
+
+main {
+  position: fixed; top: 16px; right: 16px; margin: 0; z-index: 2;
+  width: 17rem; max-height: calc(100vh - 32px);
+  display: flex; flex-direction: column; gap: 8px;
+}
+@media (min-width: 900px) { main { grid-template-columns: none; } }
+
+h2 { font-size: 0.75rem; font-weight: 600; text-transform: none; color: var(--embruns); margin: 0; display: inline; }
+h3 { font-size: 0.75rem; margin: 10px 0 4px; }
+
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* État du nœud : une grille de petites valeurs, sans titre. */
+.etat { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+.etat div { flex-direction: column; gap: 0; min-width: 0; }
+.etat dt { font-size: 0.625rem; }
+.etat dd { text-align: left; font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.repli summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
+.repli summary::-webkit-details-marker { display: none; }
+.repli summary::after { content: '+'; margin-left: auto; color: var(--embruns); font-size: 0.8rem; }
+.repli[open] summary::after { content: '–'; }
+.repli[open] summary { margin-bottom: 8px; }
+.repli[open] { min-height: 0; overflow: auto; }
+
+.messages { gap: 8px; font-size: 0.8125rem; }
+.messages li { border-left-width: 2px; padding: 0 0 0 8px; }
+.messages .meta { font-size: 0.6875rem; }
+.vide { font-size: 0.8125rem; margin: 0; }
+.journal { max-height: none; font-size: 0.6875rem; }
+
+/* Console : plus étroite, sous-consigne visible seulement en écrivant. */
+.bas-ecran { width: min(34rem, calc(100% - 32px)); bottom: 20px; }
+.console {
+  border: 1px solid var(--ecume);
+  border-radius: 10px;
+  padding: 12px 16px;
+  gap: 6px;
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.consigne { font-size: 0.95rem; font-weight: 500; }
+.sous-consigne { display: none; font-size: 0.8125rem; }
+.console:focus-within .sous-consigne { display: block; }
+#saisie { padding: 6px 0; }
+.inscrire, .secondaire { min-height: 36px; border-radius: 6px; font-size: 0.75rem; }
+.inscrire { background: var(--sel); color: #0a0a0c; border: 0; }
+.inscrire:hover:not(:disabled) { background: #fff; }
+.inscrire:disabled { opacity: 0.25; }
+.avertissement { font-size: 0.6875rem; }
+.retour:empty { display: none; }
+.ligne-journal { border-radius: 8px; }
+
+@media (max-width: 899px) {
+  main { width: auto; left: auto; right: auto; top: auto; position: relative; max-height: none; margin: 64px 16px 0; }
+  body { padding-bottom: 14rem; }
+}
+@media (max-width: 639px) {
+  .console { border-radius: 10px 10px 0 0; }
+}
+main > * { width: 100%; }
