@@ -49,7 +49,15 @@ npm run jonction -- etat --noeuds noeud-a=100.124.201.14:8080,noeud-b=100.115.22
   - étape 1 : les trois répondent avec le bloc zéro d'essai ; `noeud-c`, relancé, a rattrapé les 10 blocs des deux autres : même tête `91bc5a6b…` à la hauteur 10 ;
   - étape 2 : tous à moins d'1 s de la référence (`noeud-c` à −621 ms, le plus loin), au plus 587 ms d'écart deux à deux.
 
-**Reste à faire à six :** les étapes 3 à 9.
+- **Sur Tailscale, depuis `noeud-c` (09/12, vers midi)**, avec la chaîne d'essai :
+  - étape 1 : `noeud-a` d'abord injoignable, puis revenu ; `noeud-b` et `noeud-c` à la même tête (hauteur 11) ;
+  - étape 2 : ce poste à −570 ms de la référence, `noeud-b` à −23 ms, 545 ms entre eux ;
+  - étape 3 : nos vecteurs et les 12 cas du binôme 2 (dépôt commun, rangés dans `tests/vectors/binome-2/`) passent avec notre code : 249 réussis, 0 échec ; 16 et 34 sont des scénarios réseau, 17 (429) attend la S2. Les cas du binôme 1 (3 à 10, 27) ne sont pas encore dans le dépôt commun ;
+  - étape 4 (notre part) : trois messages de `noeud-c` ; même tête `c769f5be…` chez les trois à la hauteur 12, après 1 s ;
+  - étape 5 (notre nœud) : `noeud-c` coupé 2 min 10 s, relancé : même tête `9a61911d…` chez les trois à la hauteur 13, 9 s après. **Limite :** aucun bloc n'a été produit pendant la coupure (personne n'a écrit) ; le rattrapage d'un bloc manqué reste à voir à six, avec un message écrit pendant la coupure ;
+  - étape 7 (contrôle) : le script recalcule `440b204e…c987b453` et `7606b714…1646586f` ; les trois nœuds annoncent encore le bloc zéro d'essai, comme prévu avant le passage en `reelle`.
+
+**Reste à faire à six :** les étapes 4 et 5 avec les autres binômes (leurs messages, une coupure avec un bloc produit pendant), puis 6 à 9.
 
 ## 5. Bout en bout (T4)
 

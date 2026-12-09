@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · T3 : étapes 1 à 5 et 7 faites de notre côté (Dylan, avec Claude Code)
+**Aujourd'hui (midi) :**
+- **Étapes 1 et 2 :** les trois nœuds répondent, avec `noeud-a` revenu après une coupure. Les horloges sont toutes à moins d'1 s de la référence.
+- **Étape 3 :** les 12 cas du binôme 2, récupérés dans le dépôt commun, sont rangés dans `tests/vectors/binome-2/` et passent avec notre code. `npm test` : 249 réussis, 0 échec, 7 sautés, 1 à faire.
+- **Étape 4 :** nos trois messages ; même tête chez les trois en 1 s.
+- **Étape 5 :** notre nœud coupé 2 min 10 s, puis de nouveau d'accord avec les deux autres. Mais aucun bloc n'a été fait pendant la coupure, donc le vrai rattrapage reste à voir.
+- **Étape 7 :** empreinte et bloc zéro réel recalculés ; les nœuds sont encore en essai, comme prévu.
+- **T4 :** la PR #80 est fusionnée.
+
+**Reste :** les étapes 4 et 5 avec les autres binômes, puis 6 à 9 à six ; les cas du binôme 1 à récupérer.
+
 ### 2026-12-09 · S50 · T4 : l'œuvre suit la chaîne en direct (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - **T4 (D-054), `feat/t4-oeuvre-en-direct` :**
