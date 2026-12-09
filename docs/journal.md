@@ -13,6 +13,24 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · T4 : l'œuvre suit la chaîne en direct (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **T4 (D-054), `feat/t4-oeuvre-en-direct` :**
+  - la page passe à l'œuvre chaque lecture de la chaîne (événement `chaine-lue`) ;
+  - l'œuvre la garde et redessine la carte ;
+  - la scène change de carte en 1,5 s.
+
+  Vérifié dans le navigateur : l'œuvre reçoit les 12 messages de la chaîne d'essai.
+- **O2 et O4 restent à Nicolas.** Une version essayée aujourd'hui est sur `essai/o2-o4-en-direct` :
+  - O2 suit la bible : 45 % de terre à 300 messages ;
+  - avec O4 : filaire de prévision, brume.
+
+  Branchée sur T4, elle a marché sur la chaîne d'essai : un message est entré dans le bloc 11 et a fait pousser l'île avec son filaire, effacé à la réponse de l'IA simulée. L'essai « archipel » est rangé sur `essai/o2-archipel`.
+- `npm test` : 230 réussis, 5 sautés, 0 échec.
+
+**Reste :** O2 dans `rejouer` pour que l'île bouge vraiment ; la seconde partie de T4 avec les vraies valeurs de l'IA (lun. 11/01).
+**Décisions :** `D-054`.
+
 ### 2026-12-09 · S50 · T4 : un message suivi de la page jusqu'à ce que lit l'œuvre (Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **T4 (#58) :** `npm run bout-en-bout`. Un message écrit par la page passe par `en_attente`, puis `dans_un_bloc` avec ses valeurs locales, puis reçoit `values_ready` et `confirme`. `/api/chaine` le rend ensuite avec les mêmes valeurs de l'IA simulée. 11 vérifications sur 11, deux fois, en environ 75 s. Procédure : [09-jonction.md](09-jonction.md), section 5.

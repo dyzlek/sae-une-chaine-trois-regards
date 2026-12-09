@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-054 · L'œuvre suit la chaîne en direct (T4) : la page lui passe chaque lecture, la scène change de carte en 1,5 s
+- **Date :** 2026-12-09 · Dylan, avec Claude Code · branche `feat/t4-oeuvre-en-direct`
+- **Contexte :** T4 demande qu'un message écrit dans la page se voie dans l'œuvre. `npm run bout-en-bout` (D-053) suit le message jusqu'à `/api/chaine`, mais l'œuvre ne lisait la chaîne qu'au chargement de la page.
+- **Décision :** `app.js` annonce chaque lecture de `/api/chaine` (événement `chaine-lue`, après chaque événement du flux) ; `oeuvre/index.js` la reçoit dans `rejouer(messages)`, garde la dernière lecture et redessine la carte ; `scene.afficher(etat, { transition: true })` passe de l'ancienne carte à la nouvelle en 1,5 s (bible §6.3), sans transition en mouvement réduit. En attendant O2, `rejouer` dessine l'état initial : O2 n'aura qu'à y sculpter la carte, O4 à y poser ses marques.
+- **Pourquoi :** une seule connexion SSE pour toute la page ; toute la carte recalculée à chaque lecture donne la même carte en direct qu'au chargement, y compris après une fourche ou des valeurs de l'IA arrivées plus tard (bible §6.3, « la carte s'affine »).
+- **Écarté :** une seconde connexion SSE pour l'œuvre ; ne traiter que le dernier message (faux après une fourche). O2 et O4 dans cette PR : ce sont les tâches de Nicolas (une version essayée est sur `essai/o2-o4-en-direct`).
+
 ### D-053 · Bout en bout (T4) : un message suivi par le flux SSE de la page, comme le navigateur le reçoit
 - **Date :** 2026-12-09 · Nicolas, avec Claude Code · procédure [09-jonction.md](09-jonction.md), section 5
 - **Contexte :** T4 demande de montrer qu'un message écrit dans la page arrive jusqu'à l'œuvre : il passe par l'API interne du nœud (N8), un bloc, le worker (IA), puis revient à la page par SSE et par `/api/chaine`, que lit l'œuvre.
