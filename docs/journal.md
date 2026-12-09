@@ -13,6 +13,19 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · T3 et T4 préparés : contrôles du jour J et message suivi jusqu'à l'œuvre (Nicolas, avec Claude Code)
+**Aujourd'hui :**
+- **T3 (#57) :** `npm run jonction -- etat|horloges|tete|suivre|zero|tout`, une commande par étape de la spec §10.3. Le script ne fait que lire `/status` et l'heure d'un site HTTPS. Procédure du jeudi : [09-jonction.md](09-jonction.md).
+  - répété sur trois nœuds locaux : les étapes 1, 2, 4, 5 (`noeud-b` coupé 70 s, puis rattrapé), 6 (les trois relancés : même tête en 5 s) et 7 (bloc zéro réel `440b204e…c987b453` retrouvé).
+- **T4 (#58) :** `npm run bout-en-bout` : un message écrit par la page passe par `en_attente` et `dans_un_bloc` avec des valeurs locales, puis reçoit `values_ready` et `confirme`. Ensuite `/api/chaine` le rend avec les valeurs de l'IA simulée. 11 vérifications sur 11, en environ 75 s.
+- **L'œuvre suit le flux :** l'événement `chaine` (app.js) met à jour `window.oeuvre.messages` sans recharger. Vérifié dans le navigateur : 4 s entre l'envoi et les valeurs de l'IA dans l'œuvre. `sculpter()` attend O2.
+- `npm test` : 230 réussis, 5 sautés, 0 échec.
+
+**Reste :** la vraie jonction jeudi avec `noeud-a` et `noeud-b` (T3), l'île qui change avec les messages (O2), puis T4 avec l'IA réelle le 11/01.
+**Décisions :** `D-052`.
+
+---
+
 ### 2026-12-07 · S50 · O1 : scène Three.js et trois bases de test (Nicolas, avec Claude Code)
 **Aujourd'hui (soir, en avance sur le plan du mer. 09/12) :**
 - **O1 (`app/public/oeuvre/`) :**

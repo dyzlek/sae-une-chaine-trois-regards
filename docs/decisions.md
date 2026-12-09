@@ -14,6 +14,24 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-052 · Jonction (T3) et bout en bout (T4) : deux scripts qui observent, l'œuvre branchée sur le flux de la page
+- **Date :** 2026-12-09 · Nicolas, avec Claude Code · procédure [09-jonction.md](09-jonction.md)
+- **Contexte :** le jeudi 10/12, les six doivent dérouler les neuf étapes de la spec §10.3 sur trois postes, vite et sans se tromper de commande. T4 demande de montrer qu'un message écrit dans la page arrive jusqu'à l'œuvre ; l'œuvre lisait `/api/chaine` une seule fois, au chargement.
+- **Décision :**
+  - `scripts/jonction.js` (`npm run jonction -- etat|horloges|tete|suivre|zero|tout`) : une commande par étape de §10.3, adresses lues dans `.env`. Il ne fait que des `GET /status` et un `HEAD` HTTPS ; il écrit un compte rendu dans `data/jonction/` ;
+  - l'horloge de référence de l'étape 2 : l'en-tête `Date` d'un site HTTPS (port 443, ouvert sur eduroam, spec §10.3). Il est à la seconde : le script interroge toutes les 100 ms jusqu'à voir la seconde changer, ce qui donne l'écart à environ ± 200 ms ;
+  - `scripts/bout-en-bout.js` (`npm run bout-en-bout`) : trois nœuds, le worker et la page de `noeud-c` lancés sur un seul PC, puis un message suivi par le flux SSE de la page, comme le navigateur le reçoit ; `--app` pour suivre un message sur une page déjà lancée ;
+  - l'œuvre suit le flux : `app.js` publie l'événement `chaine` après chaque relecture de `/api/chaine`, `oeuvre/index.js` reprend la liste et appelle `sculpter(scene, messages)`, le seul endroit que O2 aura à remplir.
+- **Pourquoi :**
+  - un script qui n'envoie rien peut tourner sur les nœuds des autres binômes sans rien changer à la chaîne commune ;
+  - le flux SSE est exactement ce que voit la page : un message qui passe ce test passe dans le navigateur ;
+  - un seul `fetch` de `/api/chaine` par événement sert l'Historique et l'œuvre, au lieu de deux lectures de la même chaîne.
+- **Écarté :**
+  - automatiser la coupure et le redémarrage sur les postes des autres (étapes 5 et 6) : il faudrait agir sur leurs processus ; chacun coupe le sien, le script regarde ;
+  - NTP (port 123) comme référence d'heure : il ne sort pas d'eduroam ;
+  - lire la base SQLite pour T4 au lieu du flux : on aurait testé le nœud, pas ce que reçoit la page ;
+  - que l'œuvre ouvre son propre `EventSource` : deux connexions SSE par onglet pour les mêmes événements.
+
 ### D-050 · Scène de l'œuvre (O1) : Three.js servi depuis `node_modules`, calculs sans rendu dans des modules à part, trois bases de test tirées par Mulberry32
 - **Date :** 2026-12-07 · O1 (Nicolas, avec Claude Code)
 - **Contexte :** D-024 impose Three.js par `importmap`, sans CDN ni build. La bible §6.1 et §6.4 fixe le bassin, la grille de 48 × 48 sommets, Mulberry32, `ImprovedNoise`, le fBM et l'état initial. Le backlog demande trois bases de test (vide, 10 et 300 messages), qui serviront aussi à O2 et T6.
