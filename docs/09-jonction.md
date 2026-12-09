@@ -1,0 +1,52 @@
+# Jonction du 10/12 : la procédure (T3)
+
+Issue : [#57](https://github.com/dyzlek/sae-une-chaine-trois-regards/issues/57). Spec v1.1 §10.3 · décision `D-052`.
+
+`npm run jonction -- <étape>` lit `GET /api/v1/status` des trois nœuds et l'en-tête `Date` d'un site HTTPS (port 443). Il **observe seulement** : il n'envoie ni message ni bloc aux nœuds des autres binômes, et ne touche à aucune base.
+
+Chaque contrôle est ajouté à `data/jonction/AAAA-MM-JJ.md` (hors de Git : il contient les adresses Tailscale). On recopie le résultat dans le journal et dans l'issue #57.
+
+## 1. Les adresses
+
+Les adresses viennent du `.env` (`NODE_ID`, `HOST_NODE`, `PORT_NODE`, `PEERS`). Depuis un poste qui n'est pas un nœud (par exemple `sae-nicolas`), on les donne :
+
+```powershell
+npm run jonction -- etat --noeuds noeud-a=100.124.201.14:8080,noeud-b=100.115.228.27:8080,noeud-c=100.74.180.17:8080
+```
+
+## 2. Sur la chaîne d'essai (`CHAINE=essai`)
+
+| Étape §10.3 | Commande | OK si |
+| --- | --- | --- |
+| 1. Les trois répondent | `npm run jonction -- etat` | trois `OK`, bloc zéro d'essai `9af1db54…652b08`, aucun en `SYNCING` |
+| 2. Horloges | `npm run jonction -- horloges` | ce poste et chaque nœud à moins d'1 s de la référence, deux à deux à moins de 2 s. **Sinon : régler l'heure de Windows à la main avant de relancer le nœud** |
+| 3. Cas de test | `npm test` (nos vecteurs), puis les scénarios réseau de chaque binôme | noter chaque cas en échec avec l'écart observé |
+| 4. Trois messages par binôme | écrire depuis chaque page, puis `npm run jonction -- tete` | `même tête … après N s` (2 min au plus) |
+| 5. Coupure de 2 minutes | `npm run jonction -- suivre` dans un terminal, couper un nœud, le rallumer | la ligne du nœud coupé (`—`) revient à la hauteur et à la tête des autres |
+| 6. Redémarrage des trois | les trois relancent à moins de 2 s d'écart, puis `npm run jonction -- tete` | même tête en 60 s |
+
+`npm run jonction -- tout` enchaîne 1, 2 et 4. Les étapes 5 et 6 se font à la main : chaque binôme coupe son propre nœud, le script regarde.
+
+## 3. Ouverture de la chaîne réelle
+
+| Étape §10.3 | Commande | OK si |
+| --- | --- | --- |
+| 7. Clés et bloc zéro | `npm run jonction -- zero` | les trois clés lues à voix haute correspondent ; les trois nœuds annoncent `440b204e…c987b453` (empreinte des clés `7606b714…1646586f`). Avant le passage en `reelle`, le script affiche `ÉCHEC` (les nœuds sont encore en essai) : c'est normal |
+| 8. Passage en `reelle` | `CHAINE=reelle`, `DB_PATH=data/node-reelle.db`, `IA_MODE=reelle` dans `.env`, puis `npm start` | `npm run jonction -- etat --chaine reelle` : trois `OK` |
+| 9. Une heure d'usage réel | les trois pages ouvertes | les messages des trois binômes arrivent dans les trois pages ; `npm run jonction -- tete` de temps en temps |
+
+**Si une étape échoue :** on note l'écart. Si deux binômes lisent la même règle différemment, on corrige la spec avant le code (§10.3). Le vendredi matin reste réservé à la jonction (backlog §3).
+
+## 4. Ce qui est déjà passé
+
+- **Répétition sur un seul PC (09/12)**, trois nœuds sur `127.0.0.1` à `.3` :
+  - `etat` et `horloges` : ce poste à −62 ms de la référence (± 183 ms), les nœuds entre eux à 4 ms au plus ;
+  - `tete` après trois messages : hauteur 1 ;
+  - `noeud-b` coupé 70 s pendant qu'un bloc 2 est produit sans lui, rattrapé dès sa relance ;
+  - redémarrage des trois : même tête en 5 s ;
+  - `zero` retrouve `440b204e…c987b453` et `7606b714…1646586f`.
+- **Sur Tailscale, les trois vrais nœuds, chaîne d'essai (09/12)**, depuis `sae-nicolas` :
+  - étape 1 : les trois répondent avec le bloc zéro d'essai ; `noeud-c`, relancé, a rattrapé les 10 blocs des deux autres : même tête `91bc5a6b…` à la hauteur 10 ;
+  - étape 2 : tous à moins d'1 s de la référence (`noeud-c` à −621 ms, le plus loin), au plus 587 ms d'écart deux à deux.
+
+**Reste à faire à six :** les étapes 3 à 9.
