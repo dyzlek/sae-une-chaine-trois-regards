@@ -13,11 +13,11 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
-### 2026-12-09 · S50 · O2 en essai : archipel multi-centres dynamique bien espacé, volcan à cratère inversé et décors low-poly
+### 2026-12-09 · S50 · O2 en essai : grand archipel dynamique à 8 îles, plages plates, volcan à cratère inversé et décors low-poly
 **Aujourd'hui :**
-- **Sculpture 100 % issue des messages (`app/public/oeuvre/sculpture.js`) :** ouverture dynamique de 5 centres d'îles largement espacés sur la spirale d'angle d'or (`DIST_MIN_ILES = 10,5`, distance min effective `10,85`, aucune coordonnée figée), bras de mer élargis entre toutes les îles (`gardeBrasDeMer` `1,75..4,4`), *domain warping* `fbm`, et **volcan à cratère inversé** (`H_cratere - (alt - H_cratere) * 1,5`) sur l'île désignée par le premier message `colere`.
-  - Évolution mesurée : `2,4 %` (5 îlots) à 10 messages → `12,7 %` (5–7 îles) à 30 → `26,0 %` (5 îles) à 100 → `32,2 %` (5 vraies îles bien séparées par de larges bras de mer) à 300 messages, cratère creusé (`hBord = 2,48` / `hFond = 1,32`).
-- **Rendu 3D low-poly (`app/public/oeuvre/scene.js`) :** terrain `160 × 160` perturbé par Mulberry32 (`flatShading: true`), échelle monde élargie (`2,5`, `90` unités), caméra légèrement relevée `(28, 45, 92)` pour dégager chaque bras de mer, basalte anthracite `#2C2C34`, fond de cratère `#FF4500`, **disque de lave émissif** interne, **fumée low-poly animée** (`InstancedMesh`), **sapins low-poly** (≤ 80, herbe de pente `< 28°`, hors volcan) et **rochers côtiers** (`InstancedMesh`) répartis sur l'ensemble des 5 îles, **belle mer lisse** à récifs turquoise + écume animée et **horizon d'aube pêche `#EAC9A4`**.
+- **Sculpture 100 % issue des messages (`app/public/oeuvre/sculpture.js`) :** ouverture dynamique de **8 centres d'îles** bien espacés sur la spirale d'angle d'or (`MAX_ILES = 8`, `DIST_MIN_ILES = 7,6`, aucune coordonnée figée), bras de mer préservés entre toutes les îles, *domain warping* `fbm`, et **volcan à cratère inversé** (`H_cratere - (alt - H_cratere) * 1,5`) sur l'île désignée par le premier message `colere`.
+  - Évolution mesurée : `2,8 %` (5 îlots) à 10 messages → `10,3 %` (8 centres) à 30 → `23,5 %` (8 îles) à 100 → `32,2 %` (**8 vraies îles bien espacées**) à 300 messages, cratère creusé (`hBord = 2,48` / `hFond = 1,27`).
+- **Rendu 3D low-poly (`app/public/oeuvre/scene.js`) :** terrain `192 × 192` perturbé par Mulberry32 (`flatShading: true`), monde agrandi (`3,4` / `122,4` unités), caméra panoramique `(32, 62, 126)`, **plages dorées plates et continues** sur les anses abritées (sans gris) et **côtes rocheuses / herbeuses sans bavure bleue** sur les caps exposés, basalte anthracite `#2C2C34`, fond de cratère `#FF4500`, **disque de lave émissif**, **fumée low-poly animée**, **sapins low-poly** (≤ 80) et **rochers côtiers** (≤ 56) en `InstancedMesh`, **belle mer lisse** `192 × 192` à récifs turquoise + écume animée et **horizon d'aube pêche `#EAC9A4`**.
 - **Vérification :** `npm test` (237 réussis, 5 sautés, 0 échec) ; rendu validé dans le navigateur sur `?base=10` et `?base=300` (zéro erreur console ni WebGL).
 - **Décisions :** `D-052`.
 

@@ -15,20 +15,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
 
-const ECHELLE_MONDE = 2.5;
-const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 90 unités
-export const ECHELLE_HAUTEUR = 2.75;
-export const BROUILLARD_DEFAUT = 0.0018;
+const ECHELLE_MONDE = 3.4;
+const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
+export const ECHELLE_HAUTEUR = 3.0;
+export const BROUILLARD_DEFAUT = 0.0013;
 
-/** 160 × 160 segments : cratère net à arête vive, tout en restant bien sous la limite CPU/GPU (250×250). */
-const SEGMENTS_TERRAIN = 160;
-const TAILLE_TEX_PROFONDEUR = 128;
+/** 192 × 192 segments : cratère net et 8 îles fines tout en restant bien sous la limite CPU/GPU (250×250). */
+const SEGMENTS_TERRAIN = 192;
+const TAILLE_TEX_PROFONDEUR = 192;
 const GRAINE_MAILLAGE = 0x1337;
-const RAYON_MER = 780;
-const RAYON_CIEL = 900;
+const RAYON_MER = 1050;
+const RAYON_CIEL = 1200;
 
 const MAX_ARBRES = 80; // plafond bible §6.4
-const MAX_ROCHERS = 42;
+const MAX_ROCHERS = 56;
 const NB_FUMEE = 14;
 
 /** Amplitude des vagues : 0,08 + 0,45 × energie_moy_5 (bible §6.3). */
@@ -473,7 +473,7 @@ function creerOcean(uniformes) {
 
       void main() {
         vec3 p = position;
-        float loin = 1.0 - smoothstep(80.0, 320.0, length(p.xz));
+        float loin = 1.0 - smoothstep(120.0, 420.0, length(p.xz));
         float houle = sin(0.22 * p.x + 0.15 * p.z + 1.0 * uTemps)
                     + 0.55 * cos(0.13 * p.x - 0.24 * p.z + 0.7 * uTemps)
                     + 0.25 * sin(0.45 * p.x + 0.36 * p.z + 1.75 * uTemps);
@@ -548,7 +548,7 @@ function creerOcean(uniformes) {
         float alpha = mix(0.24, 0.95, smoothstep(0.02, 1.45, prof));
         alpha = max(alpha, ecume * 0.90);
 
-        float brume = smoothstep(105.0, 600.0, vDist);
+        float brume = smoothstep(155.0, 720.0, vDist);
         colEau = mix(colEau, uHorizon, brume * brume);
         alpha = mix(alpha, 1.0, brume);
 
@@ -589,24 +589,24 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   scene.environmentIntensity = 0.34;
   pmrem.dispose();
 
-  // Caméra panoramique centrée sur l'archipel espacé (angle assez plongeant pour bien lire chaque bras de mer)
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.8, 1200);
-  camera.position.set(28, 45, 92);
+  // Caméra panoramique large pour embrasser tout l'archipel à 8 îles et ses bras de mer
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.8, 1500);
+  camera.position.set(32, 62, 126);
   const controles = new OrbitControls(camera, canvas);
-  controles.target.set(-1.5, 2.0, 0.5);
+  controles.target.set(0.5, 2.0, -0.5);
   controles.enableDamping = true;
   controles.enablePan = false;
-  controles.minDistance = 22;
-  controles.maxDistance = 180;
+  controles.minDistance = 24;
+  controles.maxDistance = 240;
   controles.maxPolarAngle = Math.PI * 0.46;
   controles.update();
 
   scene.add(new THREE.HemisphereLight(AUBE.hemiCiel, AUBE.hemiSol, 0.98));
   const soleil = new THREE.DirectionalLight(AUBE.soleil, 2.05);
-  soleil.position.copy(DIRECTION_SOLEIL).multiplyScalar(105);
+  soleil.position.copy(DIRECTION_SOLEIL).multiplyScalar(135);
   soleil.castShadow = true;
   soleil.shadow.mapSize.set(2048, 2048);
-  Object.assign(soleil.shadow.camera, { near: 15, far: 230, left: -56, right: 56, top: 56, bottom: -56 });
+  Object.assign(soleil.shadow.camera, { near: 15, far: 310, left: -78, right: 78, top: 78, bottom: -78 });
   soleil.shadow.bias = -0.0005;
   scene.add(soleil);
 
@@ -720,12 +720,12 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const tirer = mulberry32(0x202602);
     const arbres = [];
     const rochers = [];
-    const distMinArbre = 2.6;
+    const distMinArbre = 3.2;
 
-    // Échantillonnage déterministe de candidats dans tout l'archipel
-    for (let essai = 0; essai < 1100 && (arbres.length < MAX_ARBRES || rochers.length < MAX_ROCHERS); essai++) {
-      const lx = (tirer() - 0.5) * 32;
-      const lz = (tirer() - 0.5) * 32;
+    // Échantillonnage déterministe de candidats dans tout le grand archipel (8 îles)
+    for (let essai = 0; essai < 1600 && (arbres.length < MAX_ARBRES || rochers.length < MAX_ROCHERS); essai++) {
+      const lx = (tirer() - 0.5) * 34;
+      const lz = (tirer() - 0.5) * 34;
       const s = echantillonnerLogique(etat, lx, lz);
       if (s.h < 0.14) continue;
       const pente = penteLogique(etat, lx, lz);

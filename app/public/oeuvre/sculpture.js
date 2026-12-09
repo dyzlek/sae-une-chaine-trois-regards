@@ -14,8 +14,8 @@ import { COTE, PAS, coord, indice, fbm } from './terrain.js';
 const ANGLE_OR = (137.5078 * Math.PI) / 180;
 const H_MIN = -1.5;
 const H_MAX = 3.6;
-const MAX_ILES = 5;
-const DIST_MIN_ILES = 10.5;
+const MAX_ILES = 8;
+const DIST_MIN_ILES = 7.6;
 
 /** Bruit basse fréquence (domain warping) qui tord organiquement les contours des îles et des bras de mer. */
 function deformer(x, z) {
@@ -35,10 +35,10 @@ export function pointImpact(n, tirer) {
   const t2 = tirer(); // ② rayon : toujours tiré, même si n < 30 (bible §6.1)
   const theta = n * ANGLE_OR + ((t1 - 0.5) * 28 * Math.PI) / 180;
   let r;
-  if (n === 0) r = 1.4; // île principale proche du centre
-  else if (n < 6) r = Math.min(13.0, 10.8 + 0.55 * n); // îlots secondaires bien espacés vers le large
-  else if (n < 30) r = Math.min(13.0, 3.4 + 1.9 * Math.sqrt(n));
-  else r = (0.18 + 0.82 * t2) * 13;
+  if (n === 0) r = 1.0; // île principale au cœur de l'archipel
+  else if (n < 10) r = Math.min(13.6, 8.8 + 0.55 * n); // anneau large de 7 îles secondaires bien espacées
+  else if (n < 30) r = Math.min(13.8, 3.2 + 2.0 * Math.sqrt(n));
+  else r = (0.12 + 0.88 * t2) * 14.0;
   return { cx: r * Math.cos(theta), cz: r * Math.sin(theta) };
 }
 
@@ -82,13 +82,13 @@ function gardeBrasDeMer(centres, wx, wz, idxCible) {
     const d = Math.hypot(wx - centres[k].x, wz - centres[k].z) / centres[k].echelle;
     if (d < dAutre) dAutre = d;
   }
-  return smoothstep(1.75, 4.4, dAutre - dPropre);
+  return smoothstep(1.35, 3.6, dAutre - dPropre);
 }
 
 /** Enveloppe douce d'une île (évite les plateaux plats en galette : plage étroite, montée vers l'intérieur). */
 function enveloppeCentre(centre, wx, wz) {
   const d = Math.hypot(wx - centre.x, wz - centre.z);
-  const e = clamp(1 - d / (centre.rayon * 1.72), 0, 1);
+  const e = clamp(1 - d / (centre.rayon * 1.68), 0, 1);
   return Math.pow(e, 1.35);
 }
 
@@ -97,7 +97,7 @@ function enveloppeCentre(centre, wx, wz) {
  * si alt > H_cratere → alt = H_cratere - (alt - H_cratere) * 1,5 (creuse un vrai cratère à arête vive).
  */
 function sculpterVolcan(etat, vx, vz, densite, idxIle) {
-  const R = 5.6;
+  const R = 4.9;
   const H_CRATERE = 2.48;
   const SOMMET_MAX = 3.65;
   const ix0 = Math.max(0, Math.floor((vx - R - coord(0)) / PAS));
@@ -178,7 +178,7 @@ export function appliquerMessage(etat, message, n) {
   const densite = clamp(Number(v.densite) || 0, 0, 1);
   if (!etat.centresIles) etat.centresIles = [];
 
-  // Enregistre dynamiquement jusqu'à 5 centres d'îles bien espacés à partir des premiers messages
+  // Enregistre dynamiquement jusqu'à 8 centres d'îles bien espacés à partir des premiers messages
   if (!v.masquer && etat.centresIles.length < MAX_ILES) {
     const loinDeTous = etat.centresIles.every((c) => Math.hypot(cx - c.x, cz - c.z) >= DIST_MIN_ILES);
     if (loinDeTous) {
@@ -186,15 +186,15 @@ export function appliquerMessage(etat, message, n) {
       etat.centresIles.push({
         x: cx,
         z: cz,
-        rayon: estPrincipale ? 3.5 : 2.6 + 0.8 * densite,
-        echelle: estPrincipale ? 1.08 : 0.92 + 0.14 * densite,
-        maxH: estPrincipale ? 2.65 : 1.75 + 0.9 * densite,
+        rayon: estPrincipale ? 3.1 : 2.15 + 0.65 * densite,
+        echelle: estPrincipale ? 1.06 : 0.88 + 0.14 * densite,
+        maxH: estPrincipale ? 2.65 : 1.7 + 0.9 * densite,
       });
     }
   }
 
   if (v.emotion === 'colere') {
-    const R = 5.6;
+    const R = 4.9;
     if (v.masquer) return { cx, cz, R, emotion: v.emotion, masque: true };
     if (!etat.foyerVolcan) {
       const idxIle = etat.centresIles.length ? centreProche(etat.centresIles, cx, cz) : 0;
@@ -209,7 +209,7 @@ export function appliquerMessage(etat, message, n) {
     return { cx: vx, cz: vz, R, emotion: v.emotion, masque: false };
   }
 
-  const R = 2.6 + 2.4 * densite;
+  const R = 2.25 + 2.05 * densite;
   if (v.masquer) return { cx, cz, R, emotion: v.emotion, masque: true };
 
   const champs = CHAMPS[v.emotion];
