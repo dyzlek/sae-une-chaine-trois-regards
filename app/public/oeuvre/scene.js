@@ -505,7 +505,10 @@ function creerOcean(uniformes) {
         vec4 tex = texture2D(uCarteProfondeur, clamp(uv, 0.005, 0.995));
         float hFond = mix(-2.2, tex.r * 5.0 - 3.2, dansBassin);
         float volcEau = tex.g * dansBassin;
-        float prof = max(0.0, -hFond);
+        float estPlage = tex.b * dansBassin;
+        // Profondeur réelle de la colonne d'eau (surface de vague - fond) : 0 pile sur la ligne de rivage
+        float profReelle = vWPos.y - hFond;
+        float prof = max(0.0, profReelle);
 
         // Vaguelettes lisses continues (zéro polygone visible sur l'eau)
         float t = uTemps * 0.48;
@@ -538,15 +541,37 @@ function creerOcean(uniformes) {
         float spec = pow(max(dot(N, H), 0.0), 180.0) * 1.2 + pow(max(dot(N, H), 0.0), 28.0) * 0.14;
         colEau += vec3(1.0, 0.89, 0.72) * spec * calmeLoin;
 
-        float bruitEcume = fbmEau(wp * 0.9 + vec2(uTemps * 0.16, -uTemps * 0.12));
-        float ondeBord = sin(prof * 14.0 - uTemps * 2.1 + bruitEcume * 5.5) * 0.5 + 0.5;
-        float bordDirect = 1.0 - smoothstep(0.0, 0.14, prof);
-        float ligneRessac = smoothstep(0.56, 0.90, ondeBord * bruitEcume * 1.65) * (1.0 - smoothstep(0.06, 0.48, prof));
-        float ecume = clamp(bordDirect * 0.85 + ligneRessac * 0.78, 0.0, 1.0) * dansBassin;
-        colEau = mix(colEau, vec3(0.97, 0.95, 0.91), ecume);
+        // Système de vagues blanches et ressac physiquement logique :
+        // - signe + uTemps : les vagues roulent DU LARGE VERS LA PLAGE (et jamais à l'envers) ;
+        // - sur les plages plates : fins rubans de ressac parallèles au rivage qui viennent lécher le sable humide ;
+        // - sur les falaises rocheuses : fin liseré d'écume serré au pied de la roche (pas de nappe blanche).
+        float bruitFin = fbmEau(wp * 0.65 + vec2(uTemps * 0.08, -uTemps * 0.06));
+        float bruitDentelle = fbmEau(wp * 1.65 - vec2(uTemps * 0.14, uTemps * 0.11));
+        float dansEau = smoothstep(-0.02, 0.04, profReelle);
 
-        float alpha = mix(0.24, 0.95, smoothstep(0.02, 1.45, prof));
-        alpha = max(alpha, ecume * 0.90);
+        // 1) Liseré de contact propre au bord exact de l'eau (très fin, ne déborde pas en flaque blanche sur la plage)
+        float largeurBord = mix(0.11, 0.085, estPlage);
+        float bordContact = (1.0 - smoothstep(0.0, largeurBord, prof)) * dansEau;
+        bordContact *= 0.68 + 0.32 * smoothstep(0.28, 0.72, bruitDentelle);
+
+        // 2) Vagues roulantes qui avancent vers la plage (phase prof * k + uTemps * v → prof diminue quand t augmente)
+        float phasePlage = prof * 13.5 + uTemps * 2.15 + (bruitFin - 0.5) * 1.9;
+        float crete1 = pow(sin(phasePlage) * 0.5 + 0.5, 4.5);
+        float crete2 = pow(sin(phasePlage * 1.0 + 3.14159 + (bruitDentelle - 0.5) * 1.1) * 0.5 + 0.5, 6.0) * 0.45;
+        float zoneRessacPlage = smoothstep(0.03, 0.14, prof) * (1.0 - smoothstep(0.32, 0.85, prof));
+        float ressacPlage = (crete1 + crete2) * zoneRessacPlage * (0.55 + 0.45 * bruitDentelle) * estPlage;
+
+        // 3) Clapotis court et discret au pied des falaises rocheuses
+        float phaseRoche = prof * 18.0 + uTemps * 2.4 + (bruitFin - 0.5) * 2.2;
+        float ressacRoche = pow(sin(phaseRoche) * 0.5 + 0.5, 5.0)
+                          * smoothstep(0.01, 0.07, prof) * (1.0 - smoothstep(0.12, 0.34, prof))
+                          * (1.0 - estPlage) * 0.55;
+
+        float ecume = clamp(bordContact * 0.78 + ressacPlage * 0.88 + ressacRoche, 0.0, 1.0) * dansEau * dansBassin;
+        colEau = mix(colEau, vec3(0.97, 0.96, 0.92), ecume);
+
+        float alpha = mix(0.18, 0.95, smoothstep(0.01, 1.45, prof));
+        alpha = max(alpha, ecume * 0.88) * smoothstep(-0.03, 0.02, profReelle);
 
         float brume = smoothstep(155.0, 720.0, vDist);
         colEau = mix(colEau, uHorizon, brume * brume);
@@ -864,7 +889,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
         const p = (iz * TAILLE_TEX_PROFONDEUR + ix) * 4;
         donneesProf[p] = Math.round(clamp((y + 3.2) / 5.0, 0, 1) * 255);
         donneesProf[p + 1] = Math.round(clamp(s.volc, 0, 1) * 255);
-        donneesProf[p + 2] = 0;
+        donneesProf[p + 2] = Math.round(clamp(plage, 0, 1) * 255);
         donneesProf[p + 3] = 255;
       }
     }
