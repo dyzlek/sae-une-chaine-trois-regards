@@ -97,9 +97,9 @@ function enveloppeCentre(centre, wx, wz) {
  * si alt > H_cratere → alt = H_cratere - (alt - H_cratere) * 1,5 (creuse un vrai cratère à arête vive).
  */
 function sculpterVolcan(etat, vx, vz, densite, idxIle) {
-  const R = 3.6;
-  const H_CRATERE = 1.95;
-  const SOMMET_MAX = 2.95;
+  const R = 4.3;
+  const H_CRATERE = 2.32;
+  const SOMMET_MAX = 3.45;
   const ix0 = Math.max(0, Math.floor((vx - R - coord(0)) / PAS));
   const ix1 = Math.min(COTE - 1, Math.ceil((vx + R - coord(0)) / PAS));
   const iz0 = Math.max(0, Math.floor((vz - R - coord(0)) / PAS));
@@ -120,9 +120,9 @@ function sculpterVolcan(etat, vx, vz, densite, idxIle) {
       if (mask <= 0.001) continue;
       const f = 1 / (1 + 0.14 * Math.max(0, etat.touches[i] - 3));
 
-      // Cône volcanique compact et organique (bruit radial léger pour ne pas être un cône géométrique lisse)
+      // Cône volcanique équilibré et organique (bruit radial léger pour ne pas être un cône géométrique lisse)
       const nervure = 0.92 + 0.12 * fbm(0.65 * x, 0.65 * z);
-      let alt = SOMMET_MAX * Math.exp(-(d * d) / (2 * 1.55 * 1.55)) * nervure;
+      let alt = SOMMET_MAX * Math.exp(-(d * d) / (2 * 1.95 * 1.95)) * nervure;
 
       // Inversion du sommet au-dessus de H_cratere : creuse un cratère net à arête vive !
       const dansCratere = alt > H_CRATERE;
@@ -141,11 +141,11 @@ function sculpterVolcan(etat, vx, vz, densite, idxIle) {
       }
 
       // Basalte anthracite (#2c2c34) sur les flancs raides, magma (#ff4500) uniquement dans le cratère interne
-      const flancBasalte = smoothstep(3.2, 1.2, d) * 0.72 * mask;
-      const coeurCratere = dansCratere ? clamp(0.84 + 0.16 * (1 - d / 0.95), 0, 1) : 0;
+      const flancBasalte = smoothstep(3.9, 1.5, d) * 0.72 * mask;
+      const coeurCratere = dansCratere ? clamp(0.84 + 0.16 * (1 - d / 1.15), 0, 1) : 0;
       etat.volc[i] = clamp(Math.max(etat.volc[i], flancBasalte, coeurCratere), 0, 1);
 
-      if (d < 2.5) etat.touches[i]++;
+      if (d < 3.0) etat.touches[i]++;
     }
   }
 
@@ -157,7 +157,7 @@ function sculpterVolcan(etat, vx, vz, densite, idxIle) {
     idxIle,
     hBord: H_CRATERE * masqueCotier(vx, vz),
     hFond: hCentre,
-    rayonCratere: 0.85,
+    rayonCratere: 1.05,
     eruptions: (etat.foyerVolcan?.eruptions ?? 0) + 1,
   };
 }
@@ -196,7 +196,7 @@ export function appliquerMessage(etat, message, n) {
   }
 
   if (v.emotion === 'colere') {
-    const R = 3.6;
+    const R = 4.3;
     if (v.masquer) return { cx, cz, R, emotion: v.emotion, masque: true };
     if (!etat.foyerVolcan) {
       const idxIle = etat.centresIles.length ? centreProche(etat.centresIles, cx, cz) : 0;
