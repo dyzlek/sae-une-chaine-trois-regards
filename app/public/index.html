@@ -6,16 +6,28 @@
   <title>Terre commune · noeud-c</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <!-- O1 · Three.js servi en local par le serveur de l'application (D-024, D-050) : ni CDN ni build. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/addons/"
+    }
+  }
+  </script>
 </head>
 <body>
+  <!-- O1 · Scène 3D de l'œuvre, plein écran sous tous les panneaux (bible §8.1). -->
+  <canvas id="scene" class="scene" aria-hidden="true"></canvas>
+  <p class="etiquette-base donnee" id="etiquette-base" hidden></p>
+
   <header class="panneau entete">
-    <h1>Terre commune</h1>
-    <p class="sous-titre">Une chaîne, trois regards · <span class="donnee" id="noeud">noeud-c</span></p>
+    <h1>Terre commune <span class="donnee nom-noeud" id="noeud">noeud-c</span></h1>
   </header>
 
   <main>
     <section class="panneau" aria-labelledby="titre-etat">
-      <h2 id="titre-etat">État du nœud</h2>
+      <h2 id="titre-etat" class="visuellement-cache">État du nœud</h2>
       <dl class="etat">
         <div><dt>Chaîne</dt><dd class="donnee" id="chaine">…</dd></div>
         <div><dt>Hauteur</dt><dd class="donnee" id="hauteur">…</dd></div>
@@ -26,18 +38,18 @@
       </dl>
     </section>
 
-    <section class="panneau" aria-labelledby="titre-messages">
-      <h2 id="titre-messages">Messages <span class="donnee discret" id="total"></span></h2>
+    <details class="panneau repli" open>
+      <summary><h2 id="titre-messages">Messages <span class="donnee discret" id="total"></span></h2></summary>
       <p class="vide" id="vide" hidden>Aucun message pour l'instant : l'océan est vierge.</p>
       <ol class="messages" id="messages"></ol>
       <h3 id="titre-file" hidden>En attente d'un bloc</h3>
       <ol class="messages" id="liste-file"></ol>
-    </section>
+    </details>
 
-    <section class="panneau" aria-labelledby="titre-journal">
-      <h2 id="titre-journal">Derniers événements</h2>
+    <details class="panneau repli">
+      <summary><h2 id="titre-journal">Événements</h2></summary>
       <ol class="journal donnee" id="journal" aria-live="polite"></ol>
-    </section>
+    </details>
   </main>
 
   <!-- P2 · Écran d'écriture (bible §8.1 et §8.2, charte §1 et §4.1). En bas, par-dessus la future scène 3D (O1). -->
@@ -76,5 +88,9 @@
   </div>
 
   <script type="module" src="/app.js"></script>
+  <script type="module">
+    import { demarrerOeuvre } from '/oeuvre/index.js';
+    demarrerOeuvre().catch((e) => console.error('Œuvre :', e));
+  </script>
 </body>
 </html>

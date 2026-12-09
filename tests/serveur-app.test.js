@@ -65,6 +65,21 @@ test('la page est servie sur /', async (t) => {
   assert.equal(r.headers.get('x-powered-by'), null);
 });
 
+test('O1 : Three.js servi en local pour l\'importmap (build et addons), rien d\'autre du paquet', async (t) => {
+  const { base } = await demarrer(t);
+  const page = await (await fetch(`${base}/`)).text();
+  assert.match(page, /"three": "\/vendor\/three\/build\/three\.module\.js"/);
+  for (const chemin of ['/vendor/three/build/three.module.js', '/vendor/three/build/three.core.js',
+    '/vendor/three/addons/controls/OrbitControls.js', '/vendor/three/addons/math/ImprovedNoise.js',
+    '/oeuvre/index.js', '/oeuvre/scene.js']) {
+    const r = await fetch(base + chemin);
+    assert.equal(r.status, 200, chemin);
+    assert.match(r.headers.get('content-type'), /javascript/, chemin);
+  }
+  assert.equal((await fetch(`${base}/vendor/three/package.json`)).status, 404);
+  assert.equal((await fetch(`${base}/vendor/three/build/inexistant.js`)).status, 404);
+});
+
 test('/api/etat : nœud, chaîne, hauteur, tête, file, horloge injectée', async (t) => {
   const { base } = await demarrer(t, { blocs: 3 });
   const e = await (await fetch(`${base}/api/etat`)).json();

@@ -25,6 +25,9 @@ const LIMITE_MESSAGES = 500;
 
 const DOSSIER_PUBLIC = fileURLToPath(new URL('./public/', import.meta.url));
 const DOSSIER_POLICES = fileURLToPath(new URL('./fonts/', import.meta.url));
+// Three.js servi depuis node_modules (O1, D-024, D-050) : ni CDN ni build. Seuls build/ et examples/jsm/ sont exposés.
+const DOSSIER_THREE = fileURLToPath(new URL('.', import.meta.resolve('three'))); // …/three/build/
+const DOSSIER_THREE_ADDONS = fileURLToPath(new URL('../examples/jsm/', import.meta.resolve('three')));
 
 // Une ligne `messages` de la chaîne, telle que l'application la montre (rang absolu n : bible §6.1).
 function versMessageApp(ligne, rang, valeurs) {
@@ -90,6 +93,8 @@ export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EV
   // ---------- Page ----------
   app.use(express.static(DOSSIER_PUBLIC, { index: 'index.html' }));
   app.use('/fonts', express.static(DOSSIER_POLICES, { fallthrough: false })); // polices locales (D-028)
+  app.use('/vendor/three/build', express.static(DOSSIER_THREE, { fallthrough: false })); // importmap « three » (O1)
+  app.use('/vendor/three/addons', express.static(DOSSIER_THREE_ADDONS, { fallthrough: false })); // « three/addons/ »
 
   // ---------- État du nœud ----------
   app.get('/api/etat', (req, res) => {
@@ -213,6 +218,8 @@ export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EV
   app.use((err, req, res, next) => {
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'MESSAGE_FORMAT', detail: 'JSON illisible' });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'TOO_LARGE', detail: '8 Ko au plus' });
+    // Fichier absent d'un dossier statique en fallthrough: false (polices, three) : 404, pas une erreur du serveur.
+    if (err.status === 404 || err.statusCode === 404) return res.status(404).json({ error: 'NOT_FOUND', detail: `${req.method} ${req.path}` });
     console.error(err);
     res.status(500).json({ error: 'INTERNAL', detail: 'erreur du serveur' });
   });

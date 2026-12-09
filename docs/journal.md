@@ -13,6 +13,23 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · O1 : interface allégée et mer jusqu'à l'horizon (Dylan, avec Claude Code)
+**Hier :** T7 (77 % d'émotions justes) ; essai de vue planète sur `essai/o1-fond-interface` (branche poussée, sans PR).
+**Aujourd'hui :**
+- **Interface (`app/public/style.css`, `index.html`) :**
+  - panneaux en verre presque noir au lieu du bleu sur bleu ;
+  - titre sur une ligne avec `noeud-c` en violet, sous-titre retiré ;
+  - état du nœud en petite grille à droite, Messages et Événements repliables ;
+  - console resserrée : l'explication n'apparaît qu'en écrivant.
+- **Mer (`app/public/oeuvre/scene.js`) :**
+  - plus de bord visible : un disque de rayon 340 en anneaux, environ 7 000 sommets au lieu de 26 000 ;
+  - l'eau a sa propre brume, nette près de l'île et fondue dans l'horizon au loin ;
+  - le ciel suit la caméra, et la mer reflète le ciel.
+- **Brouillard :** couleur `#EAC9A4` (celle de l'horizon) au lieu de `#C8B9A6` ; densité 0,012 inchangée. À valider avec la bible DA.
+- Poussé dans la PR #77. `npm test` : 230 réussis, 5 sautés, 0 échec. Vérifié dans le navigateur sur ordinateur, pas sur téléphone, et seulement sans île (le relief viendra avec O2).
+
+**Blocages :** le nœud ne démarre pas sur ce PC sans `HOST_NODE` dans `.env`. La PR #77 est encore en brouillon : relecture de Nicolas avant fusion.
+
 ### 2026-12-07 · S50 · T7 : l'IA réelle contre nos deux fiches (Dylan et Nicolas, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **Envois :** le lot des 10 messages trois fois à `recursive/flint-v1.1:free` (prompt `p2`, D-047). Les 3 réponses sont valides (352 s, 239 s, 207 s) et gardées dans `docs/test-prompt/t7/reponses/`. Les envois 2 et 3 ont été refaits : la mise en veille du PC, sur batterie, avait coupé les connexions.
@@ -30,6 +47,19 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - **Horloges :** `noeud-a` à +1,17 s de nous, `noeud-b` à −0,56 s, soit 1,7 s entre eux, près du seuil de 2 s. À régler en début de séance jeudi (spec 10.3, étape 2).
 
 **Reste :** T3 jeudi (spec 10.3 : cas de test, coupure de 2 minutes, redémarrage des trois, puis chaîne réelle) ; T4 attend l'œuvre (O1 à O4).
+
+### 2026-12-07 · S50 · O1 : scène Three.js et trois bases de test (Nicolas, avec Claude Code)
+**Aujourd'hui (soir, en avance sur le plan du mer. 09/12) :**
+- **O1 (`app/public/oeuvre/`) :**
+  - scène plein écran sous la console : océan d'aube animé, brouillard, une lumière d'hémisphère et un soleil, `OrbitControls` ;
+  - terrain de 48 × 48 sommets à l'état initial de la bible §6.1 : tout est sous l'eau, avec un plateau lagon au centre ;
+  - Three.js servi en local par le serveur de l'application (`/vendor/three/`), sans CDN.
+- **Trois bases de test :** `?base=vide`, `?base=10`, `?base=300`. Elles sont générées par Mulberry32, ont la forme de `/api/chaine` et sont identiques à chaque chargement.
+- **Vérifié dans le navigateur :** les trois bases, rotation et zoom, téléphone, environ 100 images par seconde avec la base 300, aucune erreur.
+- `npm test` : 230 réussis, 5 sautés, 0 échec. Nouveau fichier `tests/oeuvre.test.js` : PRNG identique à celui des esquisses, pas de `Math.random`, état initial, biomes, bases.
+
+**Reste :** O2 sculpte le terrain avec les messages (saturation, biomes, `% de terre`) sur ces bases. Les panneaux de P1 cachent encore une partie de la scène sur écran large : à revoir avec le cartouche de la bible §8.1.
+**Décisions :** `D-050`.
 
 ### 2026-12-07 · S50 · P2 : écran d'écriture ; noeud-a a rejoint la chaîne d'essai (Dylan, avec Claude Code)
 **Aujourd'hui (soir) :**
