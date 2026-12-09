@@ -45,6 +45,16 @@ export async function demarrerOeuvre() {
     return [];
   });
 
+  // T4 · La vraie chaîne : app.js relit /api/chaine à chaque événement du flux (nouveau message, valeurs de l'IA,
+  // fourche) et nous la passe. L'œuvre garde la dernière lecture ; O2 sculptera la carte ici (fonction rejouer),
+  // et la scène passera de l'ancienne carte à la nouvelle en 1,5 s (scene.afficher avec transition).
+  function rejouer(lus, { transition = true } = {}) {
+    window.oeuvre.messages = lus;
+    scene.afficher(etatInitial(), { transition }); // O2 : remplacer etatInitial() par la carte sculptée par `lus`
+    window.dispatchEvent(new CustomEvent('oeuvre-a-jour', { detail: { total: lus.length } }));
+  }
+  if (base === null) window.addEventListener('chaine-lue', (ev) => rejouer(ev.detail.messages));
+
   if (base !== null) {
     const etiquette = document.getElementById('etiquette-base');
     etiquette.textContent = `Base de test · ${messages.length} message${messages.length > 1 ? 's' : ''}`;
