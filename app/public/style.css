@@ -332,3 +332,9 @@ h3 { font-size: 0.75rem; margin: 10px 0 4px; }
   .console { border-radius: 10px 10px 0 0; }
 }
 main > * { width: 100%; }
+/* Le ciel peut être clair : le titre garde un fond de verre pour rester lisible. */
+.entete {
+  background: var(--panneau); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--ecume); border-radius: 8px; padding: 8px 12px; text-shadow: none;
+}
+.entete .sous-titre { color: rgb(241 245 249 / 0.7); }
