@@ -25,12 +25,45 @@ export function amplitudeVagues(energieMoyenne5 = 0) {
 const AUBE = {
   cielHaut: '#12314F',
   cielMilieu: '#5E8CA0',
-  horizon: '#F2CCA0',
-  brouillard: '#C8B9A6',
+  horizon: '#EAC9A4',
+  brouillard: '#EAC9A4', // = horizon : la mer se fond dans le ciel, on ne voit jamais son bord
   hemiCiel: 0xffe3c2,
   soleil: 0xffd2a0,
   eau: 0x1d6582,
 };
+
+/** Rayons de la mer et du ciel : la mer s'arrête bien après que la brume l'a effacée (≈ 150). */
+const RAYON_MER = 340;
+const RAYON_CIEL = 380;
+
+/**
+ * Disque de mer en anneaux de plus en plus larges : fin près de l'île, grossier au loin où la brume cache tout.
+ * 72 anneaux × 96 secteurs ≈ 7 000 sommets, contre 26 000 pour l'ancien carré de 240 sans horizon.
+ */
+function disqueDeMer(rayon, anneaux = 72, secteurs = 96) {
+  const pos = [];
+  const index = [];
+  pos.push(0, 0, 0);
+  for (let i = 1; i <= anneaux; i++) {
+    const r = rayon * Math.pow(i / anneaux, 2.2);
+    for (let j = 0; j < secteurs; j++) {
+      const a = (j / secteurs) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, 0, -Math.sin(a) * r);
+    }
+  }
+  const s = (i, j) => 1 + (i - 1) * secteurs + (j % secteurs);
+  for (let j = 0; j < secteurs; j++) index.push(0, s(1, j), s(1, j + 1));
+  for (let i = 1; i < anneaux; i++) {
+    for (let j = 0; j < secteurs; j++) {
+      index.push(s(i, j), s(i + 1, j), s(i + 1, j + 1), s(i, j), s(i + 1, j + 1), s(i, j + 1));
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
 
 function domeDeCiel() {
   const c = document.createElement('canvas');
@@ -41,14 +74,13 @@ function domeDeCiel() {
   d.addColorStop(0, AUBE.cielHaut);
   d.addColorStop(0.38, AUBE.cielMilieu);
   d.addColorStop(0.5, AUBE.horizon);
-  d.addColorStop(0.56, COULEURS.abysse);
-  d.addColorStop(1, '#091E30');
+  d.addColorStop(1, AUBE.brouillard); // sous l'horizon : la brume, comme la mer au loin
   g.fillStyle = d;
   g.fillRect(0, 0, 4, 512);
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(
-    new THREE.SphereGeometry(180, 32, 16),
+    new THREE.SphereGeometry(RAYON_CIEL, 32, 16),
     new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, fog: false, depthWrite: false }),
   );
 }
@@ -68,21 +100,33 @@ function terrain() {
 
 // Vagues sur la carte graphique : trois houles qui se croisent, de hauteur crête ≈ uAmplitude.
 function ocean(uniformes) {
-  const geo = new THREE.PlaneGeometry(240, 240, 160, 160);
-  geo.rotateX(-Math.PI / 2);
+  const geo = disqueDeMer(RAYON_MER);
   const mat = new THREE.MeshStandardMaterial({
-    color: AUBE.eau, flatShading: true, transparent: true, opacity: 0.74, roughness: 0.18, metalness: 0.15,
+    color: AUBE.eau, flatShading: true, transparent: true, opacity: 0.74, roughness: 0.12, metalness: 0.15,
+    envMapIntensity: 4, // la mer reflète le ciel : plus claire en rasant, comme une vraie mer
+    fog: false, // brume propre à la mer, plus bas : nette près de l'île, fondue dans l'horizon au loin
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTemps = uniformes.uTemps;
     shader.uniforms.uAmplitude = uniformes.uAmplitude;
-    shader.vertexShader = `uniform float uTemps;\nuniform float uAmplitude;\n${shader.vertexShader}`.replace(
+    shader.uniforms.uHorizon = { value: new THREE.Color(AUBE.horizon) };
+    shader.fragmentShader = `uniform vec3 uHorizon;\nvarying float vDistance;\n${shader.fragmentShader}`.replace(
+      '#include <tonemapping_fragment>',
+      `float brume = smoothstep(45.0, ${RAYON_MER - 30}.0, vDistance);
+      gl_FragColor = vec4(mix(gl_FragColor.rgb, uHorizon, brume * brume), mix(gl_FragColor.a, 1.0, brume));
+      #include <tonemapping_fragment>`,
+    );
+    shader.vertexShader = `uniform float uTemps;\nuniform float uAmplitude;\nvarying float vDistance;\n${shader.vertexShader}`
+      .replace('#include <project_vertex>', '#include <project_vertex>\n      vDistance = length(mvPosition.xyz);')
+      .replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
       float houle = sin(0.45 * position.x + 0.30 * position.z + 0.9 * uTemps)
                   + 0.50 * cos(0.25 * position.x - 0.50 * position.z + 0.6 * uTemps)
                   + 0.25 * sin(0.90 * position.x + 0.70 * position.z + 1.7 * uTemps);
-      transformed.y += uAmplitude * houle / 1.75;`,
+      // Les vagues s'aplatissent au loin : pas de scintillement à l'horizon.
+      float loin = 1.0 - smoothstep(50.0, 160.0, length(position.xz));
+      transformed.y += uAmplitude * houle / 1.75 * loin;`,
     );
   };
   const mesh = new THREE.Mesh(geo, mat);
@@ -106,7 +150,15 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(AUBE.brouillard, BROUILLARD_DEFAUT);
-  scene.add(domeDeCiel());
+  const ciel = domeDeCiel();
+  scene.add(ciel);
+  // Reflets : le ciel sert d'environnement à la mer (calculé une seule fois au démarrage).
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const sceneCiel = new THREE.Scene();
+  sceneCiel.add(domeDeCiel());
+  scene.environment = pmrem.fromScene(sceneCiel, 0.02).texture;
+  scene.environmentIntensity = 0.35;
+  pmrem.dispose();
 
   // Caméra de l'esquisse 1 : basse et cinématographique, l'île au centre.
   const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
@@ -138,7 +190,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   // Fond marin autour du bassin, à la hauteur de son bord (h ≈ −0,9) et éclairé comme lui :
   // le bord carré du terrain ne se voit pas à travers l'eau.
   const fond = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240),
+    new THREE.CircleGeometry(RAYON_MER, 64),
     new THREE.MeshStandardMaterial({ color: COULEURS.abysse, roughness: 0.84, metalness: 0.04 }),
   );
   fond.rotation.x = -Math.PI / 2;
@@ -192,6 +244,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     horloge.update(temps);
     if (!mouvementReduit) uniformes.uTemps.value = horloge.getElapsed();
     controles.update();
+    ciel.position.copy(camera.position); // le ciel suit l'œil : l'horizon reste à l'infini
     renderer.render(scene, camera);
   });
 
