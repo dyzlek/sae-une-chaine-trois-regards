@@ -13,6 +13,16 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · T4 : un message suivi de la page jusqu'à ce que lit l'œuvre (Nicolas, avec Claude Code)
+**Aujourd'hui :**
+- **T4 (#58) :** `npm run bout-en-bout`. Un message écrit par la page passe par `en_attente`, puis `dans_un_bloc` avec ses valeurs locales, puis reçoit `values_ready` et `confirme`. `/api/chaine` le rend ensuite avec les mêmes valeurs de l'IA simulée. 11 vérifications sur 11, deux fois, en environ 75 s. Procédure : [09-jonction.md](09-jonction.md), section 5.
+- `npm test` : 230 réussis, 5 sautés, 0 échec.
+
+**Reste :** l'île qui change avec les messages (O2) ; T4 avec l'IA réelle le 11/01 (`--app`).
+**Décisions :** `D-053`.
+
+---
+
 ### 2026-12-09 · S50 · T3 : contrôles du jour J, et les trois vrais nœuds sur la même tête (Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **T3 (#57) :** `npm run jonction -- etat|horloges|tete|suivre|zero|tout`, une commande par étape de la spec §10.3. Le script lit seulement `/status` et l'heure d'un site HTTPS. Procédure du jeudi : [09-jonction.md](09-jonction.md).

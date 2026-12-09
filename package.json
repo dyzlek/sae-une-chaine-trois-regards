@@ -15,6 +15,7 @@
     "essai-ia": "node --env-file-if-exists=.env scripts/essai-ia.js",
     "repetition-t5": "node scripts/repetition-t5.js",
     "jonction": "node --env-file-if-exists=.env scripts/jonction.js",
+    "bout-en-bout": "node scripts/bout-en-bout.js",
     "test": "node --test \"tests/**/*.test.js\" \"node/**/*.test.js\""
   },
   "dependencies": {
