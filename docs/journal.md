@@ -13,6 +13,19 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · T3 : contrôles du jour J, et les trois vrais nœuds sur la même tête (Nicolas, avec Claude Code)
+**Aujourd'hui :**
+- **T3 (#57) :** `npm run jonction -- etat|horloges|tete|suivre|zero|tout`, une commande par étape de la spec §10.3. Le script lit seulement `/status` et l'heure d'un site HTTPS. Procédure du jeudi : [09-jonction.md](09-jonction.md).
+- **Répété sur trois nœuds locaux :** les étapes 1, 2, 4, 5 (`noeud-b` coupé 70 s, puis rattrapé), 6 (les trois relancés : même tête en 5 s) et 7 (bloc zéro réel `440b204e…c987b453` retrouvé).
+- **Sur Tailscale, les trois vrais nœuds, chaîne d'essai :**
+  - étape 1 : `noeud-c`, relancé par Dylan, a rattrapé les 10 blocs de `noeud-a` et `noeud-b` ; même tête `91bc5a6b…` à la hauteur 10 ;
+  - étape 2 : toutes les horloges à moins d'1 s de la référence (`noeud-c` −621 ms, le plus loin), au plus 587 ms d'écart deux à deux.
+
+**Reste :** les étapes 3 à 9 à six (cas de test, trois messages par binôme, coupure, redémarrage, chaîne réelle).
+**Décisions :** `D-052`.
+
+---
+
 ### 2026-12-09 · S50 · O1 : interface allégée et mer jusqu'à l'horizon (Dylan, avec Claude Code)
 **Hier :** T7 (77 % d'émotions justes) ; essai de vue planète sur `essai/o1-fond-interface` (branche poussée, sans PR).
 **Aujourd'hui :**

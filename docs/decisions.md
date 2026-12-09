@@ -14,6 +14,18 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-052 · Jonction (T3) : un script qui observe, une commande par étape de la spec §10.3
+- **Date :** 2026-12-09 · Nicolas, avec Claude Code · procédure [09-jonction.md](09-jonction.md)
+- **Contexte :** le jeudi 10/12, les six doivent dérouler les neuf étapes de la spec §10.3 sur trois postes, vite et sans se tromper de commande. L'étape 2 demande de comparer chaque horloge à une référence extérieure joignable par le port 443.
+- **Décision :**
+  - `scripts/jonction.js` (`npm run jonction -- etat|horloges|tete|suivre|zero|tout`) : une commande par étape, adresses lues dans `.env` ou données par `--noeuds`. Il ne fait que des `GET /status` et un `HEAD` HTTPS, et écrit un compte rendu dans `data/jonction/` (hors de Git) ;
+  - la référence d'heure de l'étape 2 est l'en-tête `Date` d'un site HTTPS. Il est à la seconde : le script interroge toutes les 100 ms jusqu'à voir la seconde changer, ce qui donne l'écart à environ ± 200 ms ;
+  - l'écart d'un nœud se mesure comme le nœud lui-même le fait avec ses pairs (6.4.3) : son champ `time` moins le milieu de l'aller-retour.
+- **Pourquoi :** un script qui n'envoie rien peut tourner sur les nœuds des autres binômes sans rien changer à la chaîne commune. Une commande par étape évite de taper des `curl` à la main le jour J.
+- **Écarté :**
+  - automatiser la coupure et le redémarrage sur les postes des autres (étapes 5 et 6) : il faudrait agir sur leurs processus ; chacun coupe le sien, le script regarde ;
+  - NTP (port 123) comme référence d'heure : il ne sort pas d'eduroam.
+
 ### D-050 · Scène de l'œuvre (O1) : Three.js servi depuis `node_modules`, calculs sans rendu dans des modules à part, trois bases de test tirées par Mulberry32
 - **Date :** 2026-12-07 · O1 (Nicolas, avec Claude Code)
 - **Contexte :** D-024 impose Three.js par `importmap`, sans CDN ni build. La bible §6.1 et §6.4 fixe le bassin, la grille de 48 × 48 sommets, Mulberry32, `ImprovedNoise`, le fBM et l'état initial. Le backlog demande trois bases de test (vide, 10 et 300 messages), qui serviront aussi à O2 et T6.
