@@ -223,19 +223,19 @@ function facteurPlage(lx, lz, pente) {
 function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5) {
   let h = s.h;
 
-  // Raffinement haute résolution de l'arête vive du cratère inversé dès la 1re éruption (cône volcanique haut et affirmé)
+  // Raffinement haute résolution de l'arête vive du cratère inversé dès la 1re éruption (cône haut et élancé)
   if (foyer && foyer.eruptions >= 1) {
     const d = Math.hypot(lx - foyer.x, lz - foyer.z);
-    if (d < 4.5) {
+    if (d < 3.3) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
       const nervure = 0.92 + 0.12 * fbm(0.65 * lx, 0.65 * lz);
-      let alt = 5.4 * progression * Math.exp(-(d * d) / (2 * 2.0 * 2.0)) * nervure;
+      let alt = 5.4 * progression * Math.exp(-(d * d) / (2 * 1.28 * 1.28)) * nervure;
       const hCrat = 3.75 * progression;
       if (alt > hCrat) {
         alt = hCrat - (alt - hCrat) * 1.5; // inversion nette au bord du cratère !
       }
-      const pVolc = smoothstep(4.5, 2.0, d) * smoothstep(0.15, 0.55, s.volc);
-      h = h * (1 - pVolc) + Math.max(alt, d > 1.25 ? h : alt) * pVolc;
+      const pVolc = smoothstep(3.3, 1.35, d) * smoothstep(0.15, 0.55, s.volc);
+      h = h * (1 - pVolc) + Math.max(alt, d > 0.82 ? h : alt) * pVolc;
       return h * ECHELLE_HAUTEUR;
     }
   }
@@ -732,7 +732,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const plage = facteurPlage(lx, lz, pente);
 
       // Arbres : strictement sur herbe (0,38 ≤ h ≤ 1,55), pente < 28° (tan 28° ≈ 0,53), jamais dans/sur le volcan
-      const loinVolcan = !foyer || Math.hypot(lx - foyer.x, lz - foyer.z) > 3.4;
+      const loinVolcan = !foyer || Math.hypot(lx - foyer.x, lz - foyer.z) > 2.4;
       if (arbres.length < MAX_ARBRES && s.h >= 0.38 && s.h <= 1.55 && s.volc < 0.25 && pente < 0.52 && loinVolcan) {
         const wx = lx * ECHELLE_MONDE;
         const wz = lz * ECHELLE_MONDE;
@@ -800,7 +800,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
       const yBord = 3.75 * progression * ECHELLE_HAUTEUR;
       const yLave = Math.max(foyer.hFond + 0.5, 2.55 * progression) * ECHELLE_HAUTEUR;
-      const rayonInterne = 0.84 * ECHELLE_MONDE * (0.72 + 0.28 * progression); // strictement < rayon cratère
+      const rayonInterne = 0.5 * ECHELLE_MONDE * (0.72 + 0.28 * progression); // strictement < rayon cratère
       decors.disqueLave.position.set(foyer.x * ECHELLE_MONDE, Math.min(yLave, yBord - 0.65), foyer.z * ECHELLE_MONDE);
       decors.disqueLave.scale.setScalar(rayonInterne);
       decors.disqueLave.visible = true;
@@ -822,10 +822,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     if (!volcanActif || decors.fumee.count === 0) return;
     for (let i = 0; i < NB_FUMEE; i++) {
       const phase = ((temps * 0.16 + i / NB_FUMEE) % 1 + 1) % 1;
-      const altitude = phase * 6.8;
-      const deriveX = phase * 3.1 + Math.sin(phase * 5.0 + i * 1.7) * 0.48;
-      const deriveZ = -phase * 1.3 + Math.cos(phase * 4.2 + i * 2.3) * 0.42;
-      const taille = Math.sin(phase * Math.PI) * (0.95 + phase * 1.4);
+      const altitude = phase * 6.4;
+      const deriveX = phase * 2.8 + Math.sin(phase * 5.0 + i * 1.7) * 0.42;
+      const deriveZ = -phase * 1.2 + Math.cos(phase * 4.2 + i * 2.3) * 0.36;
+      const taille = Math.sin(phase * Math.PI) * (0.68 + phase * 1.05);
       dummy.position.set(volcanActif.x + deriveX, volcanActif.y + altitude, volcanActif.z + deriveZ);
       dummy.rotation.set(phase * 1.4 + i, phase * 1.8 + i * 0.7, i * 0.5);
       dummy.scale.setScalar(Math.max(0.01, taille));
