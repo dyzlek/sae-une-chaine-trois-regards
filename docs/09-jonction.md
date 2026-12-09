@@ -50,3 +50,28 @@ npm run jonction -- etat --noeuds noeud-a=100.124.201.14:8080,noeud-b=100.115.22
   - étape 2 : tous à moins d'1 s de la référence (`noeud-c` à −621 ms, le plus loin), au plus 587 ms d'écart deux à deux.
 
 **Reste à faire à six :** les étapes 3 à 9.
+
+## 5. Bout en bout (T4)
+
+Issue : [#58](https://github.com/dyzlek/sae-une-chaine-trois-regards/issues/58) · décision `D-053`.
+
+```powershell
+npm run bout-en-bout
+```
+
+Le script lance trois nœuds sur `127.0.0.1` à `.3` (chaîne d'essai), le worker de `noeud-c` (IA simulée) et sa page sur `http://127.0.0.1:13000`. Il écrit un message par `POST /api/messages`, puis vérifie ce que la page reçoit par son flux SSE :
+
+1. `201` et un `id` ;
+2. `message_state` `en_attente`, puis `dans_un_bloc` **avec des valeurs** (prévision : valeurs locales) ;
+3. `values_ready` (observation : valeurs de l'IA) ;
+4. `message_state` `confirme` ;
+5. `/api/chaine`, que lit l'œuvre, rend le message avec les **mêmes** valeurs que `values_ready`, texte intact ; un seul `values_ready`.
+
+Il faut environ 75 s pour 11 vérifications. Les ports `127.0.0.1-3:8080`, `18181` à `18381` et `13000` doivent être libres. Variantes :
+
+- `npm run bout-en-bout -- --garder` laisse tout tourner pour ouvrir la page ; dans la console du navigateur, `window.oeuvre.messages` contient le message ;
+- `npm run bout-en-bout -- --app http://127.0.0.1:3000` ne lance rien et suit un message sur la page déjà lancée par `npm start`. **Sur la chaîne réelle, c'est un vrai message de la chaîne commune, qui consomme une requête de l'IA réelle** : à faire une fois, le 11/01, avec un texte choisi.
+
+**Répété le 09/12 :** 11 vérifications sur 11, deux fois (`dans_un_bloc` en 2 s, `values_ready` 1 s après, `confirme` à 70 s).
+
+**Reste :** l'île qui change avec les messages (O2), puis T4 avec l'IA réelle le 11/01.

@@ -14,6 +14,18 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-053 · Bout en bout (T4) : un message suivi par le flux SSE de la page, comme le navigateur le reçoit
+- **Date :** 2026-12-09 · Nicolas, avec Claude Code · procédure [09-jonction.md](09-jonction.md), section 5
+- **Contexte :** T4 demande de montrer qu'un message écrit dans la page arrive jusqu'à l'œuvre : il passe par l'API interne du nœud (N8), un bloc, le worker (IA), puis revient à la page par SSE et par `/api/chaine`, que lit l'œuvre.
+- **Décision :**
+  - `scripts/bout-en-bout.js` (`npm run bout-en-bout`) lance trois nœuds, le worker et la page de `noeud-c` sur un seul PC (chaîne d'essai, IA simulée) ;
+  - il écrit par `POST /api/messages` et suit le message dans le flux `/api/evenements` : `en_attente`, `dans_un_bloc` avec des valeurs, `values_ready`, `confirme` ; puis il compare `/api/chaine` et `/api/messages/:id` à `values_ready` ;
+  - `--garder` laisse tout tourner pour regarder la page, `--app <url>` suit un message sur une page déjà lancée (chaîne réelle et IA réelle, le 11/01).
+- **Pourquoi :** le flux SSE est exactement ce que voit la page : un message qui passe ce test passe dans le navigateur. Trois nœuds sont nécessaires, car un nœud seul ne produit pas (spec 4.2, condition 4).
+- **Écarté :**
+  - lire la base SQLite au lieu du flux : on aurait testé le nœud, pas ce que reçoit la page ;
+  - un test `node:test` dans `npm test` : il dure plus d'une minute et ouvre des ports réseau ; il reste un script à lancer à la main, comme `repetition-t5`.
+
 ### D-052 · Jonction (T3) : un script qui observe, une commande par étape de la spec §10.3
 - **Date :** 2026-12-09 · Nicolas, avec Claude Code · procédure [09-jonction.md](09-jonction.md)
 - **Contexte :** le jeudi 10/12, les six doivent dérouler les neuf étapes de la spec §10.3 sur trois postes, vite et sans se tromper de commande. L'étape 2 demande de comparer chaque horloge à une référence extérieure joignable par le port 443.
