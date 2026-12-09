@@ -15,7 +15,7 @@ const ANGLE_OR = (137.5078 * Math.PI) / 180;
 const H_MIN = -1.5;
 const H_MAX = 3.6;
 const MAX_ILES = 5;
-const DIST_MIN_ILES = 7.2;
+const DIST_MIN_ILES = 10.5;
 
 /** Bruit basse fréquence (domain warping) qui tord organiquement les contours des îles et des bras de mer. */
 function deformer(x, z) {
@@ -35,9 +35,9 @@ export function pointImpact(n, tirer) {
   const t2 = tirer(); // ② rayon : toujours tiré, même si n < 30 (bible §6.1)
   const theta = n * ANGLE_OR + ((t1 - 0.5) * 28 * Math.PI) / 180;
   let r;
-  if (n === 0) r = 2.6; // île principale proche du centre
-  else if (n < 6) r = Math.min(11.4, 7.8 + 0.85 * n); // îlots secondaires espacés
-  else if (n < 30) r = Math.min(12.8, 3.0 + 1.85 * Math.sqrt(n));
+  if (n === 0) r = 1.4; // île principale proche du centre
+  else if (n < 6) r = Math.min(13.0, 10.8 + 0.55 * n); // îlots secondaires bien espacés vers le large
+  else if (n < 30) r = Math.min(13.0, 3.4 + 1.9 * Math.sqrt(n));
   else r = (0.18 + 0.82 * t2) * 13;
   return { cx: r * Math.cos(theta), cz: r * Math.sin(theta) };
 }
@@ -82,14 +82,14 @@ function gardeBrasDeMer(centres, wx, wz, idxCible) {
     const d = Math.hypot(wx - centres[k].x, wz - centres[k].z) / centres[k].echelle;
     if (d < dAutre) dAutre = d;
   }
-  return smoothstep(0.05, 2.15, dAutre - dPropre);
+  return smoothstep(1.75, 4.4, dAutre - dPropre);
 }
 
 /** Enveloppe douce d'une île (évite les plateaux plats en galette : plage étroite, montée vers l'intérieur). */
 function enveloppeCentre(centre, wx, wz) {
   const d = Math.hypot(wx - centre.x, wz - centre.z);
-  const e = clamp(1 - d / (centre.rayon * 1.85), 0, 1);
-  return Math.pow(e, 1.3);
+  const e = clamp(1 - d / (centre.rayon * 1.72), 0, 1);
+  return Math.pow(e, 1.35);
 }
 
 /**
@@ -186,9 +186,9 @@ export function appliquerMessage(etat, message, n) {
       etat.centresIles.push({
         x: cx,
         z: cz,
-        rayon: estPrincipale ? 4.4 : 2.9 + 0.9 * densite,
-        echelle: estPrincipale ? 1.25 : 0.92 + 0.15 * densite,
-        maxH: estPrincipale ? 2.65 : 1.7 + 0.9 * densite,
+        rayon: estPrincipale ? 3.5 : 2.6 + 0.8 * densite,
+        echelle: estPrincipale ? 1.08 : 0.92 + 0.14 * densite,
+        maxH: estPrincipale ? 2.65 : 1.75 + 0.9 * densite,
       });
     }
   }

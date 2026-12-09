@@ -15,9 +15,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
 
-const ECHELLE_MONDE = 2.05;
-const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 73,8 unités
-export const ECHELLE_HAUTEUR = 2.55;
+const ECHELLE_MONDE = 2.5;
+const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 90 unités
+export const ECHELLE_HAUTEUR = 2.75;
 export const BROUILLARD_DEFAUT = 0.0018;
 
 /** 160 × 160 segments : cratère net à arête vive, tout en restant bien sous la limite CPU/GPU (250×250). */
@@ -203,12 +203,24 @@ function penteLogique(etat, lx, lz) {
 }
 
 /**
+ * Détermine organiquement si un tronçon de côte est une anse de plage sableuse douce (→ 1)
+ * ou une côte rocheuse / herbeuse sans plage (→ 0), sans zone grise intermédiaire.
+ */
+function facteurPlage(lx, lz, pente) {
+  const exposition = fbm(0.15 * lx + 5.3, 0.15 * lz - 2.9);
+  const zoneSable = smoothstep(-0.06, 0.10, exposition);
+  const nonFalaise = smoothstep(1.15, 0.65, pente);
+  return smoothstep(0.22, 0.65, zoneSable * nonFalaise);
+}
+
+/**
  * Altitude visuelle low-poly :
- * - plages lisses en pente douce (h < 0,24) ;
+ * - plages très plates et continues de part et d'autre de la ligne d'eau (zéro marche au bord de l'eau) ;
+ * - côtes herbeuses ou rocheuses plus franches sur les caps exposés ;
  * - facettes low-poly nettes sur les collines ;
  * - sur le foyer volcanique : raffine l'arête vive du cratère inversé en haute résolution (160 × 160).
  */
-function hauteurLowPoly(lx, lz, s, foyer) {
+function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5) {
   let h = s.h;
 
   // Raffinement haute résolution de l'arête vive du cratère inversé (visible grâce aux 160 × 160 segments)
@@ -228,9 +240,18 @@ function hauteurLowPoly(lx, lz, s, foyer) {
     }
   }
 
-  if (h <= 0.22) return h * ECHELLE_HAUTEUR;
+  if (h <= 0) {
+    // Sous l'eau : pente très douce en continuité directe avec la plage plate (aucune marche à h = 0)
+    const hSousPlage = h * (0.10 + 0.90 * smoothstep(-0.05, -0.85, h));
+    return (h * (1 - plage) + hSousPlage * plage) * ECHELLE_HAUTEUR;
+  }
 
-  const horsPlage = smoothstep(0.22, 0.65, h);
+  // Plages très plates qui glissent en douceur hors de l'eau, puis remontent progressivement vers les collines
+  const hPlage = h * (0.06 + 0.94 * smoothstep(0.05, 1.15, h));
+  const hCote = h * (0.68 + 0.32 * smoothstep(0.0, 0.52, h));
+  h = hCote * (1 - plage) + hPlage * plage;
+
+  const horsPlage = smoothstep(0.45, 0.95, s.h);
   const facettes = 0.55 * fbm(lx * 0.58 + 1.2, lz * 0.58 - 0.8) + 0.45 * bruitTerrain(lx * 1.4, lz * 1.4);
   h += horsPlage * 0.16 * facettes;
   return h * ECHELLE_HAUTEUR;
@@ -568,24 +589,24 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   scene.environmentIntensity = 0.34;
   pmrem.dispose();
 
-  // Caméra panoramique centrée sur l'archipel
+  // Caméra panoramique centrée sur l'archipel espacé (angle assez plongeant pour bien lire chaque bras de mer)
   const camera = new THREE.PerspectiveCamera(36, 1, 0.8, 1200);
-  camera.position.set(24, 33, 76);
+  camera.position.set(28, 45, 92);
   const controles = new OrbitControls(camera, canvas);
-  controles.target.set(0, 2.2, 0);
+  controles.target.set(-1.5, 2.0, 0.5);
   controles.enableDamping = true;
   controles.enablePan = false;
-  controles.minDistance = 20;
-  controles.maxDistance = 165;
+  controles.minDistance = 22;
+  controles.maxDistance = 180;
   controles.maxPolarAngle = Math.PI * 0.46;
   controles.update();
 
   scene.add(new THREE.HemisphereLight(AUBE.hemiCiel, AUBE.hemiSol, 0.98));
   const soleil = new THREE.DirectionalLight(AUBE.soleil, 2.05);
-  soleil.position.copy(DIRECTION_SOLEIL).multiplyScalar(98);
+  soleil.position.copy(DIRECTION_SOLEIL).multiplyScalar(105);
   soleil.castShadow = true;
   soleil.shadow.mapSize.set(2048, 2048);
-  Object.assign(soleil.shadow.camera, { near: 15, far: 210, left: -48, right: 48, top: 48, bottom: -48 });
+  Object.assign(soleil.shadow.camera, { near: 15, far: 230, left: -56, right: 56, top: 56, bottom: -56 });
   soleil.shadow.bias = -0.0005;
   scene.add(soleil);
 
@@ -626,10 +647,11 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   const c = Object.fromEntries(Object.entries(PALETTE).map(([k, v]) => [k, new THREE.Color(v)]));
   const couleur = new THREE.Color();
   const veg = new THREE.Color();
+  const sable = new THREE.Color();
   const dummy = new THREE.Object3D();
   let volcanActif = null;
 
-  function couleurEtLave(h, warm, volc, river, pente) {
+  function couleurEtLave(h, warm, volc, river, pente, plage) {
     let er = 0;
     let eg = 0;
     let eb = 0;
@@ -639,8 +661,19 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       return { rgb: couleur, er, eg, eb };
     }
 
-    if (h < -0.04) {
-      couleur.copy(c.abysse).lerp(c.lagon, smoothstep(-0.9, -0.04, h));
+    const tVolc = smoothstep(0.32, 0.5, volc);
+
+    // Sous l'eau : prolonge la matière côtière (sable humide ou roche grise) juste sous la surface
+    // pour éviter toute bavure bleue/turquoise sur le bas des falaises grises, puis fond vers les abysses en profondeur.
+    if (h < -0.02) {
+      if (plage > 0.2) {
+        couleur.copy(c.sableHumide);
+        if (tVolc > 0) couleur.lerp(c.sableNoir, tVolc);
+      } else {
+        couleur.copy(tVolc > 0.35 ? c.basalte : c.falaise).multiplyScalar(0.76);
+      }
+      const tProf = smoothstep(-0.22, -0.85, h);
+      couleur.lerp(c.abysse, tProf);
       return { rgb: couleur, er, eg, eb };
     }
 
@@ -657,23 +690,26 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     veg.copy(c.mousse).lerp(c.prairie, smoothstep(0.28, 0.52, warm));
     veg.lerp(c.prairieSoleil, smoothstep(0.45, 1.35, h) * 0.35);
 
-    // Pentes volcaniques anthracite (#2C2C34) dès que volc ou pente volcanique est présent
-    const tVolc = smoothstep(0.32, 0.5, volc);
+    // Couleur de base : herbe, ou roche côtière uniquement sur les vrais caps sans plage (jamais de gris sur/derrière une plage)
+    couleur.copy(veg);
+    const sansPlage = smoothstep(0.2, 0.0, plage);
+    const tRocheCote = sansPlage * smoothstep(0.34, 0.58, pente) * (1 - smoothstep(0.55, 0.92, h));
+    const tRocheHaut = Math.max(smoothstep(1.55, 1.95, h), sansPlage * smoothstep(0.65, 0.95, pente) * smoothstep(0.8, 1.15, h));
+    const tRoche = Math.max(tRocheCote * 0.95, tRocheHaut);
+    if (tRoche > 0) couleur.lerp(c.falaise, tRoche);
 
-    // Plage étroite et lisse
-    if (h < 0.32) {
-      couleur.copy(c.sableHumide).lerp(c.sableDore, smoothstep(-0.04, 0.12, h));
-      couleur.lerp(veg, smoothstep(0.18, 0.32, h));
-      if (tVolc > 0) couleur.lerp(c.sableNoir, tVolc);
-      return { rgb: couleur, er, eg, eb };
+    // Plage de sable doré plate et franche (transition directe sable → herbe, sans gris entre les deux)
+    if (h < 0.52 && plage > 0.02) {
+      sable.copy(c.sableHumide).lerp(c.sableDore, smoothstep(-0.02, 0.10, h));
+      if (tVolc > 0) sable.lerp(c.sableNoir, tVolc);
+      const tSable = plage * (1 - smoothstep(0.32, 0.52, h));
+      couleur.lerp(sable, tSable);
+    } else if (h < 0.12 && tVolc > 0) {
+      couleur.lerp(c.sableNoir, tVolc * (1 - smoothstep(0.04, 0.12, h)));
     }
 
-    couleur.copy(veg);
-    // Roche grise sur les crêtes hautes ou pentes raides (> ~30°)
-    const tRoche = Math.max(smoothstep(1.45, 1.85, h), smoothstep(0.58, 0.9, pente) * smoothstep(0.75, 1.1, h));
-    if (tRoche > 0) couleur.lerp(c.falaise, tRoche);
     if (h > 2.45 && tVolc < 0.45) couleur.lerp(c.neige, smoothstep(2.45, 2.8, h));
-    if (tVolc > 0) couleur.lerp(c.basalte, tVolc);
+    if (tVolc > 0 && h >= 0.12) couleur.lerp(c.basalte, tVolc);
 
     return { rgb: couleur, er, eg, eb };
   }
@@ -686,13 +722,14 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const rochers = [];
     const distMinArbre = 2.6;
 
-    // Échantillonnage déterministe de candidats dans le disque utile
-    for (let essai = 0; essai < 900 && (arbres.length < MAX_ARBRES || rochers.length < MAX_ROCHERS); essai++) {
-      const lx = (tirer() - 0.5) * 28;
-      const lz = (tirer() - 0.5) * 28;
+    // Échantillonnage déterministe de candidats dans tout l'archipel
+    for (let essai = 0; essai < 1100 && (arbres.length < MAX_ARBRES || rochers.length < MAX_ROCHERS); essai++) {
+      const lx = (tirer() - 0.5) * 32;
+      const lz = (tirer() - 0.5) * 32;
       const s = echantillonnerLogique(etat, lx, lz);
       if (s.h < 0.14) continue;
       const pente = penteLogique(etat, lx, lz);
+      const plage = facteurPlage(lx, lz, pente);
 
       // Arbres : strictement sur herbe (0,38 ≤ h ≤ 1,55), pente < 28° (tan 28° ≈ 0,53), jamais dans/sur le volcan
       const loinVolcan = !foyer || Math.hypot(lx - foyer.x, lz - foyer.z) > 3.6;
@@ -700,7 +737,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
         const wx = lx * ECHELLE_MONDE;
         const wz = lz * ECHELLE_MONDE;
         if (arbres.every((a) => Math.hypot(wx - a.x, wz - a.z) >= distMinArbre)) {
-          const wy = hauteurLowPoly(lx, lz, s, foyer);
+          const wy = hauteurLowPoly(lx, lz, s, foyer, plage);
           arbres.push({
             x: wx,
             y: wy - 0.08,
@@ -712,12 +749,13 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
         }
       }
 
-      // Rochers côtiers ou d'altitude (plages rocheuses, flancs et crêtes)
-      if (rochers.length < MAX_ROCHERS && ((s.h >= 0.15 && s.h <= 0.36) || (s.h >= 1.2 && pente > 0.4))) {
+      // Rochers côtiers (surtout sur les côtes rocheuses hors plage) ou d'altitude
+      const coteRocheuse = s.h >= 0.1 && s.h <= 0.42 && plage < 0.55;
+      if (rochers.length < MAX_ROCHERS && (coteRocheuse || (s.h >= 1.2 && pente > 0.4))) {
         const wx = lx * ECHELLE_MONDE;
         const wz = lz * ECHELLE_MONDE;
-        if (rochers.every((r) => Math.hypot(wx - r.x, wz - r.z) >= 3.2)) {
-          const wy = hauteurLowPoly(lx, lz, s, foyer);
+        if (rochers.every((r) => Math.hypot(wx - r.x, wz - r.z) >= 3.0)) {
+          const wy = hauteurLowPoly(lx, lz, s, foyer, plage);
           rochers.push({
             x: wx,
             y: wy - 0.06,
@@ -807,9 +845,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const lx = pos.getX(i) / ECHELLE_MONDE;
       const lz = pos.getZ(i) / ECHELLE_MONDE;
       const s = echantillonnerLogique(etat, lx, lz);
-      pos.setY(i, hauteurLowPoly(lx, lz, s, foyer));
-      const pente = s.h > 0.6 ? penteLogique(etat, lx, lz) : 0;
-      const { rgb, er, eg, eb } = couleurEtLave(s.h, s.warm, s.volc, s.river, pente);
+      const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
+      const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente) : 0;
+      pos.setY(i, hauteurLowPoly(lx, lz, s, foyer, plage));
+      const { rgb, er, eg, eb } = couleurEtLave(s.h, s.warm, s.volc, s.river, pente, plage);
       col.setXYZ(i, rgb.r, rgb.g, rgb.b);
       emi.setXYZ(i, er, eg, eb);
     }
@@ -819,7 +858,9 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       for (let ix = 0; ix < TAILLE_TEX_PROFONDEUR; ix++) {
         const lx = (ix / (TAILLE_TEX_PROFONDEUR - 1) - 0.5) * TAILLE;
         const s = echantillonnerLogique(etat, lx, lz);
-        const y = hauteurLowPoly(lx, lz, s, foyer);
+        const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
+        const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente) : 0;
+        const y = hauteurLowPoly(lx, lz, s, foyer, plage);
         const p = (iz * TAILLE_TEX_PROFONDEUR + ix) * 4;
         donneesProf[p] = Math.round(clamp((y + 3.2) / 5.0, 0, 1) * 255);
         donneesProf[p + 1] = Math.round(clamp(s.volc, 0, 1) * 255);

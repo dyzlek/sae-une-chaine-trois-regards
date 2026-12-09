@@ -48,12 +48,12 @@ function compterIles(etat) {
   return tailles.sort((a, b) => b - a);
 }
 
-test('point d\'impact : spirale d\'angle d\'or ouverte pour l\'archipel, rayon dans [2,34 ; 13], exactement 2 tirages', () => {
+test('point d\'impact : spirale d\'angle d\'or ouverte pour l\'archipel, rayon dans [1,4 ; 13], exactement 2 tirages', () => {
   const r = (n) => {
     const { cx, cz } = pointImpact(n, mulberry32(7));
     return Math.hypot(cx, cz);
   };
-  assert.ok(Math.abs(r(0) - 2.6) < 1e-9);
+  assert.ok(Math.abs(r(0) - 1.4) < 1e-9);
   assert.ok(r(1) > r(0));
   for (let n = 0; n < 80; n++) {
     let appels = 0;
@@ -114,9 +114,9 @@ test('tenue de 10 à 300 messages (bible §6.2) : plusieurs îlots à 10, fusion
   const p10 = partDeTerre(e10);
   const p30 = partDeTerre(e30);
   const p300 = partDeTerre(e300);
-  assert.ok(p10 > 0.03 && p10 < 0.14, `10 messages : ${p10}`);
-  assert.ok(p30 > 0.12 && p30 < 0.30, `30 messages : ${p30}`);
-  assert.ok(p300 > 0.34 && p300 < 0.52, `300 messages : ${p300}`);
+  assert.ok(p10 > 0.02 && p10 < 0.14, `10 messages : ${p10}`);
+  assert.ok(p30 > 0.10 && p30 < 0.30, `30 messages : ${p30}`);
+  assert.ok(p300 > 0.28 && p300 < 0.52, `300 messages : ${p300}`);
 
   const iles10 = compterIles(e10);
   const iles300 = compterIles(e300);
