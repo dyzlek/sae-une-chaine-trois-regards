@@ -114,9 +114,11 @@ test('tenue de 10 à 300 messages (bible §6.2) : plusieurs îlots à 10, fusion
   const p10 = partDeTerre(e10);
   const p30 = partDeTerre(e30);
   const p300 = partDeTerre(e300);
-  assert.ok(p10 > 0.02 && p10 < 0.14, `10 messages : ${p10}`);
-  assert.ok(p30 > 0.08 && p30 < 0.30, `30 messages : ${p30}`);
-  assert.ok(p300 > 0.28 && p300 < 0.52, `300 messages : ${p300}`);
+  assert.ok(p10 > 0.08 && p10 < 0.22, `10 messages : ${p10}`);
+  assert.ok(p30 > 0.14 && p30 < 0.30, `30 messages : ${p30}`);
+  assert.ok(p300 > 0.26 && p300 < 0.52, `300 messages : ${p300}`);
+  assert.ok(p10 < p30 && p30 < p300, 'croissance monotone de 10 à 300 messages');
+  assert.ok((p300 - p30) < (p10 * 1.2), 'évolution de plus en plus douce après les premières îles');
 
   const iles10 = compterIles(e10);
   const iles300 = compterIles(e300);

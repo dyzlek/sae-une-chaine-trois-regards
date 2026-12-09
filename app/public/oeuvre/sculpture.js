@@ -104,7 +104,9 @@ function sculpterVolcan(etat, vx, vz, densite, idxIle) {
   const ix1 = Math.min(COTE - 1, Math.ceil((vx + R - coord(0)) / PAS));
   const iz0 = Math.max(0, Math.floor((vz - R - coord(0)) / PAS));
   const iz1 = Math.min(COTE - 1, Math.ceil((vz + R - coord(0)) / PAS));
-  const poussee = 0.6 + 0.55 * densite;
+  const eruptionsAvant = etat.foyerVolcan?.eruptions ?? 0;
+  // Forte poussée dès la 1re éruption (vrai volcan tout de suite), puis évolution très progressive
+  const poussee = (1.15 + 0.45 * densite) / (1 + 0.28 * eruptionsAvant);
 
   for (let iz = iz0; iz <= iz1; iz++) {
     const z = coord(iz);
@@ -116,7 +118,7 @@ function sculpterVolcan(etat, vx, vz, densite, idxIle) {
       const { wx, wz } = deformer(x, z);
       const mask = masqueCotier(x, z) * gardeBrasDeMer(etat.centresIles, wx, wz, idxIle);
       if (mask <= 0.001) continue;
-      const f = 1 / (1 + 0.08 * Math.max(0, etat.touches[i] - 4));
+      const f = 1 / (1 + 0.14 * Math.max(0, etat.touches[i] - 3));
 
       // Cône volcanique organique (bruit radial léger pour ne pas être un cône géométrique lisse)
       const nervure = 0.92 + 0.12 * fbm(0.65 * x, 0.65 * z);
@@ -131,10 +133,10 @@ function sculpterVolcan(etat, vx, vz, densite, idxIle) {
       const cible = alt * mask;
       const h = etat.h[i];
       if (dansCratere) {
-        const pas = (cible - h) * Math.min(0.6, 0.42 * poussee * f);
+        const pas = (cible - h) * Math.min(0.75, 0.52 * poussee * f);
         etat.h[i] = clamp(h + pas, H_MIN, H_MAX);
       } else if (cible > h) {
-        const pas = (cible - h) * Math.min(0.52, 0.34 * poussee * f);
+        const pas = (cible - h) * Math.min(0.72, 0.48 * poussee * f);
         etat.h[i] = clamp(h + pas, H_MIN, H_MAX);
       }
 
@@ -209,7 +211,10 @@ export function appliquerMessage(etat, message, n) {
     return { cx: vx, cz: vz, R, emotion: v.emotion, masque: false };
   }
 
-  const R = 2.25 + 2.05 * densite;
+  // Courbe logarithmique : les premiers messages bâtissent de vraies îles tout de suite,
+  // puis chaque nouveau message fait évoluer le relief de plus en plus doucement.
+  const elan = (1 + 1.85 * Math.exp(-n / 10)) / (1 + 0.015 * Math.max(0, n - 16));
+  const R = 2.25 + 2.05 * densite + 0.95 * Math.exp(-n / 9);
   if (v.masquer) return { cx, cz, R, emotion: v.emotion, masque: true };
 
   const champs = CHAMPS[v.emotion];
@@ -219,7 +224,7 @@ export function appliquerMessage(etat, message, n) {
   const centre = etat.centresIles[idxIle] ?? { x: cx, z: cz, rayon: 3.5, echelle: 1, maxH: 2.2 };
 
   const hCentre = etat.h[sommetProche(cx, cz)];
-  const sigma2 = 2 * (R / 2.0) ** 2;
+  const sigma2 = 2 * (R / 1.9) ** 2;
   const hautFond = v.emotion === 'tristesse' && hCentre < -0.1;
   const { wx: wcx, wz: wcz } = deformer(cx, cz);
 
@@ -239,23 +244,23 @@ export function appliquerMessage(etat, message, n) {
       const i = indice(ix, iz);
       const w = Math.exp(-(d * d) / sigma2);
       const h = etat.h[i];
-      const f = 1 / (1 + 0.28 * Math.max(0, etat.touches[i] - 3));
+      const f = 1 / (1 + 0.42 * Math.max(0, etat.touches[i] - 2));
       const mask = masqueCotier(x, z) * gardeBrasDeMer(etat.centresIles, wx, wz, idxIle);
       if (mask <= 0.001) continue;
 
       const env = enveloppeCentre(centre, wx, wz);
       const crete = 0.55 + 0.45 * fbm(0.28 * x, 0.28 * z);
       const plafond = v.emotion === 'calme'
-        ? 0.45 + 1.05 * env
-        : 0.55 + centre.maxH * (0.3 + 0.7 * env) * (0.7 + 0.45 * crete);
+        ? 0.55 + 1.05 * env
+        : 0.65 + centre.maxH * (0.32 + 0.68 * env) * (0.7 + 0.45 * crete);
 
       let brut;
       if (v.emotion === 'joie') {
-        brut = (0.92 + 0.72 * densite) * (0.76 + 0.24 * fbm(0.28 * x, 0.28 * z));
+        brut = (0.95 + 0.72 * densite) * (0.78 + 0.22 * fbm(0.28 * x, 0.28 * z)) * elan;
       } else if (v.emotion === 'calme') {
-        brut = (0.68 + 0.44 * densite) * (0.86 + 0.14 * fbm(0.22 * x, 0.22 * z));
+        brut = (0.75 + 0.48 * densite) * (0.86 + 0.14 * fbm(0.22 * x, 0.22 * z)) * elan;
       } else {
-        brut = hautFond ? 0.25 + 0.25 * densite : -(0.35 + 0.42 * densite);
+        brut = hautFond ? 0.25 + 0.25 * densite : -(0.32 + 0.38 * densite) * Math.min(1.15, elan);
       }
 
       const base = brut * w * mask * f;

@@ -223,11 +223,11 @@ function facteurPlage(lx, lz, pente) {
 function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5) {
   let h = s.h;
 
-  // Raffinement haute résolution de l'arête vive du cratère inversé (visible grâce aux 160 × 160 segments)
-  if (foyer && foyer.eruptions >= 2) {
+  // Raffinement haute résolution de l'arête vive du cratère inversé dès la 1re éruption
+  if (foyer && foyer.eruptions >= 1) {
     const d = Math.hypot(lx - foyer.x, lz - foyer.z);
     if (d < 4.6) {
-      const progression = clamp(foyer.eruptions / 10, 0.35, 1);
+      const progression = clamp(0.62 + foyer.eruptions * 0.08, 0.62, 1);
       const nervure = 0.92 + 0.12 * fbm(0.65 * lx, 0.65 * lz);
       let alt = 3.65 * progression * Math.exp(-(d * d) / (2 * 2.15 * 2.15)) * nervure;
       const hCrat = 2.48 * progression;
@@ -795,9 +795,9 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     }
     decors.rochers.instanceMatrix.needsUpdate = true;
 
-    // Disque de lave émissif et panache de fumée dès que le volcan a formé son cratère (≥ 2 éruptions)
-    if (foyer && foyer.eruptions >= 2) {
-      const progression = clamp(foyer.eruptions / 10, 0.35, 1);
+    // Disque de lave émissif et panache de fumée dès la 1re éruption volcanique
+    if (foyer && foyer.eruptions >= 1) {
+      const progression = clamp(0.62 + foyer.eruptions * 0.08, 0.62, 1);
       const yBord = 2.48 * progression * ECHELLE_HAUTEUR;
       const yLave = Math.max(foyer.hFond + 0.38, 1.55 * progression) * ECHELLE_HAUTEUR;
       const rayonInterne = 0.88 * ECHELLE_MONDE * (0.65 + 0.35 * progression); // strictement < rayon cratère
