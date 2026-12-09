@@ -338,3 +338,7 @@ main > * { width: 100%; }
   border: 1px solid var(--ecume); border-radius: 8px; padding: 8px 12px; text-shadow: none;
 }
 .entete .sous-titre { color: rgb(241 245 249 / 0.7); }
+/* Titre sur une ligne : le nom du nœud en petit, dans sa couleur. */
+.entete { padding: 6px 12px; }
+.entete h1 { display: flex; align-items: baseline; gap: 8px; font-size: 1rem; }
+.nom-noeud { color: var(--noeud-c); font-weight: 500; font-size: 0.6875rem; }
