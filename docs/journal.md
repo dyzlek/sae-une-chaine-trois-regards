@@ -13,6 +13,23 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · O1 : interface allégée et mer jusqu'à l'horizon (Dylan, avec Claude Code)
+**Hier :** T7 (77 % d'émotions justes) ; essai de vue planète sur `essai/o1-fond-interface` (branche poussée, sans PR).
+**Aujourd'hui :**
+- **Interface (`app/public/style.css`, `index.html`) :**
+  - panneaux en verre presque noir au lieu du bleu sur bleu ;
+  - titre sur une ligne avec `noeud-c` en violet, sous-titre retiré ;
+  - état du nœud en petite grille à droite, Messages et Événements repliables ;
+  - console resserrée : l'explication n'apparaît qu'en écrivant.
+- **Mer (`app/public/oeuvre/scene.js`) :**
+  - plus de bord visible : un disque de rayon 340 en anneaux, environ 7 000 sommets au lieu de 26 000 ;
+  - l'eau a sa propre brume, nette près de l'île et fondue dans l'horizon au loin ;
+  - le ciel suit la caméra, et la mer reflète le ciel.
+- **Brouillard :** couleur `#EAC9A4` (celle de l'horizon) au lieu de `#C8B9A6` ; densité 0,012 inchangée. À valider avec la bible DA.
+- Poussé dans la PR #77. `npm test` : 230 réussis, 5 sautés, 0 échec. Vérifié dans le navigateur sur ordinateur, pas sur téléphone, et seulement sans île (le relief viendra avec O2).
+
+**Blocages :** le nœud ne démarre pas sur ce PC sans `HOST_NODE` dans `.env`. La PR #77 est encore en brouillon : relecture de Nicolas avant fusion.
+
 ### 2026-12-07 · S50 · T7 : l'IA réelle contre nos deux fiches (Dylan et Nicolas, avec Claude Code)
 **Aujourd'hui (soir) :**
 - **Envois :** le lot des 10 messages trois fois à `recursive/flint-v1.1:free` (prompt `p2`, D-047). Les 3 réponses sont valides (352 s, 239 s, 207 s) et gardées dans `docs/test-prompt/t7/reponses/`. Les envois 2 et 3 ont été refaits : la mise en veille du PC, sur batterie, avait coupé les connexions.
