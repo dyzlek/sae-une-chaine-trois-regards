@@ -2,8 +2,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { mulberry32 } from '../app/public/oeuvre/alea.js';
-import { etatInitial, partDeTerre, NB_SOMMETS, coord, indice } from '../app/public/oeuvre/terrain.js';
+import { etatInitial, partDeTerre, COTE, NB_SOMMETS, coord, indice } from '../app/public/oeuvre/terrain.js';
 import { genererBase } from '../app/public/oeuvre/bases-test.js';
 import { pointImpact, masqueCotier, appliquerMessage, sculpter, ordreDeChaine } from '../app/public/oeuvre/sculpture.js';
 
@@ -15,15 +17,55 @@ const sculpte = (n) => {
   return e;
 };
 
-test('point d\'impact : spirale du centre vers l\'extérieur (n < 30), puis rayon tiré entre 3,25 et 13', () => {
+/** Compte les îles distinctes (composantes connexes de sommets émergés h ≥ 0). */
+function compterIles(etat) {
+  const vu = new Uint8Array(NB_SOMMETS);
+  const tailles = [];
+  for (let z = 0; z < COTE; z++) {
+    for (let x = 0; x < COTE; x++) {
+      const i = indice(x, z);
+      if (vu[i] || etat.h[i] < 0) continue;
+      const pile = [[x, z]];
+      vu[i] = 1;
+      let t = 0;
+      while (pile.length) {
+        const [cx, cz] = pile.pop();
+        t++;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx;
+          const nz = cz + dz;
+          if (nx < 0 || nx >= COTE || nz < 0 || nz >= COTE) continue;
+          const ni = indice(nx, nz);
+          if (!vu[ni] && etat.h[ni] >= 0) {
+            vu[ni] = 1;
+            pile.push([nx, nz]);
+          }
+        }
+      }
+      tailles.push(t);
+    }
+  }
+  return tailles.sort((a, b) => b - a);
+}
+
+test('point d\'impact : spirale d\'angle d\'or ouverte pour l\'archipel, rayon dans [2,34 ; 13], exactement 2 tirages', () => {
   const r = (n) => {
     const { cx, cz } = pointImpact(n, mulberry32(7));
     return Math.hypot(cx, cz);
   };
-  assert.ok(Math.abs(r(0) - 1.8) < 1e-9);
-  assert.ok(r(10) > r(1));
-  assert.ok(Math.abs(r(29) - 1.8 * Math.sqrt(30)) < 1e-9);
-  for (let n = 30; n < 80; n++) assert.ok(r(n) >= 3.25 - 1e-9 && r(n) <= 13 + 1e-9);
+  assert.ok(Math.abs(r(0) - 2.6) < 1e-9);
+  assert.ok(r(1) > r(0));
+  for (let n = 0; n < 80; n++) {
+    let appels = 0;
+    const rng = mulberry32(100 + n);
+    const { cx, cz } = pointImpact(n, () => {
+      appels++;
+      return rng();
+    });
+    assert.equal(appels, 2, 'exactement 2 tirages consommés (bible §6.1)');
+    assert.ok(Math.hypot(cx, cz) <= 13 + 1e-9);
+    if (n >= 30) assert.ok(Math.hypot(cx, cz) >= 2.34 - 1e-9);
+  }
 });
 
 test('masque côtier : 1 jusqu\'à 13,5 du centre, 0 au-delà de 17,5', () => {
@@ -32,7 +74,10 @@ test('masque côtier : 1 jusqu\'à 13,5 du centre, 0 au-delà de 17,5', () => {
   assert.equal(masqueCotier(0, 17.5), 0);
 });
 
-test('déterministe : la même base donne exactement le même terrain', () => {
+test('déterministe et sans Math.random() : la même base donne exactement le même terrain', () => {
+  const code = readFileSync(fileURLToPath(new URL('../app/public/oeuvre/sculpture.js', import.meta.url)), 'utf8')
+    .replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /Math\.random/);
   assert.deepEqual(sculpte(300).h, sculpte(300).h);
 });
 
@@ -46,7 +91,7 @@ test('un message masqué ne touche ni h, ni warm, ni volc (bible §6.3)', () => 
   assert.deepEqual(e.volc, avant.volc);
 });
 
-test('joie au centre fait émerger une île ; colère pose un volcan (volc monte) ; tristesse en mer reste sous l\'eau', () => {
+test('joie fait émerger un îlot ; colère pose un volcan (volc monte) ; tristesse en mer reste sous l\'eau', () => {
   const joie = etatInitial();
   appliquerMessage(joie, message('joie', 0.4), 0);
   assert.ok(partDeTerre(joie) > 0);
@@ -61,21 +106,33 @@ test('joie au centre fait émerger une île ; colère pose un volcan (volc monte
   assert.ok(triste.h.every((h) => h <= -0.08 + 1e-12));
 });
 
-test('tenue de 10 à 300 messages : part de terre proche de la simulation de la bible, anneau marin, bornes respectées', () => {
-  const p10 = partDeTerre(sculpte(10));
-  const e = sculpte(300);
-  const p300 = partDeTerre(e);
-  assert.ok(p10 > 0.04 && p10 < 0.14, `10 messages : ${p10}`);
-  assert.ok(p300 > 0.38 && p300 < 0.52, `300 messages : ${p300}`);
-  for (let iz = 0; iz < 48; iz++) {
-    for (let ix = 0; ix < 48; ix++) {
+test('tenue de 10 à 300 messages (bible §6.2) : plusieurs îlots à 10, fusion progressive vers ~45 % à 300, anneau marin', () => {
+  const e10 = sculpte(10);
+  const e30 = sculpte(30);
+  const e300 = sculpte(300);
+
+  const p10 = partDeTerre(e10);
+  const p30 = partDeTerre(e30);
+  const p300 = partDeTerre(e300);
+  assert.ok(p10 > 0.03 && p10 < 0.14, `10 messages : ${p10}`);
+  assert.ok(p30 > 0.12 && p30 < 0.30, `30 messages : ${p30}`);
+  assert.ok(p300 > 0.34 && p300 < 0.52, `300 messages : ${p300}`);
+
+  const iles10 = compterIles(e10);
+  const iles300 = compterIles(e300);
+  assert.ok(iles10.length >= 3, `plusieurs îlots distincts à 10 messages (${iles10.length})`);
+  assert.ok(iles300.length >= 3, `vrai archipel multi-îles à 300 messages (${iles300.length})`);
+  assert.ok(e300.foyerVolcan && e300.foyerVolcan.hFond < e300.foyerVolcan.hBord - 0.5, 'cratère inversé creusé au sommet');
+
+  for (let iz = 0; iz < COTE; iz++) {
+    for (let ix = 0; ix < COTE; ix++) {
       const i = indice(ix, iz);
-      assert.ok(e.h[i] >= -1.5 && e.h[i] <= 3.6);
-      assert.ok(e.warm[i] >= 0 && e.warm[i] <= 1 && e.volc[i] >= 0 && e.volc[i] <= 1);
-      if (Math.hypot(coord(ix), coord(iz)) > 17.5) assert.ok(e.h[i] < 0, 'l\'anneau périphérique reste marin');
+      assert.ok(e300.h[i] >= -1.5 && e300.h[i] <= 3.6);
+      assert.ok(e300.warm[i] >= 0 && e300.warm[i] <= 1 && e300.volc[i] >= 0 && e300.volc[i] <= 1);
+      if (Math.hypot(coord(ix), coord(iz)) > 17.5) assert.ok(e300.h[i] < 0, 'l\'anneau périphérique reste marin');
     }
   }
-  assert.equal(e.h.length, NB_SOMMETS);
+  assert.equal(e300.h.length, NB_SOMMETS);
 });
 
 test('ordre de la chaîne : bloc puis position, jamais timestamp ; un message en file est ignoré', () => {

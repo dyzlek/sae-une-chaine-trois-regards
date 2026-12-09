@@ -1,9 +1,12 @@
 // O2 · Sculpture du terrain par les messages (bible §6.2), sur l'état de terrain.js.
 // Module sans rendu ni Three.js de plus que terrain.js : il tourne dans le navigateur et dans Node (tests, T6).
 //
-// Un message = un point d'impact sur une spirale d'angle d'or, un noyau gaussien autour, une forme selon `emotion`.
-// Garde-fous (tenue de 0 à 300 messages) : masque côtier, amortissement par passages, compression vers les bornes,
-// plafond absolu. Un message masqué ne touche ni h, ni warm, ni volc (bible §6.3) mais garde son rang n.
+// Archipel multi-centres dynamique + volcan à cratère inversé (100 % issu des messages) :
+// - Les premiers messages sur la spirale d'angle d'or ouvrent dynamiquement jusqu'à 5 centres d'îles
+//   bien espacés (une île principale + des îlots secondaires), séparés par de vrais bras de mer.
+// - Un bruit basse fréquence (domain warping fBM) tord les contours pour éviter tout disque rond parfait.
+// - Le premier message `colere` désigne l'île volcanique ; au-dessus du seuil `H_cratere`, la courbe
+//   s'inverse (`H_cratere - (alt - H_cratere) * 1,5`) pour creuser un vrai cratère à arête vive.
 
 import { mulberry32, graineMessage, smoothstep, clamp } from './alea.js';
 import { COTE, PAS, coord, indice, fbm } from './terrain.js';
@@ -11,13 +14,31 @@ import { COTE, PAS, coord, indice, fbm } from './terrain.js';
 const ANGLE_OR = (137.5078 * Math.PI) / 180;
 const H_MIN = -1.5;
 const H_MAX = 3.6;
+const MAX_ILES = 5;
+const DIST_MIN_ILES = 7.2;
 
-/** Point d'impact du message de rang n (bible §6.2, étape 1). `tirer` est le PRNG du message (tirages ① et ②). */
+/** Bruit basse fréquence (domain warping) qui tord organiquement les contours des îles et des bras de mer. */
+function deformer(x, z) {
+  return {
+    wx: x + 1.75 * fbm(0.15 * x + 3.1, 0.15 * z - 1.7) + 0.45 * fbm(0.36 * x - 1.2, 0.36 * z + 2.5),
+    wz: z + 1.75 * fbm(0.15 * x - 2.4, 0.15 * z + 4.3) + 0.45 * fbm(0.36 * x + 4.1, 0.36 * z - 2.8),
+  };
+}
+
+/**
+ * Point d'impact du message de rang n (spirale d'angle d'or, bible §6.2).
+ * `tirer` est le PRNG du message : consomme toujours exactement 2 tirages (① et ②, bible §6.1).
+ * Les premiers messages s'écartent suffisamment pour faire émerger un vrai archipel (une île principale + îlots).
+ */
 export function pointImpact(n, tirer) {
   const t1 = tirer(); // ① décalage d'angle
   const t2 = tirer(); // ② rayon : toujours tiré, même si n < 30 (bible §6.1)
-  const theta = n * ANGLE_OR + ((t1 - 0.5) * 30 * Math.PI) / 180;
-  const r = n < 30 ? Math.min(13, 1.8 * Math.sqrt(n + 1)) : (0.25 + 0.75 * t2) * 13;
+  const theta = n * ANGLE_OR + ((t1 - 0.5) * 28 * Math.PI) / 180;
+  let r;
+  if (n === 0) r = 2.6; // île principale proche du centre
+  else if (n < 6) r = Math.min(11.4, 7.8 + 0.85 * n); // îlots secondaires espacés
+  else if (n < 30) r = Math.min(12.8, 3.0 + 1.85 * Math.sqrt(n));
+  else r = (0.18 + 0.82 * t2) * 13;
   return { cx: r * Math.cos(theta), cz: r * Math.sin(theta) };
 }
 
@@ -33,31 +54,116 @@ export function masqueCotier(x, z) {
   return 1 - smoothstep(13.5, 17.5, Math.hypot(x, z));
 }
 
-/**
- * Δh brut d'un sommet selon l'émotion, avant w × mask × f et compression (bible §6.2, tableau des formules).
- * Renvoie null pour une émotion inconnue (le message garde son rang mais ne sculpte rien).
- */
-function deltaBrut(emotion, densite, d, x, z, hCentre) {
-  switch (emotion) {
-    case 'joie':
-      return (1.0 + 0.8 * densite) * (0.75 + 0.25 * fbm(x, z));
-    case 'calme':
-      return 0.7 + 0.5 * densite;
-    case 'tristesse':
-      // En pleine mer : haut-fond ; sur un rivage ou une terre : baie creusée. Décidé par h_c, pas par sommet.
-      return hCentre < -0.1 ? 0.25 + 0.25 * densite : -(0.35 + 0.45 * densite);
-    case 'colere':
-      return 1.6 + 1.6 * densite - (d < 1.2 ? 0.6 : 0); // cratère retranché avant pondération
-    default:
-      return null;
+/** Trouve l'indice du centre d'île le plus proche de (x, z). */
+function centreProche(centres, x, z) {
+  let idx = 0;
+  let dMin = Infinity;
+  for (let k = 0; k < centres.length; k++) {
+    const d = Math.hypot(x - centres[k].x, z - centres[k].z);
+    if (d < dMin) {
+      dMin = d;
+      idx = k;
+    }
   }
+  return idx;
+}
+
+/**
+ * Masque de bras de mer entre les îles de l'archipel :
+ * vaut 1 sur l'île cible, descend en douceur à 0 dans le chenal qui la sépare d'une autre île.
+ */
+function gardeBrasDeMer(centres, wx, wz, idxCible) {
+  if (centres.length <= 1) return 1;
+  const c = centres[idxCible];
+  const dPropre = Math.hypot(wx - c.x, wz - c.z) / c.echelle;
+  let dAutre = Infinity;
+  for (let k = 0; k < centres.length; k++) {
+    if (k === idxCible) continue;
+    const d = Math.hypot(wx - centres[k].x, wz - centres[k].z) / centres[k].echelle;
+    if (d < dAutre) dAutre = d;
+  }
+  return smoothstep(0.05, 2.15, dAutre - dPropre);
+}
+
+/** Enveloppe douce d'une île (évite les plateaux plats en galette : plage étroite, montée vers l'intérieur). */
+function enveloppeCentre(centre, wx, wz) {
+  const d = Math.hypot(wx - centre.x, wz - centre.z);
+  const e = clamp(1 - d / (centre.rayon * 1.85), 0, 1);
+  return Math.pow(e, 1.3);
+}
+
+/**
+ * Sculpte le volcan avec inversion brutale du sommet au-dessus de H_cratere :
+ * si alt > H_cratere → alt = H_cratere - (alt - H_cratere) * 1,5 (creuse un vrai cratère à arête vive).
+ */
+function sculpterVolcan(etat, vx, vz, densite, idxIle) {
+  const R = 5.6;
+  const H_CRATERE = 2.48;
+  const SOMMET_MAX = 3.65;
+  const ix0 = Math.max(0, Math.floor((vx - R - coord(0)) / PAS));
+  const ix1 = Math.min(COTE - 1, Math.ceil((vx + R - coord(0)) / PAS));
+  const iz0 = Math.max(0, Math.floor((vz - R - coord(0)) / PAS));
+  const iz1 = Math.min(COTE - 1, Math.ceil((vz + R - coord(0)) / PAS));
+  const poussee = 0.6 + 0.55 * densite;
+
+  for (let iz = iz0; iz <= iz1; iz++) {
+    const z = coord(iz);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      const x = coord(ix);
+      const d = Math.hypot(x - vx, z - vz);
+      if (d > R) continue;
+      const i = indice(ix, iz);
+      const { wx, wz } = deformer(x, z);
+      const mask = masqueCotier(x, z) * gardeBrasDeMer(etat.centresIles, wx, wz, idxIle);
+      if (mask <= 0.001) continue;
+      const f = 1 / (1 + 0.08 * Math.max(0, etat.touches[i] - 4));
+
+      // Cône volcanique organique (bruit radial léger pour ne pas être un cône géométrique lisse)
+      const nervure = 0.92 + 0.12 * fbm(0.65 * x, 0.65 * z);
+      let alt = SOMMET_MAX * Math.exp(-(d * d) / (2 * 2.35 * 2.35)) * nervure;
+
+      // Inversion du sommet au-dessus de H_cratere : creuse un cratère net à arête vive !
+      const dansCratere = alt > H_CRATERE;
+      if (dansCratere) {
+        alt = H_CRATERE - (alt - H_CRATERE) * 1.5;
+      }
+
+      const cible = alt * mask;
+      const h = etat.h[i];
+      if (dansCratere) {
+        const pas = (cible - h) * Math.min(0.6, 0.42 * poussee * f);
+        etat.h[i] = clamp(h + pas, H_MIN, H_MAX);
+      } else if (cible > h) {
+        const pas = (cible - h) * Math.min(0.52, 0.34 * poussee * f);
+        etat.h[i] = clamp(h + pas, H_MIN, H_MAX);
+      }
+
+      // Basalte anthracite (#2c2c34) sur les flancs raides, magma (#ff4500) uniquement dans le cratère interne
+      const flancBasalte = smoothstep(4.6, 1.8, d) * 0.72 * mask;
+      const coeurCratere = dansCratere ? clamp(0.84 + 0.16 * (1 - d / 1.4), 0, 1) : 0;
+      etat.volc[i] = clamp(Math.max(etat.volc[i], flancBasalte, coeurCratere), 0, 1);
+
+      if (d < 3.6) etat.touches[i]++;
+    }
+  }
+
+  // Mémorise la géométrie exacte du cratère pour le disque de lave et la fumée low-poly de scene.js
+  const hCentre = etat.h[sommetProche(vx, vz)];
+  etat.foyerVolcan = {
+    x: vx,
+    z: vz,
+    idxIle,
+    hBord: H_CRATERE * masqueCotier(vx, vz),
+    hFond: hCentre,
+    rayonCratere: 1.25,
+    eruptions: (etat.foyerVolcan?.eruptions ?? 0) + 1,
+  };
 }
 
 const CHAMPS = {
-  joie: { warm: 0.45, volc: -0.3 },
-  calme: { warm: 0.15, volc: -0.2 },
-  tristesse: { warm: -0.5, volc: -0.2 },
-  colere: { warm: 0, volc: 0.85 },
+  joie: { warm: 0.44, volc: -0.1 },
+  calme: { warm: 0.18, volc: -0.08 },
+  tristesse: { warm: -0.44, volc: -0.08 },
 };
 
 /**
@@ -70,41 +176,100 @@ export function appliquerMessage(etat, message, n) {
   const tirer = mulberry32(graineMessage(message.id));
   const { cx, cz } = pointImpact(n, tirer);
   const densite = clamp(Number(v.densite) || 0, 0, 1);
-  const R = 2.2 + 2.6 * densite;
+  if (!etat.centresIles) etat.centresIles = [];
+
+  // Enregistre dynamiquement jusqu'à 5 centres d'îles bien espacés à partir des premiers messages
+  if (!v.masquer && etat.centresIles.length < MAX_ILES) {
+    const loinDeTous = etat.centresIles.every((c) => Math.hypot(cx - c.x, cz - c.z) >= DIST_MIN_ILES);
+    if (loinDeTous) {
+      const estPrincipale = etat.centresIles.length === 0;
+      etat.centresIles.push({
+        x: cx,
+        z: cz,
+        rayon: estPrincipale ? 4.4 : 2.9 + 0.9 * densite,
+        echelle: estPrincipale ? 1.25 : 0.92 + 0.15 * densite,
+        maxH: estPrincipale ? 2.65 : 1.7 + 0.9 * densite,
+      });
+    }
+  }
+
+  if (v.emotion === 'colere') {
+    const R = 5.6;
+    if (v.masquer) return { cx, cz, R, emotion: v.emotion, masque: true };
+    if (!etat.foyerVolcan) {
+      const idxIle = etat.centresIles.length ? centreProche(etat.centresIles, cx, cz) : 0;
+      const cible = etat.centresIles[idxIle] ?? { x: cx, z: cz };
+      if (!etat.centresIles.length) {
+        etat.centresIles.push({ x: cx, z: cz, rayon: 3.8, echelle: 1.0, maxH: 2.5 });
+      }
+      etat.foyerVolcan = { x: cible.x, z: cible.z, idxIle, eruptions: 0 };
+    }
+    const { x: vx, z: vz, idxIle } = etat.foyerVolcan;
+    sculpterVolcan(etat, vx, vz, densite, idxIle);
+    return { cx: vx, cz: vz, R, emotion: v.emotion, masque: false };
+  }
+
+  const R = 2.6 + 2.4 * densite;
   if (v.masquer) return { cx, cz, R, emotion: v.emotion, masque: true };
 
   const champs = CHAMPS[v.emotion];
   if (!champs) return { cx, cz, R, emotion: v.emotion, masque: false };
-  const hCentre = etat.h[sommetProche(cx, cz)];
-  const sigma2 = 2 * (R / 2) ** 2;
-  const hautFond = v.emotion === 'tristesse' && hCentre < -0.1;
 
-  // Seuls les sommets du carré qui contient le disque de rayon R sont parcourus.
-  const ix0 = Math.max(0, Math.floor((cx - R - coord(0)) / PAS));
-  const ix1 = Math.min(COTE - 1, Math.ceil((cx + R - coord(0)) / PAS));
-  const iz0 = Math.max(0, Math.floor((cz - R - coord(0)) / PAS));
-  const iz1 = Math.min(COTE - 1, Math.ceil((cz + R - coord(0)) / PAS));
+  const idxIle = etat.centresIles.length ? centreProche(etat.centresIles, cx, cz) : 0;
+  const centre = etat.centresIles[idxIle] ?? { x: cx, z: cz, rayon: 3.5, echelle: 1, maxH: 2.2 };
+
+  const hCentre = etat.h[sommetProche(cx, cz)];
+  const sigma2 = 2 * (R / 2.0) ** 2;
+  const hautFond = v.emotion === 'tristesse' && hCentre < -0.1;
+  const { wx: wcx, wz: wcz } = deformer(cx, cz);
+
+  const marge = R + 2.2;
+  const ix0 = Math.max(0, Math.floor((cx - marge - coord(0)) / PAS));
+  const ix1 = Math.min(COTE - 1, Math.ceil((cx + marge - coord(0)) / PAS));
+  const iz0 = Math.max(0, Math.floor((cz - marge - coord(0)) / PAS));
+  const iz1 = Math.min(COTE - 1, Math.ceil((cz + marge - coord(0)) / PAS));
+
   for (let iz = iz0; iz <= iz1; iz++) {
     const z = coord(iz);
     for (let ix = ix0; ix <= ix1; ix++) {
       const x = coord(ix);
-      const d = Math.hypot(x - cx, z - cz);
+      const { wx, wz } = deformer(x, z);
+      const d = Math.hypot(wx - wcx, wz - wcz);
       if (d > R) continue;
       const i = indice(ix, iz);
       const w = Math.exp(-(d * d) / sigma2);
       const h = etat.h[i];
-      const f = 1 / (1 + 0.3 * Math.max(0, etat.touches[i] - 3));
-      const brut = deltaBrut(v.emotion, densite, d, x, z, hCentre);
-      const base = brut * w * masqueCotier(x, z) * f;
+      const f = 1 / (1 + 0.28 * Math.max(0, etat.touches[i] - 3));
+      const mask = masqueCotier(x, z) * gardeBrasDeMer(etat.centresIles, wx, wz, idxIle);
+      if (mask <= 0.001) continue;
+
+      const env = enveloppeCentre(centre, wx, wz);
+      const crete = 0.55 + 0.45 * fbm(0.28 * x, 0.28 * z);
+      const plafond = v.emotion === 'calme'
+        ? 0.45 + 1.05 * env
+        : 0.55 + centre.maxH * (0.3 + 0.7 * env) * (0.7 + 0.45 * crete);
+
+      let brut;
+      if (v.emotion === 'joie') {
+        brut = (0.92 + 0.72 * densite) * (0.76 + 0.24 * fbm(0.28 * x, 0.28 * z));
+      } else if (v.emotion === 'calme') {
+        brut = (0.68 + 0.44 * densite) * (0.86 + 0.14 * fbm(0.22 * x, 0.22 * z));
+      } else {
+        brut = hautFond ? 0.25 + 0.25 * densite : -(0.35 + 0.42 * densite);
+      }
+
+      const base = brut * w * mask * f;
       let nouveau = brut > 0
-        ? h + base * (1 - clamp(h / 3.2, 0, 0.95))
+        ? h + base * (1 - clamp(h / plafond, 0, 0.96))
         : h + base * (1 - clamp(-h / 1.5, 0, 0.95));
-      // Le haut-fond reste sous l'eau (−0,08 au plus) et ne relève jamais un sommet déjà plus haut.
+
       if (hautFond) nouveau = h >= -0.08 ? h : Math.min(nouveau, -0.08);
       etat.h[i] = clamp(nouveau, H_MIN, H_MAX);
       etat.warm[i] = clamp(etat.warm[i] + champs.warm * w, 0, 1);
-      etat.volc[i] = clamp(etat.volc[i] + champs.volc * w, 0, 1);
-      if (w >= 0.1) etat.touches[i]++; // après le calcul (bible §6.2, étape 4)
+      if (etat.volc[i] < 0.5) {
+        etat.volc[i] = clamp(etat.volc[i] + champs.volc * w, 0, 1);
+      }
+      if (w >= 0.1) etat.touches[i]++;
     }
   }
   return { cx, cz, R, emotion: v.emotion, masque: false };
