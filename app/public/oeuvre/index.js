@@ -38,21 +38,42 @@ export async function demarrerOeuvre() {
   const base = baseDemandee(location.search);
   const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = creerScene(canvas, { mouvementReduit });
-  const etat = etatInitial();
-  scene.afficher(etat);
+  scene.afficher(etatInitial());
+
+  const terre = document.getElementById('part-terre');
+  const oeuvre = { base, messages: [], etat: null, impacts: [], scene, partDeTerre: () => partDeTerre(oeuvre.etat) };
+
+  // T4 · Toute la carte est rejouée à chaque lecture (300 messages en quelques ms) : un nouveau message, des valeurs
+  // de l'IA qui remplacent les valeurs locales (bible §6.3, « la carte s'affine ») ou une fourche donnent la même
+  // carte qu'un chargement de la page. La scène passe de l'ancienne carte à la nouvelle en 1,5 s.
+  function rejouer(messages, { transition = true } = {}) {
+    const ordre = ordreDeChaine(messages);
+    const etat = etatInitial();
+    const impacts = sculpter(etat, ordre);
+    scene.afficher(etat, { transition });
+    // O4 · marques : prévision en filaire (valeurs locales, l'IA n'a pas encore répondu), brume des messages masqués.
+    const marques = [];
+    ordre.forEach((m, n) => {
+      const impact = impacts[n];
+      if (!impact) return;
+      if (impact.masque) marques.push({ id: m.id, type: 'brume', ...impact });
+      else if (m.values_source === 'local') marques.push({ id: m.id, type: 'prevision', ...impact });
+    });
+    scene.afficherMarques(marques, etat);
+    if (terre) {
+      terre.textContent = `${Math.round(partDeTerre(etat) * 100)} % de terre`;
+      terre.hidden = false;
+    }
+    Object.assign(oeuvre, { messages, etat, impacts });
+  }
 
   const messages = await chargerMessages(base).catch((e) => {
     console.error(e);
     return [];
   });
-
-  const impacts = sculpter(etat, ordreDeChaine(messages));
-  scene.afficher(etat);
-  const terre = document.getElementById('part-terre');
-  if (terre) {
-    terre.textContent = `${Math.round(partDeTerre(etat) * 100)} % de terre`;
-    terre.hidden = false;
-  }
+  rejouer(messages, { transition: false });
+  // La vraie chaîne : app.js relit /api/chaine à chaque événement du flux et nous la passe.
+  if (base === null) window.addEventListener('chaine-lue', (ev) => rejouer(ev.detail.messages));
 
   if (base !== null) {
     const etiquette = document.getElementById('etiquette-base');
@@ -61,6 +82,6 @@ export async function demarrerOeuvre() {
   }
 
   // Pour la console du navigateur et les vérifications à la main (O2, T6) : rien d'autre ne s'en sert.
-  window.oeuvre = { base, messages, etat, impacts, scene, partDeTerre: () => partDeTerre(etat) };
+  window.oeuvre = oeuvre;
   return window.oeuvre;
 }

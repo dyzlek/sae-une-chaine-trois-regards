@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-09 · S50 · T4 : un message de la page jusqu'à l'œuvre, en direct (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- **O2 (version bible §6.2) dans `feat/t4-oeuvre-en-direct`**, repris de `essai/o2-sculpture`. L'essai « archipel à 5 îles » est mis de côté sur `essai/o2-archipel`, sans validation.
+- **L'œuvre en direct (D-054) :** l'île se re-sculpte à chaque événement du flux, sans recharger, avec une transition de 1,5 s.
+- **O4 :** prévision en filaire pour les messages à valeurs locales, effacée quand l'IA répond ; brume grise pour les messages masqués.
+- **Vérifié sur la chaîne d'essai (Tailscale)** : un message écrit dans la console entre dans le bloc 11. L'île passe de 7 à 8 % de terre avec son filaire. Environ 50 s plus tard, l'IA simulée répond : le filaire s'efface, puis le message est confirmé. Bases 10 et 300 vues aussi.
+- `npm test` : 237 réussis, 5 sautés, 0 échec.
+
+**Reste :** la balise du nœud sur la brume (O3) ; la seconde partie de T4 avec les vraies valeurs de l'IA (lun. 11/01).
+**Décisions :** `D-054`.
+
 ### 2026-12-09 · S50 · T4 : un message suivi de la page jusqu'à ce que lit l'œuvre (Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **T4 (#58) :** `npm run bout-en-bout`. Un message écrit par la page passe par `en_attente`, puis `dans_un_bloc` avec ses valeurs locales, puis reçoit `values_ready` et `confirme`. `/api/chaine` le rend ensuite avec les mêmes valeurs de l'IA simulée. 11 vérifications sur 11, deux fois, en environ 75 s. Procédure : [09-jonction.md](09-jonction.md), section 5.

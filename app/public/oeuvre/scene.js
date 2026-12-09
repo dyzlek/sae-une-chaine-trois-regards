@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, NB_SOMMETS, COULEURS, biome } from './terrain.js';
-import { smoothstep } from './alea.js';
+import { smoothstep, clamp } from './alea.js';
 
 /** Échelle verticale : une unité de `h` vaut 1,48 unité de scène (comme les esquisses de la bible §7). */
 export const ECHELLE_HAUTEUR = 1.48;
@@ -201,23 +201,125 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   // ---------- Dessiner un état du terrain ----------
   const couleurs = Object.fromEntries(Object.entries(COULEURS).map(([k, v]) => [k, new THREE.Color(v)]));
   const fondu = new THREE.Color();
-  function afficher(etat) {
+  // Carte affichée (depuis) et carte visée (vers) : une nouvelle carte arrive en 1,5 s (bible §6.3), sans saut.
+  const depuisY = new Float32Array(NB_SOMMETS);
+  const depuisC = new Float32Array(NB_SOMMETS * 3);
+  const versY = new Float32Array(NB_SOMMETS);
+  const versC = new Float32Array(NB_SOMMETS * 3);
+  const DUREE_TRANSITION = 1.5;
+  let transitionDebut = null; // en secondes de l'horloge de la scène ; null = rien en cours
+
+  function poser(t) {
     const pos = sol.geometry.attributes.position;
     const col = sol.geometry.attributes.color;
+    const k = smoothstep(0, 1, t);
     for (let i = 0; i < NB_SOMMETS; i++) {
-      const h = etat.h[i];
-      pos.setY(i, h * ECHELLE_HAUTEUR);
-      const b = biome(h, etat.warm[i], etat.volc[i], etat.river[i] === 1);
-      let c = couleurs[b];
-      // Sous l'eau, Abysse et Lagon se fondent autour de h = −0,5 (comme les esquisses de la bible §7) :
-      // la règle de la bible §6.2 garde le biome, seul le passage de couleur est adouci (D-050).
-      if (b === 'abysse' || b === 'lagon') c = fondu.copy(couleurs.abysse).lerp(couleurs.lagon, smoothstep(-0.65, -0.35, h));
-      col.setXYZ(i, c.r, c.g, c.b);
+      pos.setY(i, depuisY[i] + (versY[i] - depuisY[i]) * k);
+      const j = 3 * i;
+      col.setXYZ(i, ...[0, 1, 2].map((c) => depuisC[j + c] + (versC[j + c] - depuisC[j + c]) * k));
     }
     pos.needsUpdate = true;
     col.needsUpdate = true;
     sol.geometry.computeVertexNormals();
     sol.geometry.computeBoundingSphere();
+  }
+
+  function afficher(etat, { transition = false } = {}) {
+    const pos = sol.geometry.attributes.position;
+    const col = sol.geometry.attributes.color;
+    for (let i = 0; i < NB_SOMMETS; i++) {
+      depuisY[i] = pos.getY(i);
+      depuisC[3 * i] = col.getX(i);
+      depuisC[3 * i + 1] = col.getY(i);
+      depuisC[3 * i + 2] = col.getZ(i);
+      const h = etat.h[i];
+      versY[i] = h * ECHELLE_HAUTEUR;
+      const b = biome(h, etat.warm[i], etat.volc[i], etat.river[i] === 1);
+      let c = couleurs[b];
+      // Sous l'eau, Abysse et Lagon se fondent autour de h = −0,5 (comme les esquisses de la bible §7) :
+      // la règle de la bible §6.2 garde le biome, seul le passage de couleur est adouci (D-050).
+      if (b === 'abysse' || b === 'lagon') c = fondu.copy(couleurs.abysse).lerp(couleurs.lagon, smoothstep(-0.65, -0.35, h));
+      versC[3 * i] = c.r;
+      versC[3 * i + 1] = c.g;
+      versC[3 * i + 2] = c.b;
+    }
+    if (transition && !mouvementReduit) {
+      transitionDebut = horloge.getElapsed();
+    } else {
+      transitionDebut = null;
+      poser(1);
+    }
+  }
+
+  // ---------- O4 · Marques : prévision en filaire et brume des messages masqués (bible §6.3) ----------
+  // Filaire : un anneau qui épouse le relief 0,10 au-dessus (jamais sous l'eau), opacité 0,72, couleur du nœud
+  // à venir avec les balises (O3) ; il s'efface en 1,5 s quand l'IA répond. Brume : nappe grise sur l'eau, sans relief.
+  const marques = new Map(); // id → { mesh, type, disparition }
+  const matFilaire = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, wireframe: true, transparent: true, opacity: 0.72, fog: false });
+  const matBrume = new THREE.MeshBasicMaterial({ color: 0x7b8798, transparent: true, opacity: 0.55, depthWrite: false });
+
+  function hauteurEn(etat, x, z) {
+    const fx = clamp((x + TAILLE / 2) / (TAILLE / (COTE - 1)), 0, COTE - 1);
+    const fz = clamp((z + TAILLE / 2) / (TAILLE / (COTE - 1)), 0, COTE - 1);
+    const x0 = Math.floor(fx), z0 = Math.floor(fz);
+    const x1 = Math.min(COTE - 1, x0 + 1), z1 = Math.min(COTE - 1, z0 + 1);
+    const tx = fx - x0, tz = fz - z0;
+    const h = (ix, iz) => etat.h[iz * COTE + ix];
+    const haut = (h(x0, z0) * (1 - tx) + h(x1, z0) * tx) * (1 - tz) + (h(x0, z1) * (1 - tx) + h(x1, z1) * tx) * tz;
+    return haut * ECHELLE_HAUTEUR;
+  }
+
+  function creerMarque(m, etat) {
+    if (m.type === 'brume') {
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(m.R, 32), matBrume.clone());
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(m.cx, 0.35, m.cz);
+      mesh.renderOrder = 2;
+      return mesh;
+    }
+    const geo = new THREE.RingGeometry(0.15, m.R, 20, 4);
+    geo.rotateX(-Math.PI / 2);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + m.cx, z = p.getZ(i) + m.cz;
+      p.setXYZ(i, x, Math.max(hauteurEn(etat, x, z), 0) + 0.1, z);
+    }
+    const mesh = new THREE.Mesh(geo, matFilaire.clone());
+    mesh.renderOrder = 3;
+    return mesh;
+  }
+
+  function afficherMarques(liste, etat) {
+    const voulues = new Set();
+    for (const m of liste) {
+      const cle = `${m.type}:${m.id}`;
+      voulues.add(cle);
+      const ancienne = marques.get(cle);
+      if (ancienne) {
+        scene.remove(ancienne.mesh); // le relief a pu changer : on la refait collée à la nouvelle carte
+        ancienne.mesh.geometry.dispose();
+      }
+      const mesh = creerMarque(m, etat);
+      scene.add(mesh);
+      marques.set(cle, { mesh, base: mesh.material.opacity, disparition: null });
+    }
+    for (const [cle, marque] of marques) {
+      if (!voulues.has(cle) && marque.disparition === null) marque.disparition = horloge.getElapsed();
+    }
+  }
+
+  function animerMarques(maintenant) {
+    for (const [cle, marque] of marques) {
+      if (marque.disparition === null) continue;
+      const t = mouvementReduit ? 1 : (maintenant - marque.disparition) / DUREE_TRANSITION;
+      marque.mesh.material.opacity = marque.base * Math.max(0, 1 - t);
+      if (t >= 1) {
+        scene.remove(marque.mesh);
+        marque.mesh.geometry.dispose();
+        marque.mesh.material.dispose();
+        marques.delete(cle);
+      }
+    }
   }
 
   // ---------- Taille de l'écran ----------
@@ -242,7 +344,14 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   const horloge = new THREE.Timer();
   renderer.setAnimationLoop((temps) => {
     horloge.update(temps);
-    if (!mouvementReduit) uniformes.uTemps.value = horloge.getElapsed();
+    const maintenant = horloge.getElapsed();
+    if (!mouvementReduit) uniformes.uTemps.value = maintenant;
+    if (transitionDebut !== null) {
+      const t = (maintenant - transitionDebut) / DUREE_TRANSITION;
+      poser(Math.min(1, t));
+      if (t >= 1) transitionDebut = null;
+    }
+    animerMarques(maintenant);
     controles.update();
     ciel.position.copy(camera.position); // le ciel suit l'œil : l'horizon reste à l'infini
     renderer.render(scene, camera);
@@ -250,6 +359,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
   return {
     afficher,
+    afficherMarques,
     reglerVagues(amplitude) {
       uniformes.uAmplitude.value = amplitude;
     },

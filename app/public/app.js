@@ -62,6 +62,9 @@ async function rafraichirMessages() {
   $('messages').replaceChildren(...c.messages.slice().reverse().map(ligneMessage)); // le plus récent en haut
   $('titre-file').hidden = c.file.length === 0;
   $('liste-file').replaceChildren(...c.file.map(ligneMessage));
+  // T4 · l'œuvre (oeuvre/index.js) se re-sculpte à chaque lecture de la chaîne : un message, une valeur de l'IA
+  // ou une fourche se voient sans recharger la page.
+  window.dispatchEvent(new CustomEvent('chaine-lue', { detail: c }));
 }
 
 function noterEvenement(type, data) {

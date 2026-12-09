@@ -14,6 +14,14 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-054 · L'œuvre en direct (T4, O4) : toute la carte rejouée à chaque lecture de la chaîne, transition de 1,5 s, marques à part
+- **Date :** 2026-12-09 · Dylan, avec Claude Code · branche `feat/t4-oeuvre-en-direct`
+- **Contexte :** T4 demande qu'un message écrit dans la page se voie dans l'œuvre : prévision en filaire, puis solidification quand l'IA répond, brume pour un message masqué (bible §6.3, backlog O4). O2 ne sculptait la carte qu'au chargement de la page.
+- **Décision :** `app.js` annonce chaque lecture de `/api/chaine` (événement `chaine-lue`) ; `oeuvre/index.js` rejoue **toute** la carte depuis l'état initial et la passe à la scène, qui va de l'ancienne carte à la nouvelle en 1,5 s. Les marques sont des maillages à part, jamais un découpage du terrain : un anneau filaire (opacité 0,72, 0,10 au-dessus du relief, jamais sous l'eau) pour chaque message en `values_source = local`, qui s'efface en 1,5 s quand ses valeurs passent à `ia` ; une nappe grise `#7B8798` sur l'eau pour un message masqué. Mouvement réduit : pas de transition.
+- **Pourquoi :** rejouer 300 messages prend quelques millisecondes. Une seule façon de calculer la carte donne, en direct comme au chargement, exactement la même carte, y compris après une fourche ou des valeurs de l'IA arrivées pour un message ancien (bible §6.3, « la carte s'affine »). Une seule connexion SSE : l'œuvre réutilise la lecture de `app.js`.
+- **Écarté :** appliquer seulement le nouveau message (faux après une fourche ou des valeurs remplacées) ; une seconde connexion SSE pour l'œuvre ; `PlaneGeometry` 8 × 8 du backlog pour le filaire (la bible §6.3 dit `RingGeometry` : elle fait foi).
+- **Reste :** la balise du nœud et la mention « Message masqué » sur la brume (avec O3).
+
 ### D-053 · Bout en bout (T4) : un message suivi par le flux SSE de la page, comme le navigateur le reçoit
 - **Date :** 2026-12-09 · Nicolas, avec Claude Code · procédure [09-jonction.md](09-jonction.md), section 5
 - **Contexte :** T4 demande de montrer qu'un message écrit dans la page arrive jusqu'à l'œuvre : il passe par l'API interne du nœud (N8), un bloc, le worker (IA), puis revient à la page par SSE et par `/api/chaine`, que lit l'œuvre.
