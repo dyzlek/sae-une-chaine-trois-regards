@@ -2,13 +2,14 @@
 //
 // - Par défaut : la chaîne du nœud (/api/chaine).
 // - Avec ?base=vide, ?base=10 ou ?base=300 : une base de test (bases-test.js), sans nœud ni IA.
-// En O1 la scène montre l'état initial (océan vierge, bible §6.1) ; O2 sculptera le terrain avec ces messages.
+// O2 : les messages sont rejoués dans l'ordre de la chaîne sur l'état initial (bible §6.2), puis dessinés.
 // Sans WebGL, la page garde tout le reste (console, liste des messages) : l'œuvre n'est jamais indispensable
 // pour lire la chaîne (bible §8.2, « Historique » double la scène).
 
 import { creerScene } from './scene.js';
 import { etatInitial, partDeTerre } from './terrain.js';
 import { BASES, baseDemandee, genererBase } from './bases-test.js';
+import { sculpter, ordreDeChaine } from './sculpture.js';
 
 async function chargerMessages(base) {
   if (base !== null) return genererBase(BASES[base]);
@@ -45,6 +46,14 @@ export async function demarrerOeuvre() {
     return [];
   });
 
+  const impacts = sculpter(etat, ordreDeChaine(messages));
+  scene.afficher(etat);
+  const terre = document.getElementById('part-terre');
+  if (terre) {
+    terre.textContent = `${Math.round(partDeTerre(etat) * 100)} % de terre`;
+    terre.hidden = false;
+  }
+
   if (base !== null) {
     const etiquette = document.getElementById('etiquette-base');
     etiquette.textContent = `Base de test · ${messages.length} message${messages.length > 1 ? 's' : ''}`;
@@ -52,6 +61,6 @@ export async function demarrerOeuvre() {
   }
 
   // Pour la console du navigateur et les vérifications à la main (O2, T6) : rien d'autre ne s'en sert.
-  window.oeuvre = { base, messages, etat, scene, partDeTerre: () => partDeTerre(etat) };
+  window.oeuvre = { base, messages, etat, impacts, scene, partDeTerre: () => partDeTerre(etat) };
   return window.oeuvre;
 }

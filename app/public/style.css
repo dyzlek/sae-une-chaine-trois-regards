@@ -342,3 +342,4 @@ main > * { width: 100%; }
 .entete { padding: 6px 12px; }
 .entete h1 { display: flex; align-items: baseline; gap: 8px; font-size: 1rem; }
 .nom-noeud { color: var(--noeud-c); font-weight: 500; font-size: 0.6875rem; }
+.part-terre { color: var(--embruns); font-weight: 400; font-size: 0.6875rem; }

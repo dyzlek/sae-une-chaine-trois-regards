@@ -14,6 +14,14 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-051 · Sculpture du terrain (O2, essai) : un module à part, trois points de la bible §6.2 précisés
+- **Date :** 2026-12-09 · O2 en essai (Dylan, avec Claude Code), branche `essai/o2-sculpture`, à valider par Nicolas
+- **Contexte :** la bible §6.2 donne les formules de la sculpture, mais laisse trois cas ouverts : un message sans émotion connue, un haut-fond (`tristesse` en pleine mer) qui touche un sommet déjà au-dessus de `−0,08`, et ce que modifient `warm` et `volc` (avec ou sans masque et amortissement).
+- **Décision :** `app/public/oeuvre/sculpture.js`, sans rendu, testable dans Node comme `terrain.js` (D-050). Les messages sont rejoués à chaque chargement, dans l'ordre bloc puis position, sur l'état initial. Les trois cas : (1) un message sans valeurs ou d'émotion inconnue garde son rang `n` mais ne sculpte rien ; (2) le haut-fond ne relève jamais un sommet déjà à `−0,08` ou plus, et plafonne les autres à `−0,08` ; (3) `warm` et `volc` varient de `coefficient × w`, sans masque ni amortissement, comme écrit dans le tableau. Le `% de terre` s'affiche à côté du nom du nœud.
+- **Pourquoi :** le rang `n` fixe la place de chaque message sur la spirale : sauter un message décalerait tous les suivants. Le haut-fond « reste sous l'eau » (bible) : relever un rivage le contredirait. Mesuré avec les bases de test : 8 % de terre à 10 messages, 25 % à 30, 35 % à 100, 45 % à 300, proche de la simulation de la bible (9, 20, 35, 45 %).
+- **Écarté :** recalculer seulement le dernier message à l'arrivée d'un bloc (une fourche, O5, impose de tout rejouer, et 300 messages se rejouent en quelques millisecondes) ; tirer les points d'impact avec `timestamp` (interdit par la spec §5.3).
+- **Écart restant :** à 300 messages, plus de falaise (15 % contre 6 %) et moins de mousse (3 % contre 12 %) que la simulation de la bible ; elle n'était qu'un ordre de grandeur (T6 tranchera).
+
 ### D-050 · Scène de l'œuvre (O1) : Three.js servi depuis `node_modules`, calculs sans rendu dans des modules à part, trois bases de test tirées par Mulberry32
 - **Date :** 2026-12-07 · O1 (Nicolas, avec Claude Code)
 - **Contexte :** D-024 impose Three.js par `importmap`, sans CDN ni build. La bible §6.1 et §6.4 fixe le bassin, la grille de 48 × 48 sommets, Mulberry32, `ImprovedNoise`, le fBM et l'état initial. Le backlog demande trois bases de test (vide, 10 et 300 messages), qui serviront aussi à O2 et T6.
