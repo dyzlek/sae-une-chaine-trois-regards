@@ -9,11 +9,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp } from './alea.js';
 import { PLAFONDS, NOEUDS_VISUEL } from './decors.js';
 
-// Seuils avec hystérésis (évite tout clignotement aux frontières)
-const SEUIL_0_VERS_1 = 44;
-const SEUIL_1_VERS_0 = 38;
-const SEUIL_1_VERS_2 = 88;
-const SEUIL_2_VERS_1 = 80;
+// Seuils avec hystérésis calibrés pour rendre les transitions quasi imperceptibles
+// (les micro-détails disparaissent uniquement quand ils deviennent sous-pixellaires)
+const SEUIL_0_VERS_1 = 58;
+const SEUIL_1_VERS_0 = 52;
+const SEUIL_1_VERS_2 = 108;
+const SEUIL_2_VERS_1 = 98;
 
 /** Prépare une géométrie (non-indexée, sans UV, teintée par vertexColors) pour mergeGeometries. */
 function piece(geo, hex) {
@@ -72,6 +73,14 @@ function toitDeuxPentes(longueurX, largeurZ, hauteur, x, yBase, z, hex) {
   const g = new THREE.ExtrudeGeometry(shape, { depth: longueurX, bevelEnabled: false });
   g.rotateY(Math.PI / 2);
   g.translate(x - longueurX / 2, yBase, z);
+  return piece(g, hex);
+}
+
+/** Simple anneau de rambarde pour LOD1 (garde la silhouette sans masquer la lanterne). */
+function anneauSimple(r, y, seg, hex) {
+  const g = new THREE.TorusGeometry(r, 0.030, 4, seg);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, y, 0);
   return piece(g, hex);
 }
 
@@ -205,17 +214,21 @@ function construireModele1() {
   ]);
 
   const lod1 = mergeGeometries([
-    cylindre(0.56, 0.62, 0.22, 8, 0.11, pierre),
-    cylindre(0.31, 0.50, 2.28, 8, 1.36, blanc),
+    cylindre(0.60, 0.66, 0.24, 8, 0.12, pierre),
+    cylindre(0.31, 0.51, 2.24, 8, 1.38, blanc),
     cylindre(0.39, 0.44, 0.50, 8, 1.46, cyan),
-    cylindre(0.47, 0.38, 0.14, 8, 2.54, pierreClaire),
+    cylindre(0.48, 0.40, 0.15, 8, 2.52, pierreClaire),
+    anneauSimple(0.45, 2.79, 8, ardoise), // rambarde simplifiée (laisse voir la lanterne)
     cone(0.38, 0.44, 8, 3.28, ardoise),
+    cylindre(0.02, 0.03, 0.24, 4, 3.60, ardoise),
   ]);
 
   const lod2 = mergeGeometries([
-    cylindre(0.31, 0.52, 2.55, 6, 1.28, blanc),
-    cylindre(0.39, 0.45, 0.54, 6, 1.46, cyan),
-    cone(0.38, 0.46, 6, 3.26, ardoise),
+    cylindre(0.58, 0.64, 0.24, 6, 0.12, pierre),
+    cylindre(0.31, 0.51, 2.34, 6, 1.40, blanc),
+    cylindre(0.39, 0.44, 0.52, 6, 1.46, cyan),
+    cylindre(0.46, 0.40, 0.18, 6, 2.56, ardoise),
+    cone(0.38, 0.46, 6, 3.28, ardoise),
   ]);
 
   return { lod0, lod1, lod2, yLanterne: 2.83, rLanterne: 0.25, facesLanterne: 10 };
@@ -282,17 +295,22 @@ function construireModele2() {
   ]);
 
   const lod1 = mergeGeometries([
-    boite(1.18, 0.18, 1.18, 0, 0.09, 0, socle),
-    cylindre(0.47, 0.67, 2.08, 4, 1.20, pierreClaire, 0, rot45),
-    cylindre(0.57, 0.62, 0.46, 4, 1.30, ambre, 0, rot45),
-    boite(0.96, 0.16, 0.96, 0, 2.28, 0, pierreClaire),
-    cone(0.48, 0.44, 4, 3.12, ardoise, rot45),
+    boite(1.24, 0.22, 1.24, 0, 0.11, 0, socle),
+    cylindre(0.47, 0.67, 2.04, 4, 1.22, pierreClaire, 0, rot45),
+    cylindre(0.57, 0.62, 0.44, 4, 1.30, ambre, 0, rot45),
+    boite(1.00, 0.16, 1.00, 0, 2.28, 0, pierreClaire),
+    boite(0.98, 0.05, 0.98, 0, 2.38, 0, ardoise), // bordure galerie (laisse voir la lanterne)
+    boite(0.72, 0.12, 0.72, 0, 2.94, 0, ardoise),
+    cone(0.44, 0.36, 4, 3.18, ardoise, rot45),
+    cylindre(0.018, 0.028, 0.30, 4, 3.52, ardoise),
   ]);
 
   const lod2 = mergeGeometries([
-    cylindre(0.48, 0.68, 2.24, 4, 1.12, pierreClaire, 0, rot45),
-    cylindre(0.58, 0.63, 0.48, 4, 1.28, ambre, 0, rot45),
-    cone(0.50, 0.44, 4, 3.10, ardoise, rot45),
+    boite(1.20, 0.22, 1.20, 0, 0.11, 0, socle),
+    cylindre(0.47, 0.67, 2.12, 4, 1.24, pierreClaire, 0, rot45),
+    cylindre(0.57, 0.62, 0.46, 4, 1.30, ambre, 0, rot45),
+    boite(0.98, 0.22, 0.98, 0, 2.34, 0, pierreClaire),
+    cone(0.48, 0.46, 4, 3.16, ardoise, rot45),
   ]);
 
   return { lod0, lod1, lod2, yLanterne: 2.63, rLanterne: 0.30, facesLanterne: 4, rotLanterne: rot45 };
@@ -346,18 +364,24 @@ function construireModele3() {
   ]);
 
   const lod1 = mergeGeometries([
-    cylindre(0.54, 0.60, 0.26, 6, 0.13, basalte),
-    cylindre(0.25, 0.43, 2.66, 6, 1.62, blanc),
-    cylindre(0.36, 0.39, 0.36, 6, 1.18, violet),
-    cylindre(0.30, 0.33, 0.36, 6, 2.02, violet),
-    cylindre(0.40, 0.32, 0.16, 6, 2.98, violet),
-    cone(0.34, 0.88, 6, 4.00, ardoise),
+    cylindre(0.56, 0.62, 0.30, 6, 0.15, basalte),
+    cylindre(0.25, 0.43, 2.60, 6, 1.66, blanc),
+    cylindre(0.365, 0.395, 0.34, 6, 1.18, violet),
+    cylindre(0.305, 0.335, 0.34, 6, 2.02, violet),
+    cylindre(0.42, 0.34, 0.16, 6, 2.98, violet),
+    anneauSimple(0.39, 3.26, 6, ardoise), // rambarde simplifiée (laisse voir la lanterne)
+    cone(0.34, 0.56, 6, 3.88, ardoise),
+    cylindre(0.14, 0.18, 0.08, 6, 4.02, violet),
+    cone(0.15, 0.46, 6, 4.28, ardoise),
   ]);
 
   const lod2 = mergeGeometries([
-    cylindre(0.26, 0.46, 2.95, 6, 1.48, blanc),
-    cylindre(0.32, 0.36, 0.54, 6, 1.85, violet),
-    cone(0.34, 0.88, 6, 3.98, ardoise),
+    cylindre(0.54, 0.60, 0.30, 6, 0.15, basalte), // garde le même socle sombre !
+    cylindre(0.25, 0.43, 2.66, 6, 1.66, blanc),
+    cylindre(0.365, 0.395, 0.34, 6, 1.18, violet), // garde les 2 bandes violettes !
+    cylindre(0.305, 0.335, 0.34, 6, 2.02, violet),
+    cylindre(0.40, 0.34, 0.16, 6, 2.98, violet),
+    cone(0.34, 0.96, 6, 4.06, ardoise),
   ]);
 
   return { lod0, lod1, lod2, yLanterne: 3.33, rLanterne: 0.23, facesLanterne: 6 };
@@ -426,20 +450,23 @@ function construireModele4() {
   ]);
 
   const lod1 = mergeGeometries([
-    cylindre(0.50, 0.56, 0.18, 8, 0.09, pierreSombre),
-    cylindre(0.28, 0.46, 2.08, 8, 1.22, blanc),
+    cylindre(0.54, 0.60, 0.24, 8, 0.12, pierreSombre),
+    cylindre(0.28, 0.46, 2.04, 8, 1.28, blanc),
     cylindre(0.35, 0.39, 0.34, 8, 1.48, brique),
-    cylindre(0.42, 0.34, 0.12, 8, 2.31, pierreClaire),
-    cone(0.35, 0.40, 8, 3.04, ardoise),
-    boite(0.82, 0.52, 0.64, 0.64, 0.26, 0.08, pierre),
-    toitDeuxPentes(0.90, 0.74, 0.32, 0.64, 0.52, 0.08, ardoise),
+    cylindre(0.44, 0.38, 0.14, 8, 2.32, pierreClaire),
+    anneauSimple(0.41, 2.58, 8, ardoise),
+    cone(0.35, 0.40, 8, 3.06, ardoise),
+    boite(0.84, 0.56, 0.66, 0.64, 0.32, 0.08, pierre),
+    toitDeuxPentes(0.94, 0.78, 0.34, 0.64, 0.60, 0.08, ardoise),
   ]);
 
   const lod2 = mergeGeometries([
-    cylindre(0.28, 0.46, 2.26, 6, 1.13, blanc),
+    cylindre(0.52, 0.58, 0.22, 6, 0.11, pierreSombre),
+    cylindre(0.28, 0.46, 2.12, 6, 1.28, blanc),
     cylindre(0.35, 0.39, 0.36, 6, 1.48, brique),
-    cone(0.35, 0.42, 6, 3.02, ardoise),
-    boite(0.76, 0.54, 0.60, 0.62, 0.27, 0.08, pierre),
+    cone(0.35, 0.42, 6, 3.06, ardoise),
+    boite(0.82, 0.54, 0.64, 0.64, 0.30, 0.08, pierre),
+    boite(0.88, 0.22, 0.70, 0.64, 0.68, 0.08, ardoise),
   ]);
 
   return { lod0, lod1, lod2, yLanterne: 2.61, rLanterne: 0.23, facesLanterne: 10 };
