@@ -137,6 +137,14 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
   const elStatVolcan = document.getElementById('stat-volcan');
   const elStatEmotions = document.getElementById('stat-emotions');
   const elStatBiomes = document.getElementById('stat-biomes');
+  const elStatLod = document.getElementById('stat-lod');
+
+  function majStatLOD() {
+    if (!elStatLod || !scene.statsLOD) return;
+    const s = scene.statsLOD();
+    elStatLod.textContent = `LOD phares : ${s.total} (LOD0 ${s.lod0} · LOD1 ${s.lod1} · LOD2 ${s.lod2} · ${s.allumes} allumés)`;
+  }
+  setInterval(majStatLOD, 250);
 
   if (elSource) elSource.value = source;
 
