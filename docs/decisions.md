@@ -14,6 +14,13 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-056 · Délai des appels aux pairs : une minuterie totale, connexion comprise
+**Contexte :** avec un pair absent sur Tailscale (`noeud-a` le 10/12), `GET /status` vers lui échouait en `ETIMEDOUT` après ~21 s : `req.setTimeout` ne mesure que l'inactivité d'une socket déjà ouverte, pas l'attente de connexion. La production attend tous les pairs avant de signer, donc la fenêtre de 2 à 15 s du créneau était toujours dépassée et `noeud-c` ne produisait plus aucun bloc.
+**Choix :** une minuterie `setTimeout` de `DELAI_MS` (3 s) qui détruit la requête, effacée à la fermeture de la requête.
+**Écarté :** retirer `noeud-a` de `PEERS` (ne règle rien quand un pair tombe en pleine journée) ; ne plus attendre tous les pairs avant de produire (change la règle de la spec 4.2, condition 4).
+
+---
+
 ### D-055 · Sculpture O2 en archipel dynamique à 8 îles, volcan à cratère inversé et panneau `/admin` (O3 séparé sur `feat/o3-decors`)
 - **Date :** 2026-12-10 · O2 (branche `feat/o2-archipel` → `main`)
 - **Contexte :** la spirale brute de la bible §6.2 fusionnait vite en une seule masse, et les messages `colere` éparpillés laissaient des taches noires. Il fallait un archipel de plusieurs îles séparées par de vrais bras de mer **sans aucune coordonnée figée**, un volcan à cratère inversé net, des plages plates sans gris, des falaises sans bavure bleue, des vagues côtières orientées vers le rivage, et une séparation stricte entre **O2** (terrain pur) et **O3** (arbres, rochers, fumée, balises, phares, voiliers).
