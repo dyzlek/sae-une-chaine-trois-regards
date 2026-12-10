@@ -106,15 +106,19 @@ function creerMessageAdmin(emotion, rang) {
  */
 export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMiseAJour }) {
   const panneau = document.getElementById('panneau-admin');
-  if (!panneau) return null;
+  const estRouteAdmin = /^\/admin\/?$/.test(location.pathname);
+  if (!panneau || !estRouteAdmin) return null;
+
+  panneau.hidden = false;
+  panneau.open = true;
 
   const baseSimulee = ordreDeChaine(genererBase(300));
   const messagesDirect = ordreDeChaine(messagesInitiaux);
 
-  // Source active : base simulée 300 si ?base= est demandé, sinon chaîne en direct
-  let source = baseInitiale !== null ? 'simulee' : 'direct';
+  // Sur /admin : ouvre directement sur la simulation 0 → 300 (sauf si on bascule sur « Chaîne en direct »)
+  let source = 'simulee';
   let listeCustom = null;
-  let curseur = baseInitiale === 'vide' ? 0 : messagesDirect.length;
+  let curseur = baseInitiale === 'vide' ? 0 : (baseInitiale !== null ? messagesDirect.length : 0);
 
   let lecture = false;
   let timerLecture = null;
@@ -275,12 +279,7 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     });
   });
 
-  // Ouvre automatiquement le panneau si ?admin=1 est dans l'URL
-  if (new URLSearchParams(location.search).get('admin') === '1') {
-    panneau.open = true;
-  }
-
-  // Synchronise les stats initiales sans changer la scène déjà affichée
+  // Synchronise les stats initiales sur /admin
   rendre(curseur);
 
   return { allerA: rendre, arreter: arreterLecture };
