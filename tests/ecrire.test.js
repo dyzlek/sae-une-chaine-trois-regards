@@ -1,7 +1,7 @@
 // P2 · Écran d'écriture : les fonctions pures de app/public/ecrire.js (le reste est vérifié dans le navigateur).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { longueur, niveau, preparer, LIMITE, PROCHE } from '../app/public/ecrire.js';
+import { longueur, niveau, preparer, indicationsQuiTiennent, INDICATIONS, LIMITE, PROCHE } from '../app/public/ecrire.js';
 import { limitesContenu } from '../node/validite.js';
 
 test('preparer : bords retirés selon la liste de la spec §2.1, sauts de ligne en espaces', () => {
@@ -27,4 +27,17 @@ test('longueur : en points de code (un emoji simple compte 1, ❤\uFE0F en compt
 
 test('niveau du compteur : vide, normal, proche dès 260, dépassé après 280', () => {
   assert.deepEqual([0, 1, PROCHE - 1, PROCHE, LIMITE, LIMITE + 1].map(niveau), ['vide', 'normal', 'normal', 'proche', 'proche', 'depasse']);
+});
+
+test('indications du champ vide : la forme la plus longue qui tient, dans l’ordre ; jamais aucune', () => {
+  const mesurer = (t) => [...t].length * 8; // 8 px par caractère
+  assert.deepEqual(indicationsQuiTiennent(INDICATIONS, 10_000, mesurer), INDICATIONS.map((f) => f[0]));
+  // Téléphone (environ 230 px) : toutes les indications gardent leur forme courte, aucune n'est sautée.
+  const telephone = indicationsQuiTiennent(INDICATIONS, 28 * 8, mesurer);
+  assert.deepEqual(telephone, INDICATIONS.map((f) => f.at(-1)));
+  assert.ok(telephone.every((t) => [...t].length <= 28));
+  // Une forme qui ne tient pas est sautée, pas coupée.
+  assert.deepEqual(indicationsQuiTiennent([['un texte bien trop long'], ['court']], 6 * 8, mesurer), ['court']);
+  // Rien ne tient : la forme la plus courte de toutes, seule.
+  assert.deepEqual(indicationsQuiTiennent([['abcdef', 'abc'], ['abcd']], 8, mesurer), ['abc']);
 });
