@@ -162,7 +162,7 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     const tranche = liste.slice(0, curseur);
     const etat = etatInitial();
     const impacts = sculpter(etat, tranche);
-    scene.afficher(etat);
+    scene.afficher(etat, { messages: tranche });
 
     const stats = calculerStats(etat, tranche);
 

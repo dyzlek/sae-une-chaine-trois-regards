@@ -13,6 +13,13 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-10 · S50 · O3 complet sur `feat/o3-decors` : balises des 3 nœuds, phares lumineux, voiliers, sapins, rochers et fumée (`InstancedMesh`)
+**Aujourd'hui :**
+- **Placement déterministe (`app/public/oeuvre/decors.js`, `tests/decors.test.js`) :** respect strict des plafonds §6.4 (≤ 60 balises, ≤ 80 arbres, ≤ 20 phares, ≤ 12 voiliers, ≤ 44 rochers) et du double encodage §3.2 (`noeud-a` Pyramide Cyan, `noeud-b` Cube Ambre, `noeud-c` Losange Violet), zéro `Math.random()`.
+- **Rendu 3D low-poly (`app/public/oeuvre/scene.js`, `index.js`, `admin.js`) :** phares côtiers à tour blanche, bande nœud et lanterne dorée émissive ; voiliers à coque bois, voile blanche, fanion nœud et tangage doux dans les bras de mer ; balises flottantes en rotation lente ; sapins, rochers côtiers et fumée du volcan. Compatible T4 en direct et `/admin`.
+- **Vérification :** `npm test` (260 réussis, 0 échec, 7 sautés, 1 `todo` S2) ; validé visuellement sur `?base=300` (large + gros plan) et `?base=10` (zéro erreur console/WebGL).
+- **Décisions :** `D-056`.
+
 ### 2026-12-10 · S50 · O2 pur intégré sur `main` (archipel dynamique à 8 îles + T4 en direct + `/admin`), O3 séparé sur `feat/o3-decors`
 **Aujourd'hui :**
 - **Séparation O2 / O3 :** les éléments 3D instanciés (sapins, rochers côtiers, fumée volcanique) sont isolés sur la branche dédiée `feat/o3-decors` (poussée sur `origin`).

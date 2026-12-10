@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
+import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from './decors.js';
 
 const ECHELLE_MONDE = 3.4;
 const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
@@ -24,6 +25,7 @@ const TAILLE_TEX_PROFONDEUR = 192;
 const GRAINE_MAILLAGE = 0x1337;
 const RAYON_MER = 1050;
 const RAYON_CIEL = 1200;
+const NB_FUMEE = 14;
 
 /** Amplitude des vagues : 0,08 + 0,45 × energie_moy_5 (bible §6.3). */
 export function amplitudeVagues(energieMoyenne5 = 0) {
@@ -297,9 +299,59 @@ function creerTerrain() {
   return mesh;
 }
 
-// ==================== 4. LAVE DU CRATÈRE VOLCANIQUE (O2) ====================
+// ==================== 4. LAVE VOLCANIQUE (O2) & ÉLÉMENTS 3D INSTANCIÉS (O3) ====================
 
-function creerLaveVolcan() {
+function creerGeoCoque() {
+  // Coque low-poly effilée à l'avant (proue pointue, poupe droite)
+  const forme = new THREE.Shape();
+  forme.moveTo(0, 1.05);
+  forme.lineTo(0.44, 0.25);
+  forme.lineTo(0.36, -0.85);
+  forme.lineTo(-0.36, -0.85);
+  forme.lineTo(-0.44, 0.25);
+  forme.closePath();
+  const geo = new THREE.ExtrudeGeometry(forme, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1 });
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, 0.26, 0);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function creerGeoVoile() {
+  // Grande voile triangulaire légèrement galbée par le vent
+  const geo = new THREE.BufferGeometry();
+  const sommets = new Float32Array([
+    0.0, 0.42, 0.72,
+    0.0, 2.25, -0.04,
+    0.16, 0.46, -0.68,
+    0.0, 0.42, 0.72,
+    0.16, 0.46, -0.68,
+    0.0, 2.25, -0.04,
+  ]);
+  geo.setAttribute('position', new THREE.BufferAttribute(sommets, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function creerGeoFanion() {
+  const geo = new THREE.BufferGeometry();
+  const sommets = new Float32Array([
+    0.0, 2.38, -0.02,
+    0.0, 2.12, -0.02,
+    0.04, 2.25, -0.58,
+    0.0, 2.38, -0.02,
+    0.04, 2.25, -0.58,
+    0.0, 2.12, -0.02,
+  ]);
+  geo.setAttribute('position', new THREE.BufferAttribute(sommets, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function creerDecorsO3() {
+  const groupe = new THREE.Group();
+
+  // 1. Disque de lave émissif au fond du cratère (O2)
   const disqueLave = new THREE.Mesh(
     new THREE.CircleGeometry(1.0, 18),
     new THREE.MeshStandardMaterial({
@@ -312,7 +364,214 @@ function creerLaveVolcan() {
   );
   disqueLave.rotation.x = -Math.PI / 2;
   disqueLave.visible = false;
-  return disqueLave;
+  groupe.add(disqueLave);
+
+  // 2. Panache de fumée low-poly au-dessus du volcan
+  const fumee = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1.05, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0x5c6773,
+      flatShading: true,
+      transparent: true,
+      opacity: 0.7,
+      roughness: 0.95,
+      depthWrite: false,
+    }),
+    NB_FUMEE,
+  );
+  fumee.renderOrder = 3;
+  fumee.count = 0;
+  groupe.add(fumee);
+
+  // 3. Balises de nœuds (double encodage forme + couleur WCAG AAA, bible §3.2 & §6.3)
+  const baliseA = new THREE.InstancedMesh(
+    new THREE.TetrahedronGeometry(0.44, 0),
+    new THREE.MeshStandardMaterial({
+      color: NOEUDS_VISUEL['noeud-a'].couleur,
+      emissive: NOEUDS_VISUEL['noeud-a'].couleur,
+      emissiveIntensity: 0.45,
+      flatShading: true,
+      roughness: 0.35,
+    }),
+    PLAFONDS.balises,
+  );
+  const baliseB = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.52, 0.52, 0.52),
+    new THREE.MeshStandardMaterial({
+      color: NOEUDS_VISUEL['noeud-b'].couleur,
+      emissive: NOEUDS_VISUEL['noeud-b'].couleur,
+      emissiveIntensity: 0.45,
+      flatShading: true,
+      roughness: 0.35,
+    }),
+    PLAFONDS.balises,
+  );
+  const baliseC = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(0.42, 0),
+    new THREE.MeshStandardMaterial({
+      color: NOEUDS_VISUEL['noeud-c'].couleur,
+      emissive: NOEUDS_VISUEL['noeud-c'].couleur,
+      emissiveIntensity: 0.45,
+      flatShading: true,
+      roughness: 0.35,
+    }),
+    PLAFONDS.balises,
+  );
+  baliseA.count = 0;
+  baliseB.count = 0;
+  baliseC.count = 0;
+  groupe.add(baliseA, baliseB, baliseC);
+
+  // 4. Sapins low-poly (tronc + 2 cônes feuillage, jusqu'à 80 arbres)
+  const geoTronc = new THREE.CylinderGeometry(0.11, 0.16, 0.7, 5);
+  geoTronc.translate(0, 0.35, 0);
+  const troncs = new THREE.InstancedMesh(
+    geoTronc,
+    new THREE.MeshStandardMaterial({ color: 0x5c3d28, flatShading: true, roughness: 0.92 }),
+    PLAFONDS.arbres,
+  );
+  troncs.castShadow = true;
+  troncs.count = 0;
+
+  const geoBas = new THREE.ConeGeometry(0.72, 1.45, 6);
+  geoBas.translate(0, 1.25, 0);
+  const feuillagesBas = new THREE.InstancedMesh(
+    geoBas,
+    new THREE.MeshStandardMaterial({ color: 0x2f7539, flatShading: true, roughness: 0.85 }),
+    PLAFONDS.arbres,
+  );
+  feuillagesBas.castShadow = true;
+  feuillagesBas.receiveShadow = true;
+  feuillagesBas.count = 0;
+
+  const geoHaut = new THREE.ConeGeometry(0.52, 1.25, 6);
+  geoHaut.translate(0, 2.05, 0);
+  const feuillagesHaut = new THREE.InstancedMesh(
+    geoHaut,
+    new THREE.MeshStandardMaterial({ color: 0x3b8c44, flatShading: true, roughness: 0.84 }),
+    PLAFONDS.arbres,
+  );
+  feuillagesHaut.castShadow = true;
+  feuillagesHaut.count = 0;
+  groupe.add(troncs, feuillagesBas, feuillagesHaut);
+
+  // 5. Phares côtiers (tour blanche + bande couleur du nœud + lanterne dorée émissive + toit ardoise)
+  const geoTour = new THREE.CylinderGeometry(0.28, 0.48, 2.3, 8);
+  geoTour.translate(0, 1.15, 0);
+  const phareTours = new THREE.InstancedMesh(
+    geoTour,
+    new THREE.MeshStandardMaterial({ color: 0xf4f1ea, flatShading: true, roughness: 0.78 }),
+    PLAFONDS.phares,
+  );
+  phareTours.castShadow = true;
+  phareTours.receiveShadow = true;
+  phareTours.count = 0;
+
+  const geoBande = new THREE.CylinderGeometry(0.36, 0.43, 0.62, 8);
+  geoBande.translate(0, 1.28, 0);
+  const phareBandes = new THREE.InstancedMesh(
+    geoBande,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.65 }),
+    PLAFONDS.phares,
+  );
+  phareBandes.count = 0;
+
+  const geoLanterne = new THREE.CylinderGeometry(0.24, 0.24, 0.46, 8);
+  geoLanterne.translate(0, 2.52, 0);
+  const phareLanternes = new THREE.InstancedMesh(
+    geoLanterne,
+    new THREE.MeshStandardMaterial({
+      color: 0xfff4c2,
+      emissive: 0xffd770,
+      emissiveIntensity: 1.9,
+      flatShading: true,
+      roughness: 0.2,
+    }),
+    PLAFONDS.phares,
+  );
+  phareLanternes.count = 0;
+
+  const geoToit = new THREE.ConeGeometry(0.34, 0.48, 8);
+  geoToit.translate(0, 2.98, 0);
+  const phareToits = new THREE.InstancedMesh(
+    geoToit,
+    new THREE.MeshStandardMaterial({ color: 0x2b3442, flatShading: true, roughness: 0.8 }),
+    PLAFONDS.phares,
+  );
+  phareToits.castShadow = true;
+  phareToits.count = 0;
+  groupe.add(phareTours, phareBandes, phareLanternes, phareToits);
+
+  // 6. Voiliers low-poly (coque bois + mât + voile blanche + fanion couleur du nœud)
+  const voilierCoques = new THREE.InstancedMesh(
+    creerGeoCoque(),
+    new THREE.MeshStandardMaterial({ color: 0x7b4b2a, flatShading: true, roughness: 0.82 }),
+    PLAFONDS.voiliers,
+  );
+  voilierCoques.castShadow = true;
+  voilierCoques.count = 0;
+
+  const geoMat = new THREE.CylinderGeometry(0.035, 0.048, 2.15, 5);
+  geoMat.translate(0, 1.32, -0.02);
+  const voilierMats = new THREE.InstancedMesh(
+    geoMat,
+    new THREE.MeshStandardMaterial({ color: 0xc9a477, flatShading: true, roughness: 0.85 }),
+    PLAFONDS.voiliers,
+  );
+  voilierMats.count = 0;
+
+  const voilierVoiles = new THREE.InstancedMesh(
+    creerGeoVoile(),
+    new THREE.MeshStandardMaterial({ color: 0xfaf8f2, flatShading: true, roughness: 0.72, side: THREE.DoubleSide }),
+    PLAFONDS.voiliers,
+  );
+  voilierVoiles.castShadow = true;
+  voilierVoiles.count = 0;
+
+  const voilierFanions = new THREE.InstancedMesh(
+    creerGeoFanion(),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.5, side: THREE.DoubleSide }),
+    PLAFONDS.voiliers,
+  );
+  voilierFanions.count = 0;
+  groupe.add(voilierCoques, voilierMats, voilierVoiles, voilierFanions);
+
+  // 7. Rochers côtiers low-poly
+  const geoRocher = new THREE.IcosahedronGeometry(0.65, 0);
+  const rp = geoRocher.attributes.position;
+  const rRnd = mulberry32(0x4242);
+  for (let i = 0; i < rp.count; i++) {
+    const k = 0.78 + rRnd() * 0.44;
+    rp.setXYZ(i, rp.getX(i) * k, rp.getY(i) * (0.65 + rRnd() * 0.35), rp.getZ(i) * k);
+  }
+  geoRocher.computeVertexNormals();
+  const rochers = new THREE.InstancedMesh(
+    geoRocher,
+    new THREE.MeshStandardMaterial({ color: 0x767d87, flatShading: true, roughness: 0.9 }),
+    PLAFONDS.rochers,
+  );
+  rochers.castShadow = true;
+  rochers.receiveShadow = true;
+  rochers.count = 0;
+  groupe.add(rochers);
+
+  const tous = [
+    fumee, baliseA, baliseB, baliseC,
+    troncs, feuillagesBas, feuillagesHaut,
+    phareTours, phareBandes, phareLanternes, phareToits,
+    voilierCoques, voilierMats, voilierVoiles, voilierFanions,
+    rochers,
+  ];
+  for (const m of tous) m.frustumCulled = false;
+
+  return {
+    groupe, disqueLave, fumee,
+    baliseA, baliseB, baliseC,
+    troncs, feuillagesBas, feuillagesHaut,
+    phareTours, phareBandes, phareLanternes, phareToits,
+    voilierCoques, voilierMats, voilierVoiles, voilierFanions,
+    rochers,
+  };
 }
 
 // ==================== 5. BELLE MER LISSE D'AUBE (RÉCIFS TURQUOISE, ÉCUME, REFLETS) ====================
@@ -557,8 +816,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   const sol = creerTerrain();
   scene.add(sol);
 
-  const disqueLave = creerLaveVolcan();
-  scene.add(disqueLave);
+  const decors = creerDecorsO3();
+  scene.add(decors.groupe);
 
   const donneesProf = new Uint8Array(TAILLE_TEX_PROFONDEUR * TAILLE_TEX_PROFONDEUR * 4);
   const carteProfondeur = new THREE.DataTexture(
@@ -592,6 +851,13 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   const couleur = new THREE.Color();
   const veg = new THREE.Color();
   const sable = new THREE.Color();
+  const dummy = new THREE.Object3D();
+  const couleursNoeuds = Object.fromEntries(
+    Object.entries(NOEUDS_VISUEL).map(([k, v]) => [k, new THREE.Color(v.couleur)]),
+  );
+  let volcanActif = null;
+  let balisesActives = { a: [], b: [], c: [] };
+  let voiliersActifs = [];
 
   const nbPts = sol.geometry.attributes.position.count;
   const depuisY = new Float32Array(nbPts);
@@ -669,18 +935,173 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     return { rgb: couleur, er, eg, eb };
   }
 
-  function placerLaveVolcan(etat) {
+  function placerDecorsO3(etat, messages) {
     const foyer = etat.foyerVolcan ?? null;
     if (foyer && foyer.eruptions >= 1) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
       const yBord = 3.75 * progression * ECHELLE_HAUTEUR;
       const yLave = Math.max(foyer.hFond + 0.5, 2.55 * progression) * ECHELLE_HAUTEUR;
       const rayonInterne = 0.5 * ECHELLE_MONDE * (0.72 + 0.28 * progression);
-      disqueLave.position.set(foyer.x * ECHELLE_MONDE, Math.min(yLave, yBord - 0.65), foyer.z * ECHELLE_MONDE);
-      disqueLave.scale.setScalar(rayonInterne);
-      disqueLave.visible = true;
+      decors.disqueLave.position.set(foyer.x * ECHELLE_MONDE, Math.min(yLave, yBord - 0.65), foyer.z * ECHELLE_MONDE);
+      decors.disqueLave.scale.setScalar(rayonInterne);
+      decors.disqueLave.visible = true;
+      decors.fumee.count = NB_FUMEE;
+      volcanActif = { x: foyer.x * ECHELLE_MONDE, y: yBord - 0.25, z: foyer.z * ECHELLE_MONDE };
     } else {
-      disqueLave.visible = false;
+      decors.disqueLave.visible = false;
+      decors.fumee.count = 0;
+      volcanActif = null;
+    }
+
+    const d = calculerDecors(etat, messages);
+
+    const yTerrain = (lx, lz) => {
+      const s = echantillonnerLogique(etat, lx, lz);
+      const p = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
+      const pl = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, p) : 0;
+      return hauteurLowPoly(lx, lz, s, foyer, pl);
+    };
+
+    // 1. Balises de nœuds (séparées par forme : A pyramide Cyan, B cube Ambre, C losange Violet)
+    balisesActives = { a: [], b: [], c: [] };
+    for (const b of d.balises) {
+      const wy = Math.max(0.15, yTerrain(b.x, b.z)) + 1.45;
+      const item = { x: b.x * ECHELLE_MONDE, y: wy, z: b.z * ECHELLE_MONDE, phase: b.phase };
+      if (b.noeud === 'noeud-a') balisesActives.a.push(item);
+      else if (b.noeud === 'noeud-b') balisesActives.b.push(item);
+      else balisesActives.c.push(item);
+    }
+    decors.baliseA.count = balisesActives.a.length;
+    decors.baliseB.count = balisesActives.b.length;
+    decors.baliseC.count = balisesActives.c.length;
+
+    // 2. Sapins low-poly
+    decors.troncs.count = d.arbres.length;
+    decors.feuillagesBas.count = d.arbres.length;
+    decors.feuillagesHaut.count = d.arbres.length;
+    for (let i = 0; i < d.arbres.length; i++) {
+      const a = d.arbres[i];
+      dummy.position.set(a.x * ECHELLE_MONDE, yTerrain(a.x, a.z) - 0.08, a.z * ECHELLE_MONDE);
+      dummy.rotation.set(0, a.rot, 0);
+      dummy.scale.setScalar(a.echelle);
+      dummy.updateMatrix();
+      decors.troncs.setMatrixAt(i, dummy.matrix);
+      decors.feuillagesBas.setMatrixAt(i, dummy.matrix);
+      decors.feuillagesHaut.setMatrixAt(i, dummy.matrix);
+    }
+    decors.troncs.instanceMatrix.needsUpdate = true;
+    decors.feuillagesBas.instanceMatrix.needsUpdate = true;
+    decors.feuillagesHaut.instanceMatrix.needsUpdate = true;
+
+    // 3. Phares côtiers (bande colorée au nœud d'origine)
+    decors.phareTours.count = d.phares.length;
+    decors.phareBandes.count = d.phares.length;
+    decors.phareLanternes.count = d.phares.length;
+    decors.phareToits.count = d.phares.length;
+    for (let i = 0; i < d.phares.length; i++) {
+      const p = d.phares[i];
+      dummy.position.set(p.x * ECHELLE_MONDE, yTerrain(p.x, p.z) - 0.14, p.z * ECHELLE_MONDE);
+      dummy.rotation.set(0, p.rot, 0);
+      dummy.scale.setScalar(1.05);
+      dummy.updateMatrix();
+      decors.phareTours.setMatrixAt(i, dummy.matrix);
+      decors.phareBandes.setMatrixAt(i, dummy.matrix);
+      decors.phareLanternes.setMatrixAt(i, dummy.matrix);
+      decors.phareToits.setMatrixAt(i, dummy.matrix);
+      decors.phareBandes.setColorAt(i, couleursNoeuds[p.noeud] ?? couleursNoeuds['noeud-c']);
+    }
+    decors.phareTours.instanceMatrix.needsUpdate = true;
+    decors.phareBandes.instanceMatrix.needsUpdate = true;
+    decors.phareLanternes.instanceMatrix.needsUpdate = true;
+    decors.phareToits.instanceMatrix.needsUpdate = true;
+    if (decors.phareBandes.instanceColor) decors.phareBandes.instanceColor.needsUpdate = true;
+
+    // 4. Voiliers (fanion coloré au nœud d'origine, tangage animé dans animerO3)
+    voiliersActifs = d.voiliers.map((v) => ({
+      x: v.x * ECHELLE_MONDE,
+      z: v.z * ECHELLE_MONDE,
+      cap: v.cap,
+      phase: v.phase,
+      noeud: v.noeud,
+    }));
+    decors.voilierCoques.count = voiliersActifs.length;
+    decors.voilierMats.count = voiliersActifs.length;
+    decors.voilierVoiles.count = voiliersActifs.length;
+    decors.voilierFanions.count = voiliersActifs.length;
+    for (let i = 0; i < voiliersActifs.length; i++) {
+      decors.voilierFanions.setColorAt(i, couleursNoeuds[voiliersActifs[i].noeud] ?? couleursNoeuds['noeud-c']);
+    }
+    if (decors.voilierFanions.instanceColor) decors.voilierFanions.instanceColor.needsUpdate = true;
+
+    // 5. Rochers côtiers
+    decors.rochers.count = d.rochers.length;
+    for (let i = 0; i < d.rochers.length; i++) {
+      const r = d.rochers[i];
+      dummy.position.set(r.x * ECHELLE_MONDE, yTerrain(r.x, r.z) - 0.06, r.z * ECHELLE_MONDE);
+      dummy.rotation.set(r.rot * 0.3, r.rot, r.rot * 0.2);
+      dummy.scale.set(r.echelle * 1.15, r.echelle * 0.75, r.echelle);
+      dummy.updateMatrix();
+      decors.rochers.setMatrixAt(i, dummy.matrix);
+    }
+    decors.rochers.instanceMatrix.needsUpdate = true;
+
+    animerO3(mouvementReduit ? 0.35 : uniformes.uTemps.value);
+  }
+
+  /** Anime la fumée du volcan, la lévitation lente des balises et le tangage des voiliers sur les vagues. */
+  function animerO3(temps) {
+    if (volcanActif && decors.fumee.count > 0) {
+      for (let i = 0; i < NB_FUMEE; i++) {
+        const phase = ((temps * 0.16 + i / NB_FUMEE) % 1 + 1) % 1;
+        const altitude = phase * 6.4;
+        const deriveX = phase * 2.8 + Math.sin(phase * 5.0 + i * 1.7) * 0.42;
+        const deriveZ = -phase * 1.2 + Math.cos(phase * 4.2 + i * 2.3) * 0.36;
+        const taille = Math.sin(phase * Math.PI) * (0.68 + phase * 1.05);
+        dummy.position.set(volcanActif.x + deriveX, volcanActif.y + altitude, volcanActif.z + deriveZ);
+        dummy.rotation.set(phase * 1.4 + i, phase * 1.8 + i * 0.7, i * 0.5);
+        dummy.scale.setScalar(Math.max(0.01, taille));
+        dummy.updateMatrix();
+        decors.fumee.setMatrixAt(i, dummy.matrix);
+      }
+      decors.fumee.instanceMatrix.needsUpdate = true;
+    }
+
+    const animerGroupeBalises = (mesh, liste) => {
+      if (!liste.length) return;
+      for (let i = 0; i < liste.length; i++) {
+        const b = liste[i];
+        const flottage = Math.sin(temps * 1.6 + b.phase) * 0.16;
+        dummy.position.set(b.x, b.y + flottage, b.z);
+        dummy.rotation.set(0.35, temps * 0.7 + b.phase, 0.25);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    animerGroupeBalises(decors.baliseA, balisesActives.a);
+    animerGroupeBalises(decors.baliseB, balisesActives.b);
+    animerGroupeBalises(decors.baliseC, balisesActives.c);
+
+    if (voiliersActifs.length) {
+      for (let i = 0; i < voiliersActifs.length; i++) {
+        const v = voiliersActifs[i];
+        const houle = Math.sin(temps * 1.35 + v.phase) * 0.12;
+        const roulis = Math.sin(temps * 1.6 + v.phase * 1.3) * 0.08;
+        const tangage = Math.cos(temps * 1.2 + v.phase) * 0.05;
+        dummy.position.set(v.x, 0.02 + houle, v.z);
+        dummy.rotation.set(tangage, v.cap, roulis);
+        dummy.scale.setScalar(1.05);
+        dummy.updateMatrix();
+        decors.voilierCoques.setMatrixAt(i, dummy.matrix);
+        decors.voilierMats.setMatrixAt(i, dummy.matrix);
+        decors.voilierVoiles.setMatrixAt(i, dummy.matrix);
+        decors.voilierFanions.setMatrixAt(i, dummy.matrix);
+      }
+      decors.voilierCoques.instanceMatrix.needsUpdate = true;
+      decors.voilierMats.instanceMatrix.needsUpdate = true;
+      decors.voilierVoiles.instanceMatrix.needsUpdate = true;
+      decors.voilierFanions.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -712,7 +1133,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     sol.geometry.computeBoundingSphere();
   }
 
-  function afficher(etat, { transition = false } = {}) {
+  function afficher(etat, { transition = false, messages = [] } = {}) {
     const pos = sol.geometry.attributes.position;
     const col = sol.geometry.attributes.color;
     const emi = sol.geometry.attributes.aEmissive;
@@ -767,7 +1188,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       poser(1);
     }
 
-    placerLaveVolcan(etat);
+    placerDecorsO3(etat, messages);
   }
 
   // ---------- Taille de l'écran ----------
@@ -791,7 +1212,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   renderer.setAnimationLoop((temps) => {
     horloge.update(temps);
     const maintenant = horloge.getElapsed();
-    if (!mouvementReduit) uniformes.uTemps.value = maintenant;
+    if (!mouvementReduit) {
+      uniformes.uTemps.value = maintenant;
+      animerO3(maintenant);
+    }
     if (transitionDebut !== null) {
       const t = (maintenant - transitionDebut) / DUREE_TRANSITION;
       poser(Math.min(1, t));

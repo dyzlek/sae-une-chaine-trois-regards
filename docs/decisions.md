@@ -14,6 +14,15 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-056 · Éléments 3D instanciés O3 (`decors.js` + `scene.js`) : balises, arbres, phares, voiliers, rochers et fumée
+- **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
+- **Contexte :** O3 (backlog §1, bible §3.2 et §6.1–§6.4) demande les éléments 3D de base en `InstancedMesh` : balises des 3 nœuds (double encodage forme + couleur WCAG AAA), arbres (`joie`), phares côtiers (`calme`) et voiliers (`joie`), tous 100 % déterministes (Mulberry32, zéro `Math.random()`) et sous les plafonds GPU de §6.4.
+- **Décision :**
+  - **Calcul séparé du rendu (`app/public/oeuvre/decors.js`) :** sans DOM ni Three.js (testé dans Node par `tests/decors.test.js`), consomme les tirages Mulberry32 dans l'ordre fixe de la bible §6.1 (①② impact, ③ voilier, ④ arbres, ⑤ positions). Plafonds stricts : **60 balises** (les 60 derniers messages), **80 arbres**, **20 phares**, **12 voiliers**, plus **44 rochers côtiers** tirés après les règles de base.
+  - **Rendu `InstancedMesh` (`app/public/oeuvre/scene.js`) :** balises en **Pyramide Cyan** (`#38BDF8`, `noeud-a`), **Cube Ambre** (`#FBBF24`, `noeud-b`) et **Losange Violet** (`#A78BFA`, `noeud-c`) en lévitation lente ; **sapins** à deux étages ; **phares** à tour blanche, bande colorée au nœud, lanterne dorée émissive et toit ardoise ; **voiliers** à coque bois, voile blanche, fanion couleur du nœud et tangage doux sur les vagues ; **rochers côtiers** et **panache de fumée** du volcan. Animations figées si `prefers-reduced-motion`.
+- **Pourquoi :** donne vie à l'archipel dès 10 messages (esquisse 2) comme à 300, rend l'origine des 3 nœuds immédiatement lisible sans dépendre de la couleur seule, et garde un budget GPU très léger (tous les éléments sont instanciés).
+- **Écarté :** un `THREE.Mesh` par objet (exploserait les draw calls à 300 messages) ; placer les voiliers sur les hauts-fonds (ils s'échouaient sur les plages : strictement filtrés sur `h < −0,22`).
+
 ### D-055 · Sculpture O2 en archipel dynamique à 8 îles, volcan à cratère inversé et panneau `/admin` (O3 séparé sur `feat/o3-decors`)
 - **Date :** 2026-12-10 · O2 (branche `feat/o2-archipel` → `main`)
 - **Contexte :** la spirale brute de la bible §6.2 fusionnait vite en une seule masse, et les messages `colere` éparpillés laissaient des taches noires. Il fallait un archipel de plusieurs îles séparées par de vrais bras de mer **sans aucune coordonnée figée**, un volcan à cratère inversé net, des plages plates sans gris, des falaises sans bavure bleue, des vagues côtières orientées vers le rivage, et une séparation stricte entre **O2** (terrain pur) et **O3** (arbres, rochers, fumée, balises, phares, voiliers).
