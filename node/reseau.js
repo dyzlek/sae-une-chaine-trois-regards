@@ -46,7 +46,11 @@ export function appeler({ hote, port, methode = 'GET', chemin, corps, corpsBrut,
         res.on('error', rejeter);
       },
     );
-    req.setTimeout(delai, () => req.destroy(new Error(`délai de ${delai} ms dépassé`)));
+    // Délai total, connexion comprise : req.setTimeout ne compte pas l'attente de connexion,
+    // et un pair absent sur Tailscale ne répondait qu'après ~21 s (ETIMEDOUT du système), ce qui
+    // faisait rater la fenêtre de production (2 à 15 s du créneau) à chaque créneau.
+    const minuterie = setTimeout(() => req.destroy(new Error(`délai de ${delai} ms dépassé`)), delai);
+    req.on('close', () => clearTimeout(minuterie));
     req.on('error', rejeter);
     if (texte !== null) req.write(texte);
     req.end();

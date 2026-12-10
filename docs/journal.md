@@ -13,6 +13,18 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-10 · S50 · T3 à deux (noeud-a absent) : messages dans les deux sens, bloc 15 débloqué (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `noeud-a` absent toute la journée : essais à deux sur la chaîne d'essai avec `noeud-b` (même bloc zéro, même tête).
+- 3 messages de `noeud-c` (« Salut Maxens », « Salut Rahim », « Salut everyone ») dans le bloc 14 de `noeud-b` ; 3 messages de `noeud-b` reçus en file à 10:22.
+- **Bug trouvé :** `noeud-c` ne produisait plus. Un appel à un pair absent durait ~21 s au lieu de 3 s (le délai ne comptait pas l'attente de connexion), donc la fenêtre de production (2 à 15 s) était toujours dépassée. Corrigé dans `node/reseau.js` : délai total, connexion comprise. Bloc 15 produit à 10:27:45 (`eb9d41c5…`), accepté par `noeud-b`.
+- `npm test` : 256 réussis, 0 échec, 7 sautés, 1 todo (cas 17, 429 en S2).
+
+**Blocages :** pas de jonction à trois ni de chaîne réelle tant que `noeud-a` est absent.
+**Décisions :** `D-056`.
+
+---
+
 ### 2026-12-10 · S50 · O2 pur intégré sur `main` (archipel dynamique à 8 îles + T4 en direct + `/admin`), O3 séparé sur `feat/o3-decors`
 **Aujourd'hui :**
 - **Séparation O2 / O3 :** les éléments 3D instanciés (sapins, rochers côtiers, fumée volcanique) sont isolés sur la branche dédiée `feat/o3-decors` (poussée sur `origin`).
