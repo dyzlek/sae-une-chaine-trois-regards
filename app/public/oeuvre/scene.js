@@ -349,31 +349,64 @@ function creerGeoFanion() {
 }
 
 /**
- * Cône lumineux volumétrique façon Dredge (pointe dans la lanterne, s'évase vers +Z).
- * En AdditiveBlending, le dégradé vertexColors vers le noir dissout le bout du faisceau sans arête dure.
+ * Cône lumineux volumétrique réaliste (pointe dans la lanterne, s'évase vers +Z).
+ * Un ShaderMaterial additif atténue les bords par Fresnel (`|N·V|`) et la distance (`pow(1 - t, 2.4)`)
+ * pour supprimer toute arête dure de cône 3D.
  */
 function creerGeoFaisceauPhare() {
-  const longueur = 7.4;
-  const rayon = 1.45;
-  const geo = new THREE.ConeGeometry(rayon, longueur, 14, 1, true);
-  // ConeGeometry a sa pointe à +Y = +longueur/2 et sa base à -Y = -longueur/2
-  // Après rotateX(-PI/2) : pointe à (0, 0, -longueur/2) et base à (0, 0, +longueur/2) → translate(+longueur/2)
+  const longueur = 8.2;
+  const rayon = 1.65;
+  const geo = new THREE.ConeGeometry(rayon, longueur, 20, 1, true);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, longueur / 2);
   const pos = geo.attributes.position;
-  const cols = new Float32Array(pos.count * 3);
+  const tAttr = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
-    const t = clamp(pos.getZ(i) / longueur, 0, 1); // 0 = lanterne, 1 = bout du faisceau
-    const intensite = Math.pow(1 - t, 1.75);
-    cols[i * 3] = 1.0 * intensite;
-    cols[i * 3 + 1] = 0.91 * intensite;
-    cols[i * 3 + 2] = 0.62 * intensite;
+    tAttr[i] = clamp(pos.getZ(i) / longueur, 0, 1);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.setAttribute('aDist', new THREE.BufferAttribute(tAttr, 1));
+  geo.computeVertexNormals();
   return geo;
 }
 
-/** Construit un phare instancié complet (tour, bande couleur nœud, lanterne émissive, toit) selon un gabarit. */
+function creerMatFaisceauPhare() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute float aDist;
+      varying float vDist;
+      varying vec3 vNormV;
+      varying vec3 vViewV;
+      void main() {
+        vDist = aDist;
+        vec4 mvPos = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vNormV = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal);
+        vViewV = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vDist;
+      varying vec3 vNormV;
+      varying vec3 vViewV;
+      void main() {
+        // Atténuation douce sur la silhouette du cône (zéro bord triangulaire dur)
+        float bord = pow(abs(dot(normalize(vNormV), normalize(vViewV))), 1.65);
+        // Départ doux dans la lanterne puis dissipation progressive dans l'air marin
+        float longFade = smoothstep(0.0, 0.06, vDist) * pow(1.0 - vDist, 1.75);
+        float intensite = bord * longFade * 0.46;
+        vec3 col = mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.82, 0.48), vDist);
+        // En AdditiveBlending (SRC_ALPHA, ONE), ne pas pré-multiplier col par intensite !
+        gl_FragColor = vec4(col, intensite);
+      }
+    `,
+  });
+}
+
+/** Construit un phare instancié complet (tour, bande couleur nœud, lanterne allumable, toit) selon un gabarit. */
 function creerModelePhare(groupe, { faces, rHaut, rBas, hTour, couleurTour, couleurBande, hBande, yBande, rToit, hToit }) {
   const geoTour = new THREE.CylinderGeometry(rHaut, rBas, hTour, faces);
   geoTour.translate(0, hTour / 2, 0);
@@ -395,16 +428,27 @@ function creerModelePhare(groupe, { faces, rHaut, rBas, hTour, couleurTour, coul
     PLAFONDS.phares,
   );
 
+  // Lanterne allumée (dorée émissive) + lanterne éteinte (verre sombre au repos)
   const geoLanterne = new THREE.CylinderGeometry(rHaut * 0.86, rHaut * 0.86, 0.46, faces);
   geoLanterne.translate(0, hTour + 0.23, 0);
-  const lanternes = new THREE.InstancedMesh(
+  const lanternesAllumees = new THREE.InstancedMesh(
     geoLanterne,
     new THREE.MeshStandardMaterial({
       color: 0xfff4c2,
-      emissive: 0xffd770,
-      emissiveIntensity: 2.0,
+      emissive: 0xffd268,
+      emissiveIntensity: 1.85,
       flatShading: true,
       roughness: 0.2,
+    }),
+    PLAFONDS.phares,
+  );
+  const lanternesEteintes = new THREE.InstancedMesh(
+    geoLanterne,
+    new THREE.MeshStandardMaterial({
+      color: 0x485666,
+      flatShading: true,
+      roughness: 0.35,
+      metalness: 0.2,
     }),
     PLAFONDS.phares,
   );
@@ -418,12 +462,12 @@ function creerModelePhare(groupe, { faces, rHaut, rBas, hTour, couleurTour, coul
   );
   toits.castShadow = true;
 
-  for (const m of [tours, bandes, lanternes, toits]) {
+  for (const m of [tours, bandes, lanternesAllumees, lanternesEteintes, toits]) {
     m.count = 0;
     m.frustumCulled = false;
     groupe.add(m);
   }
-  return { tours, bandes, lanternes, toits, yLanterne: hTour + 0.23 };
+  return { tours, bandes, lanternesAllumees, lanternesEteintes, toits, yLanterne: hTour + 0.23 };
 }
 
 function creerDecorsO3() {
@@ -553,17 +597,10 @@ function creerDecorsO3() {
     hBande: 0.62, yBande: 1.85, rToit: 0.32, hToit: 0.72,
   });
 
-  // 1 seul InstancedMesh additif pour tous les faisceaux lumineux tournants des phares
+  // 1 seul InstancedMesh additif volumétrique (Fresnel doux) pour les phares allumés
   const phareFaisceaux = new THREE.InstancedMesh(
     creerGeoFaisceauPhare(),
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.34,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
+    creerMatFaisceauPhare(),
     PLAFONDS.phares,
   );
   phareFaisceaux.renderOrder = 4;
@@ -1062,7 +1099,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.feuillagesBas.instanceMatrix.needsUpdate = true;
     decors.feuillagesHaut.instanceMatrix.needsUpdate = true;
 
-    // 3. Trois modèles distincts de phares côtiers (A rond Cyan, B carré Ambre, C hexagonal élancé Violet) + faisceaux
+    // 3. Trois modèles distincts de phares côtiers (A rond Cyan, B carré Ambre, C hexagonal élancé Violet)
+    // Seule une partie (~45 %) des phares est allumée (faisceau volumétrique doux + lanterne dorée), les autres restent éteints.
     const groupesPhares = { a: [], b: [], c: [] };
     faisceauxActifs = [];
     for (let i = 0; i < d.phares.length; i++) {
@@ -1072,20 +1110,24 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const wz = p.z * ECHELLE_MONDE;
       const cle = p.noeud === 'noeud-a' ? 'a' : (p.noeud === 'noeud-b' ? 'b' : 'c');
       const modele = cle === 'a' ? decors.phareA : (cle === 'b' ? decors.phareB : decors.phareC);
-      groupesPhares[cle].push({ x: wx, y: wy, z: wz, rot: p.rot });
-      faisceauxActifs.push({
-        x: wx,
-        y: wy + modele.yLanterne * 1.05,
-        z: wz,
-        phase: p.rot + i * 1.15,
-        vitesse: 0.55 + (i % 3) * 0.18,
-      });
+      const allume = i === 0 || (i * 5 + Math.round(p.rot * 10)) % 5 < 2;
+      groupesPhares[cle].push({ x: wx, y: wy, z: wz, rot: p.rot, allume });
+      if (allume) {
+        faisceauxActifs.push({
+          x: wx,
+          y: wy + modele.yLanterne * 1.05,
+          z: wz,
+          phase: p.rot + i * 1.15,
+          vitesse: 0.45 + (i % 3) * 0.15,
+        });
+      }
     }
     const poserModelePhare = (modele, liste) => {
       modele.tours.count = liste.length;
       modele.bandes.count = liste.length;
-      modele.lanternes.count = liste.length;
       modele.toits.count = liste.length;
+      let nbAll = 0;
+      let nbEt = 0;
       for (let i = 0; i < liste.length; i++) {
         const p = liste[i];
         dummy.position.set(p.x, p.y, p.z);
@@ -1094,12 +1136,16 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
         dummy.updateMatrix();
         modele.tours.setMatrixAt(i, dummy.matrix);
         modele.bandes.setMatrixAt(i, dummy.matrix);
-        modele.lanternes.setMatrixAt(i, dummy.matrix);
         modele.toits.setMatrixAt(i, dummy.matrix);
+        if (p.allume) modele.lanternesAllumees.setMatrixAt(nbAll++, dummy.matrix);
+        else modele.lanternesEteintes.setMatrixAt(nbEt++, dummy.matrix);
       }
+      modele.lanternesAllumees.count = nbAll;
+      modele.lanternesEteintes.count = nbEt;
       modele.tours.instanceMatrix.needsUpdate = true;
       modele.bandes.instanceMatrix.needsUpdate = true;
-      modele.lanternes.instanceMatrix.needsUpdate = true;
+      modele.lanternesAllumees.instanceMatrix.needsUpdate = true;
+      modele.lanternesEteintes.instanceMatrix.needsUpdate = true;
       modele.toits.instanceMatrix.needsUpdate = true;
     };
     poserModelePhare(decors.phareA, groupesPhares.a);
