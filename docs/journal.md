@@ -13,6 +13,14 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-10 · S50 · /admin : réglage du ciel de la nuit au plein soleil (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `scene.reglerCiel(chaleur)` (`app/public/oeuvre/scene.js`) : teinte du ciel, brouillard, lumières et exposition interpolés entre nuit (0), aube (0,5, l'ambiance actuelle) et plein soleil (1), comme la luminosité de la bible DA §6.3.
+- Curseur « Ciel » dans le panneau `/admin` pour essayer à la main. Le lien automatique avec `chaleur_moy_5` reste pour O6 (#49).
+- Vérifié dans le navigateur (`/admin`, à 0 et à 100).
+
+---
+
 ### 2026-12-10 · S50 · O3 complet sur `feat/o3-decors` : balises des 3 nœuds, 4 modèles de phares LOD + faisceaux Fresnel, voiliers, sapins, rochers et fumée
 **Aujourd'hui :**
 - **Placement déterministe (`app/public/oeuvre/decors.js`, `tests/decors.test.js`) :** respect strict des plafonds §6.4 (≤ 60 balises, ≤ 80 arbres, ≤ 20 phares, ≤ 12 voiliers, ≤ 44 rochers) et du double encodage §3.2 (`noeud-a` Pyramide Cyan, `noeud-b` Cube Ambre, `noeud-c` Losange Violet), zéro `Math.random()`.

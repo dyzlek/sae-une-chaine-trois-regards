@@ -44,6 +44,14 @@ const AUBE = {
   soleil: 0xfff3df,
 };
 
+// Luminosité du ciel selon `chaleur` (bible DA §6.3) : 0 = nuit/brume bleue, 0,5 = aube, 1 = plein soleil doré.
+// Trois ambiances, interpolées linéairement entre elles par reglerCiel().
+const AMBIANCES = [
+  { teinteCiel: '#28345C', brouillard: '#1E2A47', hemiCiel: '#6C7FB8', hemiSol: '#0A1626', hemi: 0.42, soleil: '#9DB4FF', intensite: 0.45, exposition: 0.72 },
+  { teinteCiel: '#FFFFFF', brouillard: AUBE.brouillard, hemiCiel: '#EEF5FF', hemiSol: '#133C59', hemi: 0.98, soleil: '#FFF3DF', intensite: 2.05, exposition: 1.06 },
+  { teinteCiel: '#FFF4D6', brouillard: '#F2DDB0', hemiCiel: '#FFF6E0', hemiSol: '#2A5470', hemi: 1.15, soleil: '#FFE1A6', intensite: 2.6, exposition: 1.14 },
+];
+
 const PALETTE = {
   abysse: COULEURS.abysse,
   lagon: COULEURS.lagon,
@@ -761,7 +769,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   controles.maxPolarAngle = Math.PI * 0.46;
   controles.update();
 
-  scene.add(new THREE.HemisphereLight(AUBE.hemiCiel, AUBE.hemiSol, 0.98));
+  const hemi = new THREE.HemisphereLight(AUBE.hemiCiel, AUBE.hemiSol, 0.98);
+  scene.add(hemi);
   const soleil = new THREE.DirectionalLight(AUBE.soleil, 2.05);
   soleil.position.copy(DIRECTION_SOLEIL).multiplyScalar(135);
   soleil.castShadow = true;
@@ -1171,6 +1180,23 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     statsLOD: () => decors.phares.statsLOD(),
     reglerVagues(amplitude) {
       uniformes.uAmplitude.value = amplitude;
+    },
+    /** Lumière du ciel selon `chaleur` entre 0 (nuit) et 1 (plein soleil) ; 0,5 = l'aube par défaut. */
+    reglerCiel(chaleur) {
+      const c = Math.min(1, Math.max(0, Number(chaleur) || 0)) * 2;
+      const a = AMBIANCES[c < 1 ? 0 : 1];
+      const b = AMBIANCES[c < 1 ? 1 : 2];
+      const t = c < 1 ? c : c - 1;
+      const mel = (x, y) => new THREE.Color(x).lerp(new THREE.Color(y), t);
+      const num = (x, y) => x + (y - x) * t;
+      ciel.material.color.copy(mel(a.teinteCiel, b.teinteCiel));
+      scene.fog.color.copy(mel(a.brouillard, b.brouillard));
+      hemi.color.copy(mel(a.hemiCiel, b.hemiCiel));
+      hemi.groundColor.copy(mel(a.hemiSol, b.hemiSol));
+      hemi.intensity = num(a.hemi, b.hemi);
+      soleil.color.copy(mel(a.soleil, b.soleil));
+      soleil.intensity = num(a.intensite, b.intensite);
+      renderer.toneMappingExposure = num(a.exposition, b.exposition);
     },
     arreter() {
       renderer.setAnimationLoop(null);

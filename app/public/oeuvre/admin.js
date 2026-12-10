@@ -287,6 +287,15 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     });
   });
 
+  // Ciel : nuit (0) → aube (50) → plein soleil (100), comme `chaleur` dans la bible DA §6.3
+  const elCiel = document.getElementById('admin-ciel');
+  const elCielValeur = document.getElementById('admin-ciel-valeur');
+  elCiel?.addEventListener('input', () => {
+    const chaleur = Number(elCiel.value) / 100;
+    scene.reglerCiel?.(chaleur);
+    if (elCielValeur) elCielValeur.textContent = chaleur < 0.2 ? 'Nuit' : chaleur < 0.4 ? 'Crépuscule' : chaleur < 0.65 ? 'Aube' : chaleur < 0.85 ? 'Jour' : 'Plein soleil';
+  });
+
   // Synchronise les stats initiales sur /admin
   rendre(curseur);
 
