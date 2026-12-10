@@ -715,12 +715,15 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     veg.copy(c.mousse).lerp(c.prairie, smoothstep(0.28, 0.52, warm));
     veg.lerp(c.prairieSoleil, smoothstep(0.45, 1.35, h) * 0.35);
 
-    // Couleur de base : herbe, ou roche côtière uniquement sur les vrais caps sans plage (jamais de gris sur/derrière une plage)
+    // Couleur de base : herbe, ou roche uniquement là où c'est géologiquement logique :
+    // 1) falaises côtières vraiment raides au bord de l'eau (hors plage) ;
+    // 2) parois de montagne raides en altitude ou très hauts pics rocheux (jamais sur une colline verte douce).
     couleur.copy(veg);
     const sansPlage = smoothstep(0.2, 0.0, plage);
-    const tRocheCote = sansPlage * smoothstep(0.34, 0.58, pente) * (1 - smoothstep(0.55, 0.92, h));
-    const tRocheHaut = Math.max(smoothstep(1.55, 1.95, h), sansPlage * smoothstep(0.65, 0.95, pente) * smoothstep(0.8, 1.15, h));
-    const tRoche = Math.max(tRocheCote * 0.95, tRocheHaut);
+    const tRocheCote = sansPlage * smoothstep(0.48, 0.78, pente) * (1 - smoothstep(0.45, 0.78, h));
+    const tRocheParoi = smoothstep(0.62, 0.95, pente) * smoothstep(1.1, 1.55, h);
+    const tRochePic = smoothstep(2.15, 2.55, h) * (0.4 + 0.6 * smoothstep(0.25, 0.55, pente));
+    const tRoche = Math.max(tRocheCote * 0.95, tRocheParoi, tRochePic);
     if (tRoche > 0) couleur.lerp(c.falaise, tRoche);
 
     // Plage de sable doré plate et franche (transition directe sable → herbe, sans gris entre les deux)
@@ -774,9 +777,9 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
         }
       }
 
-      // Rochers côtiers (surtout sur les côtes rocheuses hors plage) ou d'altitude
-      const coteRocheuse = s.h >= 0.1 && s.h <= 0.42 && plage < 0.55;
-      if (rochers.length < MAX_ROCHERS && (coteRocheuse || (s.h >= 1.2 && pente > 0.4))) {
+      // Rochers côtiers (sur les côtes rocheuses hors plage) ou sur les vraies crêtes rocheuses
+      const coteRocheuse = s.h >= 0.08 && s.h <= 0.42 && plage < 0.35 && pente > 0.35;
+      if (rochers.length < MAX_ROCHERS && (coteRocheuse || (s.h >= 1.85 && pente > 0.52))) {
         const wx = lx * ECHELLE_MONDE;
         const wz = lz * ECHELLE_MONDE;
         if (rochers.every((r) => Math.hypot(wx - r.x, wz - r.z) >= 3.0)) {
