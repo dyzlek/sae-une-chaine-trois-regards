@@ -901,7 +901,21 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     return { rgb: couleur, er, eg, eb };
   }
 
-  function placerDecorsO3(etat, messages) {
+  /** Aplatit doucement le maillage visuel en petite terrasse naturelle sous chaque phare. */
+  function appliquerTerrasses(wx, wz, y, terrasses) {
+    if (!terrasses.length || y < -0.35) return y;
+    let res = y;
+    for (let k = 0; k < terrasses.length; k++) {
+      const t = terrasses[k];
+      const dist = Math.hypot(wx - t.wx, wz - t.wz);
+      if (dist >= 4.2) continue;
+      const f = 1 - smoothstep(1.75, 4.2, dist);
+      res += (t.y - res) * f;
+    }
+    return res;
+  }
+
+  function placerDecorsO3(etat, d, terrasses) {
     const foyer = etat.foyerVolcan ?? null;
     if (foyer && foyer.eruptions >= 1) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
@@ -919,13 +933,12 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       volcanActif = null;
     }
 
-    const d = calculerDecors(etat, messages);
-
     const yTerrain = (lx, lz) => {
       const s = echantillonnerLogique(etat, lx, lz);
       const p = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
       const pl = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, p) : 0;
-      return hauteurLowPoly(lx, lz, s, foyer, pl);
+      const yBrut = hauteurLowPoly(lx, lz, s, foyer, pl);
+      return appliquerTerrasses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, yBrut, terrasses);
     };
 
     // 1. Balises de nœuds (séparées par forme : A pyramide Cyan, B cube Ambre, C losange Violet)
@@ -1087,6 +1100,16 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const emi = sol.geometry.attributes.aEmissive;
     const foyer = etat.foyerVolcan ?? null;
 
+    // Calcule les décors O3 en amont pour terrasser doucement le sol sous chaque phare
+    const decorsCalcules = calculerDecors(etat, messages);
+    const terrasses = decorsCalcules.phares.map((p) => {
+      const s = echantillonnerLogique(etat, p.x, p.z);
+      const pe = s.h > -0.45 ? penteLogique(etat, p.x, p.z) : 0;
+      const pl = s.h > -0.6 && s.h < 1.15 ? facteurPlage(p.x, p.z, pe) : 0;
+      const y = Math.max(0.32, hauteurLowPoly(p.x, p.z, s, foyer, pl));
+      return { wx: p.x * ECHELLE_MONDE, wz: p.z * ECHELLE_MONDE, y };
+    });
+
     for (let i = 0; i < nbPts; i++) {
       depuisY[i] = pos.getY(i);
       const j = 3 * i;
@@ -1097,12 +1120,14 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       depuisE[j + 1] = emi.getY(i);
       depuisE[j + 2] = emi.getZ(i);
 
-      const lx = pos.getX(i) / ECHELLE_MONDE;
-      const lz = pos.getZ(i) / ECHELLE_MONDE;
+      const wx = pos.getX(i);
+      const wz = pos.getZ(i);
+      const lx = wx / ECHELLE_MONDE;
+      const lz = wz / ECHELLE_MONDE;
       const s = echantillonnerLogique(etat, lx, lz);
       const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
       const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente) : 0;
-      versY[i] = hauteurLowPoly(lx, lz, s, foyer, plage);
+      versY[i] = appliquerTerrasses(wx, wz, hauteurLowPoly(lx, lz, s, foyer, plage), terrasses);
       const { rgb, er, eg, eb } = couleurEtLave(s.h, s.warm, s.volc, s.river, pente, plage);
       versC[j] = rgb.r;
       versC[j + 1] = rgb.g;
@@ -1136,7 +1161,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       poser(1);
     }
 
-    placerDecorsO3(etat, messages);
+    placerDecorsO3(etat, decorsCalcules, terrasses);
   }
 
   // ---------- Taille de l'écran ----------

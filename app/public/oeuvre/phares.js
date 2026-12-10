@@ -186,6 +186,8 @@ function construireModele1() {
   const or = 0xe8b948;
 
   const lod0 = mergeGeometries([
+    // Jupe de fondation ancrée dans le sol (impossible de flotter même en bord de pente)
+    cylindre(0.68, 0.74, 0.55, 12, -0.27, pierre),
     // Double socle pierre + 4 contreforts bas
     cylindre(0.62, 0.68, 0.16, 12, 0.08, pierre),
     cylindre(0.54, 0.60, 0.16, 12, 0.24, pierreClaire),
@@ -268,6 +270,8 @@ function construireModele2() {
   }
 
   const lod0 = mergeGeometries([
+    // Jupe de fondation carrée ancrée dans le sol
+    boite(1.30, 0.55, 1.30, 0, -0.27, 0, socle),
     // Socle carré à 2 gradins + escalier 3 marches + porte encastrée
     boite(1.26, 0.14, 1.26, 0, 0.07, 0, socle),
     boite(1.10, 0.14, 1.10, 0, 0.21, 0, pierreChaude),
@@ -334,6 +338,8 @@ function construireModele3() {
   }
 
   const lod0 = mergeGeometries([
+    // Jupe de fondation hexagonale ancrée dans le sol
+    cylindre(0.64, 0.70, 0.55, 6, -0.27, basalte),
     // Double socle basalte + 6 arêtes de renfort + porte
     cylindre(0.58, 0.64, 0.22, 6, 0.11, basalte),
     cylindre(0.49, 0.55, 0.16, 6, 0.30, pierre),
@@ -400,6 +406,10 @@ function construireModele4() {
   const or = 0xe8b948;
 
   const lod0 = mergeGeometries([
+    // --- Fondations ancrées dans la roche (tour + maisonnette + muret) ---
+    cylindre(0.62, 0.68, 0.55, 12, -0.27, pierreSombre),
+    boite(0.90, 0.55, 0.74, 0.64, -0.27, 0.08, pierreSombre),
+    boite(0.56, 0.45, 0.10, 0.84, -0.22, 0.62, pierreSombre),
     // --- Tour principale ---
     cylindre(0.56, 0.62, 0.16, 12, 0.08, pierreSombre),
     cylindre(0.48, 0.54, 0.14, 12, 0.23, pierreClaire),
@@ -450,21 +460,23 @@ function construireModele4() {
   ]);
 
   const lod1 = mergeGeometries([
-    cylindre(0.54, 0.60, 0.24, 8, 0.12, pierreSombre),
+    cylindre(0.54, 0.60, 0.50, 8, -0.02, pierreSombre),
     cylindre(0.28, 0.46, 2.04, 8, 1.28, blanc),
     cylindre(0.35, 0.39, 0.34, 8, 1.48, brique),
     cylindre(0.44, 0.38, 0.14, 8, 2.32, pierreClaire),
     anneauSimple(0.41, 2.58, 8, ardoise),
     cone(0.35, 0.40, 8, 3.06, ardoise),
+    boite(0.86, 0.35, 0.68, 0.64, -0.17, 0.08, pierreSombre),
     boite(0.84, 0.56, 0.66, 0.64, 0.32, 0.08, pierre),
     toitDeuxPentes(0.94, 0.78, 0.34, 0.64, 0.60, 0.08, ardoise),
   ]);
 
   const lod2 = mergeGeometries([
-    cylindre(0.52, 0.58, 0.22, 6, 0.11, pierreSombre),
+    cylindre(0.52, 0.58, 0.46, 6, -0.02, pierreSombre),
     cylindre(0.28, 0.46, 2.12, 6, 1.28, blanc),
     cylindre(0.35, 0.39, 0.36, 6, 1.48, brique),
     cone(0.35, 0.42, 6, 3.06, ardoise),
+    boite(0.82, 0.32, 0.64, 0.64, -0.15, 0.08, pierreSombre),
     boite(0.82, 0.54, 0.64, 0.64, 0.30, 0.08, pierre),
     boite(0.88, 0.22, 0.70, 0.64, 0.68, 0.08, ardoise),
   ]);
@@ -649,7 +661,7 @@ export function creerSystemePhares() {
       const p = phares[i];
       const wx = p.x * echelleMonde;
       const wz = p.z * echelleMonde;
-      const wy = yTerrain(p.x, p.z) - 0.10;
+      const wy = yTerrain(p.x, p.z) - 0.02;
       const graine = Math.abs(Math.floor((p.rot ?? 0) * 10000)) + i * 31;
       const allume = (graine % 5) < 2; // ~40 % allumés
       const modele = (graine % 4 === 3)
