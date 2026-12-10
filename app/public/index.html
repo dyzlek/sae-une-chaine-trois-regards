@@ -22,8 +22,61 @@
   <p class="etiquette-base donnee" id="etiquette-base" hidden></p>
 
   <header class="panneau entete">
-    <h1>Terre commune <span class="donnee nom-noeud" id="noeud">noeud-c</span></h1>
+    <h1>Terre commune <span class="donnee nom-noeud" id="noeud">noeud-c</span><span class="donnee part-terre" id="part-terre" hidden></span></h1>
   </header>
+
+  <details class="panneau repli panneau-admin" id="panneau-admin" hidden>
+    <summary><h2>Admin · Évolution</h2><span class="donnee discret" id="admin-compteur">0 / 0</span></summary>
+    <div class="admin-corps">
+      <div class="admin-ligne">
+        <label for="admin-source">Source</label>
+        <select id="admin-source" class="admin-select">
+          <option value="simulee">Simulation (0 → 300)</option>
+          <option value="direct">Chaîne en direct</option>
+        </select>
+      </div>
+
+      <input type="range" id="admin-curseur" class="admin-curseur" min="0" max="300" value="0" aria-label="Nombre de messages">
+
+      <div class="admin-boutons">
+        <button type="button" data-admin-step="zero" title="Océan vierge (0 message)">0</button>
+        <button type="button" data-admin-step="-1">−1</button>
+        <button type="button" data-admin-step="1">+1</button>
+        <button type="button" data-admin-step="5">+5</button>
+        <button type="button" data-admin-step="25">+25</button>
+        <button type="button" data-admin-step="max">Max</button>
+      </div>
+
+      <div class="admin-ligne">
+        <button type="button" id="admin-lecture" class="admin-btn-accent">▶ Lecture</button>
+        <select id="admin-vitesse" class="admin-select" aria-label="Vitesse de lecture">
+          <option value="700">Lent (1,4/s)</option>
+          <option value="350" selected>Normal (3/s)</option>
+          <option value="120">Rapide (8/s)</option>
+          <option value="45">Turbo (22/s)</option>
+        </select>
+      </div>
+
+      <div class="admin-emotions">
+        <span class="admin-label">Injecter :</span>
+        <button type="button" data-admin-emotion="joie">+ Joie</button>
+        <button type="button" data-admin-emotion="calme">+ Calme</button>
+        <button type="button" data-admin-emotion="tristesse">+ Trist.</button>
+        <button type="button" data-admin-emotion="colere">+ Colère</button>
+      </div>
+
+      <dl class="admin-stats donnee">
+        <div><dt>Terre</dt><dd id="stat-terre">0,0 %</dd></div>
+        <div><dt>Îles</dt><dd id="stat-iles">0 (0/8)</dd></div>
+        <div><dt>H max</dt><dd id="stat-hmax">0,00 u</dd></div>
+        <div><dt>Volcan</dt><dd id="stat-volcan">inactif</dd></div>
+      </dl>
+
+      <p class="admin-detail donnee" id="stat-emotions">Joie 0 · Calme 0 · Trist. 0 · Colère 0</p>
+      <p class="admin-detail donnee" id="stat-biomes">Océan vierge</p>
+      <p class="admin-dernier donnee" id="admin-dernier">État 0 : océan vierge.</p>
+    </div>
+  </details>
 
   <main>
     <section class="panneau" aria-labelledby="titre-etat">

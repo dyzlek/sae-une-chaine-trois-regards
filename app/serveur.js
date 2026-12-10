@@ -92,6 +92,7 @@ export function creerApp({ stockage, config, horloge, intervalle = INTERVALLE_EV
 
   // ---------- Page ----------
   app.use(express.static(DOSSIER_PUBLIC, { index: 'index.html' }));
+  app.get('/admin', (req, res) => res.sendFile('index.html', { root: DOSSIER_PUBLIC }));
   app.use('/fonts', express.static(DOSSIER_POLICES, { fallthrough: false })); // polices locales (D-028)
   app.use('/vendor/three/build', express.static(DOSSIER_THREE, { fallthrough: false })); // importmap « three » (O1)
   app.use('/vendor/three/addons', express.static(DOSSIER_THREE_ADDONS, { fallthrough: false })); // « three/addons/ »

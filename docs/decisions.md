@@ -14,6 +14,16 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-055 · Sculpture O2 en archipel dynamique à 8 îles, volcan à cratère inversé et panneau `/admin` (O3 séparé sur `feat/o3-decors`)
+- **Date :** 2026-12-10 · O2 (branche `feat/o2-archipel` → `main`)
+- **Contexte :** la spirale brute de la bible §6.2 fusionnait vite en une seule masse, et les messages `colere` éparpillés laissaient des taches noires. Il fallait un archipel de plusieurs îles séparées par de vrais bras de mer **sans aucune coordonnée figée**, un volcan à cratère inversé net, des plages plates sans gris, des falaises sans bavure bleue, des vagues côtières orientées vers le rivage, et une séparation stricte entre **O2** (terrain pur) et **O3** (arbres, rochers, fumée, balises, phares, voiliers).
+- **Décision :**
+  - **Sculpture O2 (`app/public/oeuvre/sculpture.js`) :** la spirale d'angle d'or (2 tirages Mulberry32, zéro `Math.random()`) ouvre dynamiquement jusqu'à **8 centres d'îles** bien espacés (`DIST_MIN_ILES = 7,6`), séparés par une garde de bras de mer Voronoï et tordus par *domain warping* `fbm`. Courbe logarithmique (vraies îles dès 10 messages : `15,9 %`, puis maturation douce jusqu'à `~28–30 %` à 300 messages). Le premier message `colere` désigne l'île volcanique et sculpte un cône haut et élancé à cratère inversé (`H_CRATERE = 3,15`).
+  - **Rendu O2 pur + transition T4 (`app/public/oeuvre/scene.js`, `index.js`) :** grille logique `48 × 48` de `terrain.js` intacte (`tests/oeuvre.test.js` et T6). Rendu `192 × 192` low-poly (`flatShading: true`), monde `122,4` unités, plages plates sans marche, côtes mixtes sable/falaises sans bavure bleue, roche limitée aux parois raides et sommets abrupts, mer lisse d'aube avec vagues blanches roulant vers la plage, et transition douce de `1,5 s` sur les mises à jour SSE de T4 (`rejouer`). Les objets instanciés (arbres, rochers, fumée) sont mis de côté sur la branche `feat/o3-decors`.
+  - **Outil `/admin` (`app/public/oeuvre/admin.js`, `app/serveur.js`) :** panneau d'évolution `0 → 300` (pas à pas, lecture auto, stats) totalement masqué sur `/` et accessible uniquement sur `/admin`.
+- **Pourquoi :** donne un terrain O2 propre, déterministe, compatible T4 en direct, tout en laissant O3 sur sa propre branche.
+- **Écarté :** garder arbres/rochers/fumée dans la PR O2 (mélangeait O2 et O3) ; îles à coordonnées fixes (contraire au principe que chaque message sculpte l'archipel).
+
 ### D-054 · L'œuvre suit la chaîne en direct (T4) : la page lui passe chaque lecture, la scène change de carte en 1,5 s
 - **Date :** 2026-12-09 · Dylan, avec Claude Code · branche `feat/t4-oeuvre-en-direct`
 - **Contexte :** T4 demande qu'un message écrit dans la page se voie dans l'œuvre. `npm run bout-en-bout` (D-053) suit le message jusqu'à `/api/chaine`, mais l'œuvre ne lisait la chaîne qu'au chargement de la page.

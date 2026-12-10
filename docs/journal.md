@@ -13,6 +13,13 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-10 · S50 · O2 pur intégré sur `main` (archipel dynamique à 8 îles + T4 en direct + `/admin`), O3 séparé sur `feat/o3-decors`
+**Aujourd'hui :**
+- **Séparation O2 / O3 :** les éléments 3D instanciés (sapins, rochers côtiers, fumée volcanique) sont isolés sur la branche dédiée `feat/o3-decors` (poussée sur `origin`).
+- **O2 pur (`app/public/oeuvre/sculpture.js`, `scene.js`, `index.js`, `tests/sculpture.test.js`) :** archipel multi-centres dynamique jusqu'à 8 îles (croissance logarithmique, 100 % issu des messages, zéro `Math.random()`), volcan haut et élancé à cratère inversé + disque de lave, plages plates sans gris, falaises rocheuses propres sans bavure bleue, vagues blanches roulant vers la plage, et transition douce en `1,5 s` branchée sur le flux SSE de T4 (`rejouer`).
+- **Panneau `/admin` (`app/public/oeuvre/admin.js`, `app/serveur.js`) :** masqué sur `/`, accessible sur `/admin` pour dérouler l'évolution `0 → 300` pas à pas avec stats en direct.
+- **Décisions :** `D-055`.
+
 ### 2026-12-09 · S50 · T3 : étapes 1 à 5 et 7 faites de notre côté (Dylan, avec Claude Code)
 **Aujourd'hui (midi) :**
 - **Étapes 1 et 2 :** les trois nœuds répondent, avec `noeud-a` revenu après une coupure. Les horloges sont toutes à moins d'1 s de la référence.

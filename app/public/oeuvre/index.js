@@ -9,6 +9,8 @@
 import { creerScene } from './scene.js';
 import { etatInitial, partDeTerre } from './terrain.js';
 import { BASES, baseDemandee, genererBase } from './bases-test.js';
+import { sculpter, ordreDeChaine } from './sculpture.js';
+import { monterPanneauAdmin } from './admin.js';
 
 async function chargerMessages(base) {
   if (base !== null) return genererBase(BASES[base]);
@@ -37,7 +39,7 @@ export async function demarrerOeuvre() {
   const base = baseDemandee(location.search);
   const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = creerScene(canvas, { mouvementReduit });
-  const etat = etatInitial();
+  let etat = etatInitial();
   scene.afficher(etat);
 
   const messages = await chargerMessages(base).catch((e) => {
@@ -45,12 +47,28 @@ export async function demarrerOeuvre() {
     return [];
   });
 
-  // T4 · La vraie chaîne : app.js relit /api/chaine à chaque événement du flux (nouveau message, valeurs de l'IA,
-  // fourche) et nous la passe. L'œuvre garde la dernière lecture ; O2 sculptera la carte ici (fonction rejouer),
-  // et la scène passera de l'ancienne carte à la nouvelle en 1,5 s (scene.afficher avec transition).
+  const terre = document.getElementById('part-terre');
+  function majPartTerre(e) {
+    if (!terre) return;
+    terre.textContent = `${Math.round(partDeTerre(e) * 100)} % de terre`;
+    terre.hidden = false;
+  }
+
+  let impacts = sculpter(etat, ordreDeChaine(messages));
+  scene.afficher(etat);
+  majPartTerre(etat);
+
+  // T4 + O2 · La vraie chaîne : app.js relit /api/chaine à chaque événement du flux (nouveau message, valeurs de l'IA,
+  // fourche) et nous la passe. O2 re-sculpte la carte et la scène passe de l'ancienne à la nouvelle en 1,5 s.
   function rejouer(lus, { transition = true } = {}) {
+    etat = etatInitial();
+    impacts = sculpter(etat, ordreDeChaine(lus));
     window.oeuvre.messages = lus;
-    scene.afficher(etatInitial(), { transition }); // O2 : remplacer etatInitial() par la carte sculptée par `lus`
+    window.oeuvre.etat = etat;
+    window.oeuvre.impacts = impacts;
+    window.oeuvre.partDeTerre = () => partDeTerre(etat);
+    scene.afficher(etat, { transition });
+    majPartTerre(etat);
     window.dispatchEvent(new CustomEvent('oeuvre-a-jour', { detail: { total: lus.length } }));
   }
   if (base === null) window.addEventListener('chaine-lue', (ev) => rejouer(ev.detail.messages));
@@ -62,6 +80,20 @@ export async function demarrerOeuvre() {
   }
 
   // Pour la console du navigateur et les vérifications à la main (O2, T6) : rien d'autre ne s'en sert.
-  window.oeuvre = { base, messages, etat, scene, partDeTerre: () => partDeTerre(etat) };
+  window.oeuvre = { base, messages, etat, impacts, scene, partDeTerre: () => partDeTerre(etat) };
+
+  const admin = monterPanneauAdmin({
+    scene,
+    baseInitiale: base,
+    messagesInitiaux: messages,
+    onMiseAJour: ({ etat: e, impacts: imp }) => {
+      etat = e;
+      impacts = imp;
+      window.oeuvre.etat = e;
+      window.oeuvre.impacts = imp;
+      window.oeuvre.partDeTerre = () => partDeTerre(e);
+    },
+  });
+  if (admin) window.oeuvre.admin = admin;
   return window.oeuvre;
 }
