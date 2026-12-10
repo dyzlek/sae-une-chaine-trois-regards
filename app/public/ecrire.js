@@ -5,12 +5,32 @@
 export const LIMITE = 280; // points de code (spec §2.1)
 export const PROCHE = 260; // bible §8.2 : « limite proche (≥ 260) »
 
-// Charte §1 : une phrase d'exemple qui change à chaque visite.
-const EXEMPLES = [
-  'Super fier de ce qu’on vient de finir ensemble',
-  'Un peu fatigué ce soir, envie de silence',
-  'Journée électrique, tout m’agace aujourd’hui',
+// Le texte du champ vide tourne : la question, les exemples de la charte §1 et l'essentiel de l'avertissement,
+// en alternance. Chaque indication a une forme longue et une forme courte (téléphone) : on prend la plus longue
+// qui tient sur une ligne ; si aucune ne tient, l'indication est sautée au lieu d'être coupée.
+export const INDICATIONS = [
+  ['Qu’est-ce que vous traversez, là, maintenant ?', 'Que traversez-vous, là ?'],
+  ['Journée électrique, tout m’agace aujourd’hui', 'Tout m’agace aujourd’hui'],
+  ['Une phrase suffit, sans votre nom', 'Une phrase, sans votre nom'],
+  ['Un peu fatigué ce soir, envie de silence', 'Fatigué, envie de silence'],
+  ['Ni nom, ni adresse : il restera pour toujours', 'Sans nom, pour toujours'],
+  ['Super fier de ce qu’on vient de finir ensemble', 'Fier de ce qu’on a fini'],
+  ['Ce que vous ressentez, en une phrase', 'Ce que vous ressentez'],
 ];
+export const PAUSE_INDICATION = 4500; // ms entre deux textes
+export const SEUIL_COMPTEUR = 200; // le compteur n'apparaît qu'à partir de là
+
+/**
+ * Pour chaque indication, sa forme la plus longue qui tient sur `largeur` pixels ; celles dont aucune forme
+ * ne tient sont sautées. S'il n'en reste aucune, la forme la plus courte de toutes, pour ne jamais laisser
+ * le champ vide.
+ * @param {string[][]} indications @param {number} largeur @param {(t: string) => number} mesurer
+ */
+export function indicationsQuiTiennent(indications, largeur, mesurer) {
+  const tiennent = indications.map((formes) => formes.find((t) => mesurer(t) <= largeur)).filter(Boolean);
+  if (tiennent.length) return tiennent;
+  return [indications.flat().reduce((a, b) => (mesurer(b) < mesurer(a) ? b : a))];
+}
 
 // Espaces que la spec §2.1 interdit au début et à la fin (pas trim() : sa liste dépend du langage).
 const ESPACES = '[\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]';
@@ -69,24 +89,139 @@ export function initConsole(o = {}) {
   const confirmation = $('confirmation');
   const ligne = $('ligne-journal');
 
-  saisie.placeholder = EXEMPLES[Math.floor(Math.random() * EXEMPLES.length)];
+  const info = $('info');
+  const avertissement = $('avertissement');
+
+  // --- Texte du champ vide qui tourne ---
+  const pinceau = document.createElement('canvas').getContext('2d');
+  let indications = INDICATIONS;
+  let rang = 0;
+  function mesurerIndications() {
+    const s = getComputedStyle(saisie);
+    pinceau.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    const largeur = saisie.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - 4;
+    const avant = saisie.placeholder;
+    indications = indicationsQuiTiennent(INDICATIONS, largeur, (t) => pinceau.measureText(t).width);
+    if (!indications.includes(avant)) {
+      rang = 0;
+      saisie.placeholder = indications[0];
+    }
+  }
+  function indicationSuivante() {
+    if (saisie.value || document.hidden || indications.length < 2) return;
+    saisie.classList.add('fondu');
+    setTimeout(() => {
+      rang = (rang + 1) % indications.length;
+      saisie.placeholder = indications[rang];
+      saisie.classList.remove('fondu');
+    }, 250);
+  }
+  saisie.placeholder = INDICATIONS[0][0];
+  mesurerIndications();
+  new ResizeObserver(mesurerIndications).observe(saisie);
+  document.fonts?.ready.then(mesurerIndications);
+  setInterval(indicationSuivante, PAUSE_INDICATION);
+
+  // --- ⓘ : l'avertissement complet (charte §1), ouvert tout seul au premier clic dans le champ ---
+  function montrerAvertissement(ouvert) {
+    avertissement.hidden = !ouvert;
+    info.setAttribute('aria-expanded', String(ouvert));
+  }
+  info.addEventListener('click', () => montrerAvertissement(avertissement.hidden));
+  $('fermer-avertissement').addEventListener('click', () => {
+    montrerAvertissement(false);
+    saisie.focus();
+  });
+  let dejaVu = false;
+  try { dejaVu = localStorage.getItem('avertissement-vu') === '1'; } catch { /* stockage refusé */ }
+  saisie.addEventListener('focus', () => {
+    if (dejaVu) return;
+    dejaVu = true;
+    try { localStorage.setItem('avertissement-vu', '1'); } catch { /* stockage refusé */ }
+    montrerAvertissement(true);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !avertissement.hidden) montrerAvertissement(false);
+  });
+
+  // Le champ grandit avec le texte (jusqu'à la hauteur max du CSS), puis défile.
+  function ajusterHauteur() {
+    // Pendant qu'un message le remplace, le champ est étiré sous ce message : sa hauteur n'y veut rien dire.
+    if (form.hasAttribute('data-masque')) return;
+    if (!saisie.value) {
+      // Vide : une ligne, quelle que soit la longueur du texte indicatif.
+      saisie.style.height = '';
+      form.dataset.lignes = 'une';
+      return;
+    }
+    saisie.style.height = 'auto';
+    saisie.style.height = `${saisie.scrollHeight}px`;
+    form.dataset.lignes = saisie.scrollHeight > 48 ? 'plusieurs' : 'une'; // la barre perd sa forme de pilule
+  }
+
+  // Quand le champ passe de vide à rempli, la flèche grossit un peu puis revient à sa taille, en douceur,
+  // pendant qu'elle tourne vers la droite. Une seule fois : pas à chaque caractère.
+  const fleche = $('fleche');
+  const sansMouvement = matchMedia('(prefers-reduced-motion: reduce)');
+  function battre() {
+    if (sansMouvement.matches || !fleche.animate) return;
+    fleche.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }],
+      { duration: 360, easing: 'ease-in-out' },
+    );
+  }
 
   let enCours = false;
   let bloqueJusqua = 0; // 429 : Retry-After
   let mien = null; // id du dernier message inscrit ici, suivi par le flux SSE
   let minuterie = null;
 
+  const AIDE_INFO = info.getAttribute('aria-label');
   function dire(texte, ton = '') {
     retour.textContent = texte;
     if (ton) retour.dataset.ton = ton;
     else delete retour.dataset.ton;
+    // Un refus colore la barre et change ⓘ en triangle d'alerte (CSS), qui ouvre toujours l'avertissement.
+    const alerte = ton === 'refus' && texte !== '';
+    form.toggleAttribute('data-alerte', alerte);
+    info.setAttribute('aria-label', alerte ? `Refusé : ${texte} Voir les règles d'écriture` : AIDE_INFO);
+    // Le message prend la place du texte tapé (CSS : .console[data-masque]) : un refus après un envoi, ou un
+    // état de son message quand le champ est vide. « Trop long » ne masque rien : on est en train d'écrire.
+    const masque = texte !== '' && (ton === 'refus' ? form.dataset.etat === 'refuse' : !saisie.value);
+    form.toggleAttribute('data-masque', masque);
+    if (masque) {
+      saisie.style.height = ''; // le CSS l'étire sous le message
+      form.dataset.lignes = 'une';
+    }
+    else ajusterHauteur(); // le texte revient : sa propre hauteur
   }
+
+  /** Retour arrière, Suppr, Entrée ou Échap (sans rien effacer ni envoyer), une lettre ou un toucher : le texte revient. */
+  function reafficher() {
+    if (!form.hasAttribute('data-masque')) return;
+    delete form.dataset.etat;
+    dire('');
+    mettreAJour();
+  }
+  saisie.addEventListener('keydown', (e) => {
+    if (!form.hasAttribute('data-masque')) return;
+    if (['Backspace', 'Delete', 'Enter', 'Escape'].includes(e.key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation(); // ni envoi (Entrée) ni fermeture d'autre chose (Échap)
+      reafficher();
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+      reafficher(); // la lettre s'ajoute normalement
+    }
+  });
+  saisie.addEventListener('pointerdown', reafficher);
 
   function mettreAJour() {
     const n = longueur(preparer(saisie.value));
     const niv = niveau(n);
     compteur.textContent = `${n} / ${LIMITE}`;
     compteur.dataset.niveau = niv;
+    compteur.hidden = n < SEUIL_COMPTEUR;
+    form.toggleAttribute('data-plein', n > 0); // la flèche tourne vers la droite (CSS)
     const bloque = Date.now() < bloqueJusqua;
     bouton.disabled = enCours || bloque || niv === 'vide' || niv === 'depasse';
     if (niv === 'depasse') dire(`Trop long de ${n - LIMITE} caractère(s) : 280 au plus.`, 'refus');
@@ -98,7 +233,7 @@ export function initConsole(o = {}) {
     if (!content || longueur(content) > LIMITE || enCours) return;
     enCours = true;
     bouton.setAttribute('aria-busy', 'true');
-    bouton.textContent = 'INSCRIPTION…';
+    bouton.setAttribute('aria-label', 'Inscription…');
     mettreAJour();
     try {
       const r = await envoyer({ content, confirme });
@@ -129,10 +264,12 @@ export function initConsole(o = {}) {
     } catch {
       form.dataset.etat = 'refuse';
       dire(TEXTES_SECOURS.NOEUD_INJOIGNABLE, 'refus');
+      saisie.focus(); // les touches qui réaffichent le texte arrivent au champ
     } finally {
       enCours = false;
       bouton.removeAttribute('aria-busy');
-      bouton.textContent = 'INSCRIRE →';
+      bouton.setAttribute('aria-label', 'Inscrire');
+      ajusterHauteur();
       mettreAJour();
     }
   }
@@ -140,12 +277,15 @@ export function initConsole(o = {}) {
   saisie.addEventListener('input', () => {
     // Un saut de ligne collé devient une espace dès la saisie : le visiteur voit ce qui partira.
     if (/[\r\n]/.test(saisie.value)) saisie.value = saisie.value.replace(/[\r\n]+/g, ' ');
-    if (form.dataset.etat === 'refuse') {
+    if (form.dataset.etat === 'refuse' || form.hasAttribute('data-masque')) {
       delete form.dataset.etat;
       dire('');
     }
     confirmation.hidden = true;
+    const etaitVide = !form.hasAttribute('data-plein');
+    ajusterHauteur();
     mettreAJour();
+    if (etaitVide && form.hasAttribute('data-plein')) battre();
   });
   // Entrée envoie (les sauts de ligne sont interdits par la spec) ; Maj+Entrée ne fait rien non plus.
   saisie.addEventListener('keydown', (e) => {
