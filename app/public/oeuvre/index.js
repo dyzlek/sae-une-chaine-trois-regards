@@ -10,6 +10,7 @@ import { creerScene } from './scene.js';
 import { etatInitial, partDeTerre } from './terrain.js';
 import { BASES, baseDemandee, genererBase } from './bases-test.js';
 import { sculpter, ordreDeChaine } from './sculpture.js';
+import { monterPanneauAdmin } from './admin.js';
 
 async function chargerMessages(base) {
   if (base !== null) return genererBase(BASES[base]);
@@ -62,5 +63,17 @@ export async function demarrerOeuvre() {
 
   // Pour la console du navigateur et les vérifications à la main (O2, T6) : rien d'autre ne s'en sert.
   window.oeuvre = { base, messages, etat, impacts, scene, partDeTerre: () => partDeTerre(etat) };
+
+  const admin = monterPanneauAdmin({
+    scene,
+    baseInitiale: base,
+    messagesInitiaux: messages,
+    onMiseAJour: ({ etat: e, impacts: imp }) => {
+      window.oeuvre.etat = e;
+      window.oeuvre.impacts = imp;
+      window.oeuvre.partDeTerre = () => partDeTerre(e);
+    },
+  });
+  if (admin) window.oeuvre.admin = admin;
   return window.oeuvre;
 }

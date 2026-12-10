@@ -318,6 +318,67 @@ h3 { font-size: 0.75rem; margin: 10px 0 4px; }
 #saisie { padding: 6px 0; }
 .inscrire, .secondaire { min-height: 36px; border-radius: 6px; font-size: 0.75rem; }
 .inscrire { background: var(--sel); color: #0a0a0c; border: 0; }
+
+/* ---------- Panneau Admin d'évolution (haut-gauche sous le titre) ---------- */
+.panneau-admin {
+  position: fixed;
+  top: 48px;
+  left: 16px;
+  z-index: 3;
+  width: 18.5rem;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  border: 1px solid var(--ecume);
+  background: var(--panneau);
+}
+.admin-corps { display: flex; flex-direction: column; gap: 8px; font-size: 0.75rem; }
+.admin-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-ligne label, .admin-label { color: var(--embruns); font-size: 0.6875rem; }
+.admin-select {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--sel);
+  border: 1px solid var(--ecume);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 0.72rem;
+}
+.admin-select option { background: #141820; color: var(--sel); }
+.admin-curseur { width: 100%; accent-color: var(--sel); cursor: pointer; margin: 2px 0; }
+.admin-boutons, .admin-emotions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.admin-boutons button, .admin-emotions button, .admin-btn-accent {
+  background: rgb(255 255 255 / 0.09);
+  color: var(--sel);
+  border: 1px solid var(--ecume);
+  border-radius: 5px;
+  padding: 4px 7px;
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+  min-height: 26px;
+}
+.admin-boutons button:hover, .admin-emotions button:hover { background: rgb(255 255 255 / 0.18); }
+.admin-btn-accent { background: var(--sel); color: #0a0a0c; border: 0; font-weight: 600; flex: 1; }
+.admin-btn-accent:hover { opacity: 0.9; }
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  margin: 2px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--ecume);
+}
+.admin-stats div { display: flex; flex-direction: column; gap: 1px; }
+.admin-stats dt { font-size: 0.625rem; color: var(--embruns); text-transform: uppercase; letter-spacing: 0.04em; }
+.admin-stats dd { margin: 0; font-size: 0.75rem; color: var(--sel); }
+.admin-detail { margin: 0; font-size: 0.68rem; color: var(--embruns); line-height: 1.35; }
+.admin-dernier {
+  margin: 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--ecume);
+  font-size: 0.68rem;
+  color: var(--sel);
+}
 .inscrire:hover:not(:disabled) { background: #fff; }
 .inscrire:disabled { opacity: 0.25; }
 .avertissement { font-size: 0.6875rem; }
