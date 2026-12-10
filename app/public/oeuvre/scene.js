@@ -13,6 +13,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
 import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from './decors.js';
+import { creerSystemePhares } from './phares.js';
 
 const ECHELLE_MONDE = 3.4;
 const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
@@ -348,128 +349,6 @@ function creerGeoFanion() {
   return geo;
 }
 
-/**
- * Cône lumineux volumétrique réaliste (pointe dans la lanterne, s'évase vers +Z).
- * Un ShaderMaterial additif atténue les bords par Fresnel (`|N·V|`) et la distance (`pow(1 - t, 2.4)`)
- * pour supprimer toute arête dure de cône 3D.
- */
-function creerGeoFaisceauPhare() {
-  const longueur = 8.2;
-  const rayon = 1.65;
-  const geo = new THREE.ConeGeometry(rayon, longueur, 20, 1, true);
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, longueur / 2);
-  const pos = geo.attributes.position;
-  const tAttr = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) {
-    tAttr[i] = clamp(pos.getZ(i) / longueur, 0, 1);
-  }
-  geo.setAttribute('aDist', new THREE.BufferAttribute(tAttr, 1));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-function creerMatFaisceauPhare() {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-      attribute float aDist;
-      varying float vDist;
-      varying vec3 vNormV;
-      varying vec3 vViewV;
-      void main() {
-        vDist = aDist;
-        vec4 mvPos = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-        vNormV = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal);
-        vViewV = normalize(-mvPos.xyz);
-        gl_Position = projectionMatrix * mvPos;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      varying float vDist;
-      varying vec3 vNormV;
-      varying vec3 vViewV;
-      void main() {
-        // Atténuation douce sur la silhouette du cône (zéro bord triangulaire dur)
-        float bord = pow(abs(dot(normalize(vNormV), normalize(vViewV))), 1.65);
-        // Départ doux dans la lanterne puis dissipation progressive dans l'air marin
-        float longFade = smoothstep(0.0, 0.06, vDist) * pow(1.0 - vDist, 1.75);
-        float intensite = bord * longFade * 0.46;
-        vec3 col = mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.82, 0.48), vDist);
-        // En AdditiveBlending (SRC_ALPHA, ONE), ne pas pré-multiplier col par intensite !
-        gl_FragColor = vec4(col, intensite);
-      }
-    `,
-  });
-}
-
-/** Construit un phare instancié complet (tour, bande couleur nœud, lanterne allumable, toit) selon un gabarit. */
-function creerModelePhare(groupe, { faces, rHaut, rBas, hTour, couleurTour, couleurBande, hBande, yBande, rToit, hToit }) {
-  const geoTour = new THREE.CylinderGeometry(rHaut, rBas, hTour, faces);
-  geoTour.translate(0, hTour / 2, 0);
-  const tours = new THREE.InstancedMesh(
-    geoTour,
-    new THREE.MeshStandardMaterial({ color: couleurTour, flatShading: true, roughness: 0.78 }),
-    PLAFONDS.phares,
-  );
-  tours.castShadow = true;
-  tours.receiveShadow = true;
-
-  const rBandeHaut = rBas + (rHaut - rBas) * clamp((yBande + hBande / 2) / hTour, 0, 1) + 0.015;
-  const rBandeBas = rBas + (rHaut - rBas) * clamp((yBande - hBande / 2) / hTour, 0, 1) + 0.015;
-  const geoBande = new THREE.CylinderGeometry(rBandeHaut, rBandeBas, hBande, faces);
-  geoBande.translate(0, yBande, 0);
-  const bandes = new THREE.InstancedMesh(
-    geoBande,
-    new THREE.MeshStandardMaterial({ color: couleurBande, flatShading: true, roughness: 0.6 }),
-    PLAFONDS.phares,
-  );
-
-  // Lanterne allumée (dorée émissive) + lanterne éteinte (verre sombre au repos)
-  const geoLanterne = new THREE.CylinderGeometry(rHaut * 0.86, rHaut * 0.86, 0.46, faces);
-  geoLanterne.translate(0, hTour + 0.23, 0);
-  const lanternesAllumees = new THREE.InstancedMesh(
-    geoLanterne,
-    new THREE.MeshStandardMaterial({
-      color: 0xfff4c2,
-      emissive: 0xffd268,
-      emissiveIntensity: 1.85,
-      flatShading: true,
-      roughness: 0.2,
-    }),
-    PLAFONDS.phares,
-  );
-  const lanternesEteintes = new THREE.InstancedMesh(
-    geoLanterne,
-    new THREE.MeshStandardMaterial({
-      color: 0x485666,
-      flatShading: true,
-      roughness: 0.35,
-      metalness: 0.2,
-    }),
-    PLAFONDS.phares,
-  );
-
-  const geoToit = new THREE.ConeGeometry(rToit, hToit, faces);
-  geoToit.translate(0, hTour + 0.46 + hToit / 2, 0);
-  const toits = new THREE.InstancedMesh(
-    geoToit,
-    new THREE.MeshStandardMaterial({ color: 0x2b3442, flatShading: true, roughness: 0.8 }),
-    PLAFONDS.phares,
-  );
-  toits.castShadow = true;
-
-  for (const m of [tours, bandes, lanternesAllumees, lanternesEteintes, toits]) {
-    m.count = 0;
-    m.frustumCulled = false;
-    groupe.add(m);
-  }
-  return { tours, bandes, lanternesAllumees, lanternesEteintes, toits, yLanterne: hTour + 0.23 };
-}
-
 function creerDecorsO3() {
   const groupe = new THREE.Group();
 
@@ -577,36 +456,9 @@ function creerDecorsO3() {
   feuillagesHaut.count = 0;
   groupe.add(troncs, feuillagesBas, feuillagesHaut);
 
-  // 5. Trois architectures distinctes de phares côtiers (une par nœud) + faisceau lumineux tournant (façon Dredge)
-  const phareA = creerModelePhare(groupe, {
-    // noeud-a : phare rond breton classique (8 faces, blanc, bande Cyan)
-    faces: 8, rHaut: 0.27, rBas: 0.48, hTour: 2.35,
-    couleurTour: 0xf4f1ea, couleurBande: NOEUDS_VISUEL['noeud-a'].couleur,
-    hBande: 0.58, yBande: 1.32, rToit: 0.35, hToit: 0.52,
-  });
-  const phareB = creerModelePhare(groupe, {
-    // noeud-b : phare bastion carré en pierre chaude (4 faces, écho au Cube, bande Ambre)
-    faces: 4, rHaut: 0.38, rBas: 0.54, hTour: 2.05,
-    couleurTour: 0xe6dfd0, couleurBande: NOEUDS_VISUEL['noeud-b'].couleur,
-    hBande: 0.52, yBande: 1.38, rToit: 0.48, hToit: 0.46,
-  });
-  const phareC = creerModelePhare(groupe, {
-    // noeud-c : phare hexagonal élancé à haute flèche (6 faces, écho au Losange, bande Violet)
-    faces: 6, rHaut: 0.24, rBas: 0.42, hTour: 2.75,
-    couleurTour: 0xf0eff5, couleurBande: NOEUDS_VISUEL['noeud-c'].couleur,
-    hBande: 0.62, yBande: 1.85, rToit: 0.32, hToit: 0.72,
-  });
-
-  // 1 seul InstancedMesh additif volumétrique (Fresnel doux) pour les phares allumés
-  const phareFaisceaux = new THREE.InstancedMesh(
-    creerGeoFaisceauPhare(),
-    creerMatFaisceauPhare(),
-    PLAFONDS.phares,
-  );
-  phareFaisceaux.renderOrder = 4;
-  phareFaisceaux.count = 0;
-  phareFaisceaux.frustumCulled = false;
-  groupe.add(phareFaisceaux);
+  // 5. Quatre modèles de phares côtiers (planche v2) avec système LOD (LOD0 détaillé / LOD1 léger) + faisceaux Fresnel
+  const phares = creerSystemePhares();
+  groupe.add(phares.groupe);
 
   // 6. Voiliers low-poly (coque bois + mât + voile blanche + fanion couleur du nœud)
   const voilierCoques = new THREE.InstancedMesh(
@@ -673,7 +525,7 @@ function creerDecorsO3() {
     groupe, disqueLave, fumee,
     baliseA, baliseB, baliseC,
     troncs, feuillagesBas, feuillagesHaut,
-    phareA, phareB, phareC, phareFaisceaux,
+    phares,
     voilierCoques, voilierMats, voilierVoiles, voilierFanions,
     rochers,
   };
@@ -962,7 +814,6 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   );
   let volcanActif = null;
   let balisesActives = { a: [], b: [], c: [] };
-  let faisceauxActifs = [];
   let voiliersActifs = [];
 
   const nbPts = sol.geometry.attributes.position.count;
@@ -1099,59 +950,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.feuillagesBas.instanceMatrix.needsUpdate = true;
     decors.feuillagesHaut.instanceMatrix.needsUpdate = true;
 
-    // 3. Trois modèles distincts de phares côtiers (A rond Cyan, B carré Ambre, C hexagonal élancé Violet)
-    // Seule une partie (~45 %) des phares est allumée (faisceau volumétrique doux + lanterne dorée), les autres restent éteints.
-    const groupesPhares = { a: [], b: [], c: [] };
-    faisceauxActifs = [];
-    for (let i = 0; i < d.phares.length; i++) {
-      const p = d.phares[i];
-      const wx = p.x * ECHELLE_MONDE;
-      const wy = yTerrain(p.x, p.z) - 0.14;
-      const wz = p.z * ECHELLE_MONDE;
-      const cle = p.noeud === 'noeud-a' ? 'a' : (p.noeud === 'noeud-b' ? 'b' : 'c');
-      const modele = cle === 'a' ? decors.phareA : (cle === 'b' ? decors.phareB : decors.phareC);
-      const allume = i === 0 || (i * 5 + Math.round(p.rot * 10)) % 5 < 2;
-      groupesPhares[cle].push({ x: wx, y: wy, z: wz, rot: p.rot, allume });
-      if (allume) {
-        faisceauxActifs.push({
-          x: wx,
-          y: wy + modele.yLanterne * 1.05,
-          z: wz,
-          phase: p.rot + i * 1.15,
-          vitesse: 0.45 + (i % 3) * 0.15,
-        });
-      }
-    }
-    const poserModelePhare = (modele, liste) => {
-      modele.tours.count = liste.length;
-      modele.bandes.count = liste.length;
-      modele.toits.count = liste.length;
-      let nbAll = 0;
-      let nbEt = 0;
-      for (let i = 0; i < liste.length; i++) {
-        const p = liste[i];
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, p.rot, 0);
-        dummy.scale.setScalar(1.05);
-        dummy.updateMatrix();
-        modele.tours.setMatrixAt(i, dummy.matrix);
-        modele.bandes.setMatrixAt(i, dummy.matrix);
-        modele.toits.setMatrixAt(i, dummy.matrix);
-        if (p.allume) modele.lanternesAllumees.setMatrixAt(nbAll++, dummy.matrix);
-        else modele.lanternesEteintes.setMatrixAt(nbEt++, dummy.matrix);
-      }
-      modele.lanternesAllumees.count = nbAll;
-      modele.lanternesEteintes.count = nbEt;
-      modele.tours.instanceMatrix.needsUpdate = true;
-      modele.bandes.instanceMatrix.needsUpdate = true;
-      modele.lanternesAllumees.instanceMatrix.needsUpdate = true;
-      modele.lanternesEteintes.instanceMatrix.needsUpdate = true;
-      modele.toits.instanceMatrix.needsUpdate = true;
-    };
-    poserModelePhare(decors.phareA, groupesPhares.a);
-    poserModelePhare(decors.phareB, groupesPhares.b);
-    poserModelePhare(decors.phareC, groupesPhares.c);
-    decors.phareFaisceaux.count = faisceauxActifs.length;
+    // 3. Quatre modèles de phares côtiers avec système LOD selon la distance à la caméra + faisceaux Fresnel
+    decors.phares.poser(d.phares, ECHELLE_MONDE, yTerrain, camera.position);
 
     // 4. Voiliers (fanion coloré au nœud d'origine, tangage animé dans animerO3)
     voiliersActifs = d.voiliers.map((v) => ({
@@ -1220,17 +1020,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     animerGroupeBalises(decors.baliseB, balisesActives.b);
     animerGroupeBalises(decors.baliseC, balisesActives.c);
 
-    if (faisceauxActifs.length) {
-      for (let i = 0; i < faisceauxActifs.length; i++) {
-        const f = faisceauxActifs[i];
-        dummy.position.set(f.x, f.y, f.z);
-        dummy.rotation.set(0.06, temps * f.vitesse + f.phase, 0);
-        dummy.scale.setScalar(1);
-        dummy.updateMatrix();
-        decors.phareFaisceaux.setMatrixAt(i, dummy.matrix);
-      }
-      decors.phareFaisceaux.instanceMatrix.needsUpdate = true;
-    }
+    decors.phares.animerFaisceaux(temps);
 
     if (voiliersActifs.length) {
       for (let i = 0; i < voiliersActifs.length; i++) {
@@ -1371,12 +1161,14 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       if (t >= 1) transitionDebut = null;
     }
     controles.update();
+    decors.phares.mettreAJourLOD(camera.position);
     ciel.position.copy(camera.position);
     renderer.render(scene, camera);
   });
 
   return {
     afficher,
+    statsLOD: () => decors.phares.statsLOD(),
     reglerVagues(amplitude) {
       uniformes.uAmplitude.value = amplitude;
     },

@@ -13,11 +13,12 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
-### 2026-12-10 · S50 · O3 complet sur `feat/o3-decors` : balises des 3 nœuds, phares lumineux, voiliers, sapins, rochers et fumée (`InstancedMesh`)
+### 2026-12-10 · S50 · O3 complet sur `feat/o3-decors` : balises des 3 nœuds, 4 modèles de phares LOD + faisceaux Fresnel, voiliers, sapins, rochers et fumée
 **Aujourd'hui :**
 - **Placement déterministe (`app/public/oeuvre/decors.js`, `tests/decors.test.js`) :** respect strict des plafonds §6.4 (≤ 60 balises, ≤ 80 arbres, ≤ 20 phares, ≤ 12 voiliers, ≤ 44 rochers) et du double encodage §3.2 (`noeud-a` Pyramide Cyan, `noeud-b` Cube Ambre, `noeud-c` Losange Violet), zéro `Math.random()`.
-- **Rendu 3D low-poly (`app/public/oeuvre/scene.js`, `index.js`, `admin.js`) :** phares côtiers à tour blanche, bande nœud et lanterne dorée émissive ; voiliers à coque bois, voile blanche, fanion nœud et tangage doux dans les bras de mer ; balises flottantes en rotation lente ; sapins, rochers côtiers et fumée du volcan. Compatible T4 en direct et `/admin`.
-- **Vérification :** `npm test` (260 réussis, 0 échec, 7 sautés, 1 `todo` S2) ; validé visuellement sur `?base=300` (large + gros plan) et `?base=10` (zéro erreur console/WebGL).
+- **4 modèles de phares low-poly + système LOD (`app/public/oeuvre/phares.js`) :** tour ronde bretonne Cyan, bastion carré en pierre claire Ambre (marches, porte, galerie), flèche hexagonale élancée Violet (double anneau) et phare avec maisonnette de gardien. Géométries fusionnées (`mergeGeometries` + vertex colors, 1 `InstancedMesh` par modèle/LOD), bascule dynamique `LOD0` (< 80 u) / `LOD1` (> 88 u) avec hystérésis, et faisceaux volumétriques Fresnel tournants (~40 % allumés).
+- **Rendu 3D low-poly (`app/public/oeuvre/scene.js`, `index.js`, `admin.js`) :** voiliers à coque bois, voile blanche, fanion nœud et tangage doux dans les bras de mer ; balises flottantes en rotation lente ; sapins, rochers côtiers et fumée du volcan. Compatible T4 en direct et `/admin`.
+- **Vérification :** `npm test` (260 réussis, 0 échec, 7 sautés, 1 `todo` S2) ; validé visuellement sur `?base=300` (vue large `LOD1` + gros plan `LOD0` des 4 modèles et faisceaux Fresnel, zéro erreur console/WebGL).
 - **Décisions :** `D-056`.
 
 ### 2026-12-10 · S50 · O2 pur intégré sur `main` (archipel dynamique à 8 îles + T4 en direct + `/admin`), O3 séparé sur `feat/o3-decors`
