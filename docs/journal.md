@@ -13,6 +13,16 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-11 · S50 · O3 : 4 essences d'arbres avec LOD (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Tout le travail d'hier (bateaux, compteur de rendu, terrain 256, ombre à la demande) commité et poussé sur `feat/o3-decors` (`c686c16`).
+- `app/public/oeuvre/arbres.js` : sapin, feuillu, bouleau et pin maritime, essence selon l'altitude, feuillage dégradé face par face, teinte par arbre ; 3 niveaux de LOD ; branché dans `scene.js` à la place des 3 cônes ; compte par essence et par niveau dans `/admin`.
+- `app/public/apercu-arbres.html` : planche des 4 essences × 3 niveaux.
+- Vérifié : `npm test` (tous réussis, 0 échec), vue large (66 arbres en LOD2) et vue proche (23 en LOD0, 43 en LOD1), zéro erreur console.
+- **Décisions :** `D-059`.
+
+---
+
 ### 2026-12-10 · S50 · Terrain 256 × 256 et optimisations sans perte (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Terrain et carte de profondeur de la mer passés en 256 × 256.

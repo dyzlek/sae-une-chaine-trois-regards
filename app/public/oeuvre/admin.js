@@ -148,6 +148,11 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
       const [sl, ch, go, ba] = b.parModele;
       elStatLod.textContent += ` · LOD bateaux : ${b.total} (LOD0 ${b.lod0} · LOD1 ${b.lod1} · LOD2 ${b.lod2} · ${sl} sloops, ${ch} chalutiers, ${go} goélettes, ${ba} baliseurs)`;
     }
+    if (scene.statsLODArbres) {
+      const a = scene.statsLODArbres();
+      const [sa, fe, bo, pi] = a.parEssence;
+      elStatLod.textContent += ` · LOD arbres : ${a.total} (LOD0 ${a.lod0} · LOD1 ${a.lod1} · LOD2 ${a.lod2} · ${sa} sapins, ${fe} feuillus, ${bo} bouleaux, ${pi} pins)`;
+    }
   }
   setInterval(majStatLOD, 250);
 

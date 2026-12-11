@@ -14,6 +14,16 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-059 · Arbres O3 (`arbres.js`) : 4 essences low-poly à 3 niveaux de LOD, à la place des sapins à 3 cônes
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
+- **Contexte :** les arbres étaient tous le même sapin (un tronc et deux cônes instanciés), pauvre à côté des phares et des bateaux détaillés. Il fallait des arbres plus beaux, sans changer leur placement ni la règle `joie` de la bible, et sans peser en vue large (jusqu'à 80 arbres, §6.4).
+- **Décision :**
+  - **4 essences (`app/public/oeuvre/arbres.js`)** : sapin à étages en étoile (sommets), feuillu rond à masses cabossées (collines), bouleau à écorce blanche marquée (collines), pin maritime en parasol au tronc penché (près des côtes). L'essence vient de l'altitude logique `h` et de l'angle `rot` déjà tiré par Mulberry32 dans `decors.js` : aucun nouveau tirage, placement inchangé.
+  - **Rendu « maquette peinte »** : feuillage dégradé face par face (sombre en bas, clair en haut) avec une légère variation de clarté par face ; silhouettes cabossées par un hachage de la position (les sommets partagés bougent ensemble, pas de fissure) ; teinte propre à chaque arbre par `instanceColor`.
+  - **LOD à 3 niveaux, 1 `InstancedMesh` par essence et par niveau** : LOD0 ~170 à 500 triangles (branches, empattement, 4 à 6 masses ou étages), LOD1 ~60 à 100, LOD2 36 (la vue large, qui garde la forme de l'essence). Seuils 44 / 96 u avec hystérésis ; tous les niveaux projettent une ombre, et la carte d'ombre est recalculée quand un arbre change de niveau (D-058).
+- **Pourquoi :** une végétation variée et lisible (on lit l'altitude à l'essence), au niveau de détail des phares de près, et moins de triangles qu'avant de loin (80 arbres en LOD2 : ~2 900 triangles, comme les 3 cônes d'avant).
+- **Écarté :** un vent animé dans le shader (il faudrait recalculer l'ombre à chaque image ou accepter une ombre décalée) ; `THREE.LOD` par arbre (perd l'instanciation) ; tirer l'essence au hasard sans lien avec le terrain.
+
 ### D-058 · Terrain 256 × 256, carte d'ombre à la demande et calcul du sol accéléré, sans changer le rendu
 - **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
 - **Contexte :** le relief paraissait trop grossier ; il fallait le passer de 192 à 256 mailles par côté sans perdre en fluidité, et sans aucune optimisation qui dégrade l'image finale. Mesures (`/admin`, bloc « Rendu », et `scene.mesurerRendu` qui attend la carte graphique par lecture d'un pixel) : le rendu coûte peu (~1 ms par image en 1920 × 1080, ~3,3 ms en 4K sur ce poste), la carte d'ombre redessinait tout le terrain à chaque image, et redessiner la carte pour un nouveau message (`afficher`) prenait ~25 ms de processeur à 192.

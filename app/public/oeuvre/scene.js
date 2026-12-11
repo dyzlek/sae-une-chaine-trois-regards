@@ -15,6 +15,7 @@ import { mulberry32, smoothstep, clamp } from './alea.js';
 import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from './decors.js';
 import { creerSystemePhares } from './phares.js';
 import { creerSystemeBateaux } from './bateaux.js';
+import { creerSystemeArbres } from './arbres.js';
 
 const ECHELLE_MONDE = 3.4;
 const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
@@ -411,38 +412,9 @@ function creerDecorsO3() {
   baliseC.count = 0;
   groupe.add(baliseA, baliseB, baliseC);
 
-  // 4. Sapins low-poly (tronc + 2 cônes feuillage, jusqu'à 80 arbres)
-  const geoTronc = new THREE.CylinderGeometry(0.11, 0.16, 0.7, 5);
-  geoTronc.translate(0, 0.35, 0);
-  const troncs = new THREE.InstancedMesh(
-    geoTronc,
-    new THREE.MeshStandardMaterial({ color: 0x5c3d28, flatShading: true, roughness: 0.92 }),
-    PLAFONDS.arbres,
-  );
-  troncs.castShadow = true;
-  troncs.count = 0;
-
-  const geoBas = new THREE.ConeGeometry(0.72, 1.45, 6);
-  geoBas.translate(0, 1.25, 0);
-  const feuillagesBas = new THREE.InstancedMesh(
-    geoBas,
-    new THREE.MeshStandardMaterial({ color: 0x2f7539, flatShading: true, roughness: 0.85 }),
-    PLAFONDS.arbres,
-  );
-  feuillagesBas.castShadow = true;
-  feuillagesBas.receiveShadow = true;
-  feuillagesBas.count = 0;
-
-  const geoHaut = new THREE.ConeGeometry(0.52, 1.25, 6);
-  geoHaut.translate(0, 2.05, 0);
-  const feuillagesHaut = new THREE.InstancedMesh(
-    geoHaut,
-    new THREE.MeshStandardMaterial({ color: 0x3b8c44, flatShading: true, roughness: 0.84 }),
-    PLAFONDS.arbres,
-  );
-  feuillagesHaut.castShadow = true;
-  feuillagesHaut.count = 0;
-  groupe.add(troncs, feuillagesBas, feuillagesHaut);
+  // 4. Quatre essences d'arbres (sapin, feuillu, bouleau, pin maritime) avec système LOD à 3 niveaux
+  const arbres = creerSystemeArbres();
+  groupe.add(arbres.groupe);
 
   // 5. Quatre modèles de phares côtiers (planche v2) avec système LOD (LOD0 détaillé / LOD1 léger) + faisceaux Fresnel
   const phares = creerSystemePhares();
@@ -473,7 +445,6 @@ function creerDecorsO3() {
 
   const tous = [
     fumee, baliseA, baliseB, baliseC,
-    troncs, feuillagesBas, feuillagesHaut,
     rochers,
   ];
   for (const m of tous) m.frustumCulled = false;
@@ -481,7 +452,7 @@ function creerDecorsO3() {
   return {
     groupe, disqueLave, fumee,
     baliseA, baliseB, baliseC,
-    troncs, feuillagesBas, feuillagesHaut,
+    arbres,
     phares,
     bateaux,
     rochers,
@@ -786,7 +757,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   marquer([decors.disqueLave], 'Lave');
   marquer([decors.fumee], 'Fumée');
   marquer([decors.baliseA, decors.baliseB, decors.baliseC], 'Balises');
-  marquer([decors.troncs, decors.feuillagesBas, decors.feuillagesHaut], 'Arbres');
+  marquer([decors.arbres.groupe], 'Arbres');
   marquer([decors.rochers], 'Rochers');
   marquer([decors.phares.groupe], 'Phares');
   marquer([decors.bateaux.groupe], 'Bateaux');
@@ -970,23 +941,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.baliseB.count = balisesActives.b.length;
     decors.baliseC.count = balisesActives.c.length;
 
-    // 2. Sapins low-poly
-    decors.troncs.count = d.arbres.length;
-    decors.feuillagesBas.count = d.arbres.length;
-    decors.feuillagesHaut.count = d.arbres.length;
-    for (let i = 0; i < d.arbres.length; i++) {
-      const a = d.arbres[i];
-      dummy.position.set(a.x * ECHELLE_MONDE, yTerrain(a.x, a.z) - 0.08, a.z * ECHELLE_MONDE);
-      dummy.rotation.set(0, a.rot, 0);
-      dummy.scale.setScalar(a.echelle);
-      dummy.updateMatrix();
-      decors.troncs.setMatrixAt(i, dummy.matrix);
-      decors.feuillagesBas.setMatrixAt(i, dummy.matrix);
-      decors.feuillagesHaut.setMatrixAt(i, dummy.matrix);
-    }
-    decors.troncs.instanceMatrix.needsUpdate = true;
-    decors.feuillagesBas.instanceMatrix.needsUpdate = true;
-    decors.feuillagesHaut.instanceMatrix.needsUpdate = true;
+    // 2. Arbres : essence selon l'altitude, LOD selon la distance à la caméra
+    decors.arbres.poser(d.arbres, ECHELLE_MONDE, yTerrain, camera.position);
 
     // 3. Quatre modèles de phares côtiers avec système LOD selon la distance à la caméra + faisceaux Fresnel
     decors.phares.poser(d.phares, ECHELLE_MONDE, yTerrain, camera.position);
@@ -1172,6 +1128,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     }
     controles.update();
     if (decors.phares.mettreAJourLOD(camera.position)) demanderOmbre();
+    if (decors.arbres.mettreAJourLOD(camera.position)) demanderOmbre();
     if (decors.bateaux.mettreAJourLOD(camera.position)) demanderOmbre();
     if (!mouvementReduit && decors.bateaux.ombresMobiles() > 0 && maintenant - derniereOmbreBateaux >= PERIODE_OMBRE_BATEAUX) {
       derniereOmbreBateaux = maintenant;
@@ -1242,6 +1199,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     afficher,
     statsLOD: () => decors.phares.statsLOD(),
     statsLODBateaux: () => decors.bateaux.statsLOD(),
+    statsLODArbres: () => decors.arbres.statsLOD(),
     statsRendu,
     /**
      * Banc d'essai pour /admin : dessine `n` images d'affilée puis attend la fin du travail de la
