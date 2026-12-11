@@ -23,8 +23,8 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
   - **Rochers du volcan (decors.js, enrichissement tiré en dernier, graine `0x20260303`)** : dès la première éruption, 8 + 2 par éruption (plafond 30) : un quart sur l'arête et dans le cratère au-dessus de la lave (bombes et blocs), le reste sur les flancs (bombes, orgues, éboulis). Les rochers des côtes gardent leurs positions (même suite de tirages) ; les aiguilles de crête ne vont plus sur le volcan.
 - **Pourquoi :** des transitions invisibles sans perte de détail (on garde les mêmes modèles et la même distance d'affichage) ; un volcan qui a l'air d'avoir éclaté.
 - **Écarté :** fondu par transparence (tri des objets et ombres fausses) ; morphing entre géométries (sommets différents d'un niveau à l'autre) ; reculer seulement les seuils (le saut reste visible, plus loin) ; LOD pour les rochers (≤ 170 triangles chacun, ~95 rochers au plus).
-
 - **Révision (même jour) :** l'utilisateur trouve les rochers sur et dans le volcan laids : ils sont **retirés** (plus de section « rochers du volcan », ni orgues de basalte ni bombes). Aucun rocher de côte ou de crête à moins de 3,4 u du foyer ni là où `volc ≥ 0,45`. Restent 4 modèles (bloc, éboulis, dalle, aiguille) sur les côtes rocheuses et les crêtes.
+
 ### D-060 · Ambiance vivante O3 : herbe et fleurs au vent, bateaux qui naviguent, nuages et mouettes
 - **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`), enrichissement « en plus » de la bible §6.5
 - **Contexte :** l'archipel restait figé et nu entre les arbres : pas d'herbe, pas de fleurs, des bateaux qui tanguaient sur place. Il fallait de la vie sans toucher aux règles de base (§6.1 à §6.4), sans hasard non reproductible et sans recalculer la carte d'ombre à chaque image (D-058).
