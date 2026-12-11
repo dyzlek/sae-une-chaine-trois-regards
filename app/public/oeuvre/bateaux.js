@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { niveauxVisibles, niveauDominant, materiauFondu } from './fondu-lod.js';
+import { positionSurTrajet, hauteurMer, VITESSE_BATEAU } from './navigation.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLAFONDS, NOEUDS_VISUEL } from './decors.js';
 
@@ -636,113 +637,75 @@ export function construireGeometriesBateaux() {
   };
 }
 
-// ==================== navigation ====================
+// ==================== sillage ====================
 
-/** Vitesse des bateaux, en unités logiques par seconde (~0,75 u/s dans le monde : une longueur en 2,5 s). */
-export const VITESSE_BATEAU = 0.22;
-
-/**
- * Position et direction d'un bateau sur son trajet (`trajetVoilier` de decors.js) au temps `t`,
- * en coordonnées logiques. Renvoie { x, z, dx, dz, virage } (dx, dz : direction unitaire ; virage :
- * −1 à 1, sens et force du virage, pour la gîte).
- */
-export function positionSurTrajet(trajet, t) {
-  if (!trajet || trajet.forme === 'ancre') {
-    return { x: trajet?.cx ?? 0, z: trajet?.cz ?? 0, dx: Math.sin(trajet?.depart ?? 0), dz: Math.cos(trajet?.depart ?? 0), virage: 0 };
-  }
-  const sens = trajet.sens;
-  if (trajet.forme === 'cercle') {
-    const th = trajet.depart + (sens * VITESSE_BATEAU * t) / trajet.r;
-    return {
-      x: trajet.cx + Math.cos(th) * trajet.r,
-      z: trajet.cz + Math.sin(th) * trajet.r,
-      dx: -Math.sin(th) * sens,
-      dz: Math.cos(th) * sens,
-      virage: sens * Math.min(1, 0.9 / trajet.r),
-    };
-  }
-  // navette : ligne côté +w, virage en +a, ligne côté −w, virage en −a (périmètre 4a + 2πw)
-  const { a, w } = trajet;
-  const P = 4 * a + 2 * Math.PI * w;
-  let s = ((trajet.depart / (Math.PI * 2)) * P + sens * VITESSE_BATEAU * t) % P;
-  if (s < 0) s += P;
-  let pu;
-  let pn;
-  let du;
-  let dn;
-  let virage = 0;
-  if (s < 2 * a) {
-    pu = -a + s; pn = w; du = 1; dn = 0;
-  } else if (s < 2 * a + Math.PI * w) {
-    const th = Math.PI / 2 - (s - 2 * a) / w;
-    pu = a + w * Math.cos(th); pn = w * Math.sin(th); du = Math.sin(th); dn = -Math.cos(th); virage = -1;
-  } else if (s < 4 * a + Math.PI * w) {
-    pu = a - (s - 2 * a - Math.PI * w); pn = -w; du = -1; dn = 0;
-  } else {
-    const th = -Math.PI / 2 - (s - 4 * a - Math.PI * w) / w;
-    pu = -a + w * Math.cos(th); pn = w * Math.sin(th); du = Math.sin(th); dn = -Math.cos(th); virage = -1;
-  }
-  du *= sens;
-  dn *= sens;
-  const ux = Math.cos(trajet.angle);
-  const uz = Math.sin(trajet.angle);
-  return {
-    x: trajet.cx + ux * pu - uz * pn,
-    z: trajet.cz + uz * pu + ux * pn,
-    dx: ux * du - uz * dn,
-    dz: uz * du + ux * dn,
-    virage: virage * sens,
-  };
-}
+const SILLAGE_DUREE = 8; // s : âge de la plus vieille trace d'écume
+const SILLAGE_POINTS = 32; // points par traînée
+const PROUE = 0.95; // distance (monde) du centre du bateau à l'étrave
+const POUPE = 0.85; // et au tableau arrière
 
 /**
- * Sillage : écume en V (deux bras qui s'ouvrent et s'élargissent), traînée centrale et vague d'étrave,
- * qui s'effacent vers l'arrière (couleur RGBA par sommet, bords transparents).
+ * Sillage d'un bateau, refait à chaque image à partir de ses positions passées (le trajet est une fonction
+ * du temps) : il suit la vraie trace, y compris dans les virages, au lieu d'un V rigide collé au bateau.
+ * - traînée centrale d'eau brassée derrière la poupe, qui s'élargit et s'efface ;
+ * - deux bras d'écume (vagues de Kelvin) partis de l'étrave, qui s'écartent du chemin à ~19,5°
+ *   (écart = vitesse × âge × tan 19,5°) et s'effacent ;
+ * - deux moustaches à l'étrave, qui grandissent avec la vitesse.
+ * Rubans plats sur la mer (hauteur de la houle à chaque point), bords transparents.
  */
-function geometrieSillage() {
-  const pos = [];
-  const col = [];
-  // ruban plat (y = 0) le long d'une ligne médiane, opaque au centre et transparent sur les bords
-  const ruban = (points) => {
-    for (let i = 0; i + 1 < points.length; i++) {
-      const [x0, z0, l0, a0] = points[i];
-      const [x1, z1, l1, a1] = points[i + 1];
-      const bords = [[-1, 0], [0, 1], [1, 0]]; // (côté, facteur d'alpha) : bord, milieu, bord
-      for (let k = 0; k < 2; k++) {
-        const [c0, f0] = bords[k];
-        const [c1, f1] = bords[k + 1];
-        const q = [
-          [x0 + c0 * l0, z0, a0 * f0], [x0 + c1 * l0, z0, a0 * f1],
-          [x1 + c1 * l1, z1, a1 * f1], [x1 + c0 * l1, z1, a1 * f0],
-        ];
-        for (const j of [0, 1, 2, 0, 2, 3]) {
-          pos.push(q[j][0], 0, q[j][1]);
-          col.push(1, 1, 1, q[j][2]);
-        }
+function creerSillages(maxBateaux) {
+  const maxRubans = maxBateaux * 5;
+  const maxPoints = maxRubans * SILLAGE_POINTS * 3;
+  const pos = new Float32Array(maxPoints * 3);
+  const col = new Float32Array(maxPoints * 4);
+  const idx = new Uint32Array(maxRubans * (SILLAGE_POINTS - 1) * 12);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
+  g.setIndex(new THREE.BufferAttribute(idx, 1).setUsage(THREE.DynamicDrawUsage));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3; // après la mer (transparente)
+  mesh.userData.detail = 'sillages';
+
+  let nv = 0;
+  let ni = 0;
+  /** Ruban : liste de [x, z, demiLargeur, alpha, nx, nz] (n : direction de la largeur) ; y = mer + 0,06. */
+  function ruban(points, yMer) {
+    if (points.length < 2) return;
+    const debut = nv;
+    for (const [x, z, demi, alpha, nx, nz] of points) {
+      for (const [c, f] of [[-1, 0], [0, 1], [1, 0]]) {
+        const px = x + nx * demi * c;
+        const pz = z + nz * demi * c;
+        pos.set([px, yMer(px, pz) + 0.06, pz], nv * 3);
+        col.set([1, 1, 1, alpha * f], nv * 4);
+        nv++;
       }
     }
-  };
-  const n = 8;
-  for (const c of [-1, 1]) {
-    const bras = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      bras.push([c * (0.22 + t * 1.25), -0.55 - t * 3.0, 0.1 + t * 0.32, 0.85 * (1 - t) ** 1.3]);
+    for (let j = 0; j + 1 < points.length; j++) {
+      const a = debut + j * 3;
+      const b = a + 3;
+      idx.set([a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2], ni);
+      ni += 12;
     }
-    ruban(bras);
   }
-  const centre = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    centre.push([0, -0.6 - t * 3.4, 0.22 + t * 0.4, 0.65 * (1 - t) ** 1.6]);
-  }
-  ruban(centre);
-  // vague d'étrave : deux petites moustaches à l'avant
-  for (const c of [-1, 1]) ruban([[c * 0.05, 1.2, 0.05, 0.7], [c * 0.3, 0.7, 0.1, 0.45], [c * 0.42, 0.1, 0.12, 0]]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  return g;
+  return {
+    mesh,
+    commencer() {
+      nv = 0;
+      ni = 0;
+    },
+    ruban,
+    finir() {
+      g.setDrawRange(0, ni);
+      g.attributes.position.needsUpdate = true;
+      g.attributes.color.needsUpdate = true;
+      g.index.needsUpdate = true;
+      mesh.visible = ni > 0;
+    },
+  };
 }
 
 // ==================== système instancié avec LOD et tangage ====================
@@ -773,16 +736,8 @@ export function creerSystemeBateaux() {
     });
     return niveaux;
   });
-  const sillages = new THREE.InstancedMesh(
-    geometrieSillage(),
-    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: true }),
-    PLAFONDS.voiliers,
-  );
-  sillages.count = 0;
-  sillages.frustumCulled = false;
-  sillages.renderOrder = 3; // après la mer (transparente)
-  sillages.userData.detail = 'sillages';
-  groupe.add(sillages);
+  const sillages = creerSillages(PLAFONDS.voiliers);
+  groupe.add(sillages.mesh);
   const pavillons = new THREE.InstancedMesh(geos.pavillon, matPavillon, PLAFONDS.voiliers);
   pavillons.count = 0;
   pavillons.frustumCulled = false;
@@ -836,41 +791,92 @@ export function creerSystemeBateaux() {
   }
 
   /**
-   * Navigation, houle, roulis et tangage : chaque bateau suit son trajet (boucle ou navette), cap dans
-   * le sens de la marche, gîte dans les virages, sillage derrière lui ; les bateaux à l'ancre tanguent sur place.
+   * Navigation et tenue à la mer : chaque bateau suit son trajet (navigation.js), cap dans le sens de la
+   * marche ; il monte et descend avec la houle de la mer et prend sa pente (tangage, roulis) ; il gîte vers
+   * l'extérieur dans les virages et lève un peu l'étrave en marche. Sillage refait à chaque image.
+   * `amplitude` : amplitude de la houle de la mer (uniforme uAmplitude de scene.js).
    */
-  function animer(temps) {
+  let derniereAmplitude = 0.08;
+  function animer(temps, amplitude = derniereAmplitude) {
     dernierTemps = temps;
-    if (!instances.length) return;
+    derniereAmplitude = amplitude;
+    sillages.commencer();
+    if (!instances.length) {
+      sillages.finir();
+      return;
+    }
+    const mer = (x, z) => hauteurMer(x, z, temps, amplitude);
     let k = 0;
-    let ks = 0;
     for (const b of instances) {
       const p = positionSurTrajet(b.trajet, temps);
-      const enRoute = b.trajet.forme !== 'ancre';
+      const enRoute = b.trajet.forme === 'boucle';
       b.x = p.x * echelle;
       b.z = p.z * echelle;
-      const cap = enRoute ? Math.atan2(p.dx, p.dz) : b.cap;
-      const houle = Math.sin(temps * 1.35 + b.phase) * 0.1;
-      const roulis = Math.sin(temps * 1.6 + b.phase * 1.3) * 0.05 - p.virage * 0.07;
-      const tangage = Math.cos(temps * 1.2 + b.phase) * 0.04 + (enRoute ? -0.02 : 0); // proue levée en marche
-      dummy.position.set(b.x, 0.02 + houle, b.z);
+      const cap = Math.atan2(p.dx, p.dz);
+      // pente de la mer sous la coque : le long du bateau (tangage) et en travers (roulis)
+      const gx = p.dz; // bâbord (côté +x local après le cap)
+      const gz = -p.dx;
+      const penteAvant = (mer(b.x + p.dx * PROUE, b.z + p.dz * PROUE) - mer(b.x - p.dx * POUPE, b.z - p.dz * POUPE)) / (PROUE + POUPE);
+      const penteTravers = (mer(b.x + gx * 0.45, b.z + gz * 0.45) - mer(b.x - gx * 0.45, b.z - gz * 0.45)) / 0.9;
+      const allure = p.vitesse / VITESSE_BATEAU;
+      const clapot = Math.sin(temps * 1.9 + b.phase) * 0.012; // petit mouvement propre, en plus de la houle
+      const tangage = -Math.atan(penteAvant) * 0.85 - 0.035 * allure + Math.cos(temps * 1.5 + b.phase) * 0.012;
+      // gîte vers l'extérieur du virage (virage > 0 = à gauche → tribord plus bas)
+      const roulis = Math.atan(penteTravers) * 0.8 + p.virage * 0.1 + Math.sin(temps * 1.3 + b.phase * 1.3) * 0.015;
+      dummy.position.set(b.x, mer(b.x, b.z) + 0.02 + clapot, b.z);
       dummy.rotation.set(tangage, cap, roulis, 'YXZ');
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       for (const [n, place] of b.places) meshs[b.modele][n].setMatrixAt(place, dummy.matrix);
       if (b.modele === 3) pavillons.setMatrixAt(k++, dummy.matrix);
-      if (enRoute) {
-        dummy.position.set(b.x, 0.07 + houle * 0.5, b.z);
-        dummy.rotation.set(0, cap, 0);
-        dummy.scale.setScalar(b.modele === 2 ? 1.15 : 1);
-        dummy.updateMatrix();
-        sillages.setMatrixAt(ks++, dummy.matrix);
-      }
+      if (enRoute) tracerSillage(b, temps, mer);
     }
-    sillages.count = ks;
+    sillages.finir();
     for (const niveaux of meshs) for (const m of niveaux) if (m.count) m.instanceMatrix.needsUpdate = true;
     if (pavillons.count) pavillons.instanceMatrix.needsUpdate = true;
-    if (ks) sillages.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Les cinq rubans du sillage d'un bateau, tirés de ses positions des SILLAGE_DUREE dernières secondes. */
+  function tracerSillage(b, temps, mer) {
+    const centre = [];
+    const bras = [[], []];
+    const largeur = b.modele === 2 ? 1.15 : 1;
+    for (let j = 0; j < SILLAGE_POINTS; j++) {
+      const age = (j / (SILLAGE_POINTS - 1)) ** 1.25 * SILLAGE_DUREE; // points plus serrés près du bateau
+      const q = positionSurTrajet(b.trajet, temps - age);
+      const x = q.x * echelle;
+      const z = q.z * echelle;
+      const nx = q.dz; // normale au chemin (vers bâbord)
+      const nz = -q.dx;
+      const vie = 1 - age / SILLAGE_DUREE;
+      const allure = q.vitesse / VITESSE_BATEAU;
+      centre.push([x - q.dx * POUPE, z - q.dz * POUPE, (0.2 + 0.1 * age) * largeur, 0.5 * vie ** 1.6 * allure, nx, nz]);
+      // bras de Kelvin : écart = vitesse (monde) × âge × tan(19,5°), à partir de l'étrave
+      const ecart = (0.26 + q.vitesse * echelle * age * 0.354) * largeur;
+      for (const [s, liste] of [[1, bras[0]], [-1, bras[1]]]) {
+        liste.push([x + q.dx * PROUE * 0.6 + nx * ecart * s, z + q.dz * PROUE * 0.6 + nz * ecart * s, 0.07 + 0.05 * age, 0.75 * vie ** 1.3 * allure, nx, nz]);
+      }
+    }
+    sillages.ruban(centre, mer);
+    sillages.ruban(bras[0], mer);
+    sillages.ruban(bras[1], mer);
+    // moustaches d'étrave : l'eau qui s'ouvre devant le bateau, plus marquées quand il va vite
+    const p = positionSurTrajet(b.trajet, temps);
+    const x = p.x * echelle;
+    const z = p.z * echelle;
+    const nx = p.dz;
+    const nz = -p.dx;
+    const allure = p.vitesse / VITESSE_BATEAU;
+    for (const s of [1, -1]) {
+      const pts = [];
+      for (let j = 0; j < 4; j++) {
+        const u = j / 3;
+        const ox = x + p.dx * (PROUE - u * 1.1) + nx * s * (0.08 + u * 0.32) * largeur;
+        const oz = z + p.dz * (PROUE - u * 1.1) + nz * s * (0.08 + u * 0.32) * largeur;
+        pts.push([ox, oz, 0.05 + 0.05 * u, 0.7 * (1 - u) * allure, p.dx, p.dz]);
+      }
+      sillages.ruban(pts, mer);
+    }
   }
 
   /** Change le niveau des bateaux seulement quand la caméra a bougé (comme les phares). */

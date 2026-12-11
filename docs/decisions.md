@@ -14,6 +14,17 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-064 · Navigation réaliste des bateaux et sillage qui suit leur trace (remplace les trajets et le sillage de D-060)
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
+- **Contexte :** les bateaux tournaient en rond à vitesse constante ou faisaient des allers-retours avec des demi-tours sur place ; le sillage était un V rigide collé à la coque, qui pivotait d'un bloc dans les virages ; les bateaux tanguaient sans suivre la houle de la mer.
+- **Décision (`app/public/oeuvre/navigation.js`, sans Three.js, testé dans Node) :**
+  - **Trajets en boucles douces** : la plus longue boucle en eau libre (`h < −0,3`, bords ± 0,25 compris) autour de l'ancrage, parmi des ellipses orientées et légèrement ondulées et des « pistes » (deux droites reliées par des demi-cercles) pour les chenaux étroits ; rayon de virage d'au moins 0,6 u logique (~2 longueurs de bateau). Chaque trajet reste dans un disque qui ne touche pas celui des voisins. Sans place, le bateau reste à l'ancre et évite lentement au vent. Recherche sur une grille d'eau calculée une fois, et trajets gardés tant que l'eau autour du bateau ne change pas (~80 ms la première fois à 300 messages, ~3 ms ensuite).
+  - **Vitesse selon la courbure** : jusqu'à 55 % plus lent dans les virages serrés, lissée pour accélérer et freiner en douceur ; cap interpolé entre tangentes (il tourne en continu).
+  - **Tenue à la mer** : hauteur, tangage et roulis pris sur la houle du shader de la mer (`hauteurMer`, même formule), gîte vers l'extérieur du virage, étrave un peu levée en marche.
+  - **Sillage refait à chaque image à partir des positions passées** (le trajet est une fonction du temps) : traînée centrale derrière la poupe, deux bras d'écume partis de l'étrave qui s'écartent du chemin à ~19,5° (vagues de Kelvin : écart = vitesse × âge × tan 19,5°), moustaches d'étrave ; rubans plats posés sur la houle, bords transparents, effacés en 8 s. Dans un virage, le sillage dessine la courbe réellement parcourue.
+- **Pourquoi :** un mouvement crédible (on ne tourne pas sur place, on ralentit pour virer, on suit les vagues) et un sillage qui raconte le trajet, sans hasard (mêmes positions pour tous à un instant donné) et pour ~4 k triangles de plus.
+- **Écarté :** simulation physique avec évitement en direct (non déterministe, plus lourde) ; sillage en particules (des centaines d'objets) ; garder le V rigide en l'orientant (faux dans les virages).
+
 ### D-063 · Délai des appels aux pairs : une minuterie totale, connexion comprise
 - **Date :** 2026-12-10 · fusion de `main` dans `feat/o3-decors` le 2026-12-11 (numérotée D-056 sur `main`)
 **Contexte :** avec un pair absent sur Tailscale (`noeud-a` le 10/12), `GET /status` vers lui échouait en `ETIMEDOUT` après ~21 s : `req.setTimeout` ne mesure que l'inactivité d'une socket déjà ouverte, pas l'attente de connexion. La production attend tous les pairs avant de signer, donc la fenêtre de 2 à 15 s du créneau était toujours dépassée et `noeud-c` ne produisait plus aucun bloc.

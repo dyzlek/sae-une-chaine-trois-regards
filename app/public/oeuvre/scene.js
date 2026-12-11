@@ -12,7 +12,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
-import { PLAFONDS, NOEUDS_VISUEL, calculerDecors, trajetVoilier } from './decors.js';
+import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from './decors.js';
+import { trajetVoilier } from './navigation.js';
 import { calculerVegetation } from './vegetation.js';
 import { creerAmbiance } from './ambiance.js';
 import { creerSystemeRochers } from './rochers.js';
@@ -941,7 +942,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.phares.poser(d.phares, ECHELLE_MONDE, yTerrain, camera.position);
 
     // 4. Bateaux : modèle selon le nœud (~25 % de baliseurs), LOD selon la distance, tangage dans animerO3
-    // (chacun suit son trajet : boucle ou aller-retour en eau libre, sinon il reste à l'ancre)
+    // (chacun suit une boucle douce en eau libre, sinon il reste à l'ancre ; navigation.js)
     const trajets = d.voiliers.map((_, i) => trajetVoilier(etat, d.voiliers, i));
     decors.bateaux.poser(d.voiliers, ECHELLE_MONDE, camera.position, trajets);
 
@@ -999,7 +1000,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
     decors.phares.animerFaisceaux(temps);
 
-    decors.bateaux.animer(temps);
+    decors.bateaux.animer(temps, uniformes.uAmplitude.value);
     decors.ambiance.animer(temps);
   }
 

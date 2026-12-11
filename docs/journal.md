@@ -13,6 +13,16 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-11 · S50 · O3 : bateaux qui naviguent pour de vrai, sillage qui suit la trace (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `navigation.js` : boucles douces (ellipses, pistes pour les chenaux) en eau libre, vitesse plus lente dans les virages, bateaux à l'ancre qui évitent au vent ; 9 bateaux sur 12 en route à 300 messages.
+- Les bateaux suivent la houle de la mer (hauteur, tangage, roulis) et gîtent dans les virages.
+- Sillage refait à chaque image depuis les positions passées : traînée centrale, bras d'écume de Kelvin, moustaches d'étrave ; il dessine la courbe dans les virages.
+- Vérifié : `npm test` (285 réussis, 0 échec), captures de bateaux en ligne droite et en virage.
+- **Décisions :** `D-064`.
+
+---
+
 ### 2026-12-11 · S50 · `feat/o3-decors` mise à jour avec `main` (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Récupéré le commit de la console en une barre déjà poussé sur la branche, puis fusionné `main` (PR #82 délai des pairs, PR #83 console) dans `feat/o3-decors`.
