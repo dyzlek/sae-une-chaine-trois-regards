@@ -14,6 +14,29 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-058 · Terrain 256 × 256, carte d'ombre à la demande et calcul du sol accéléré, sans changer le rendu
+- **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
+- **Contexte :** le relief paraissait trop grossier ; il fallait le passer de 192 à 256 mailles par côté sans perdre en fluidité, et sans aucune optimisation qui dégrade l'image finale. Mesures (`/admin`, bloc « Rendu », et `scene.mesurerRendu` qui attend la carte graphique par lecture d'un pixel) : le rendu coûte peu (~1 ms par image en 1920 × 1080, ~3,3 ms en 4K sur ce poste), la carte d'ombre redessinait tout le terrain à chaque image, et redessiner la carte pour un nouveau message (`afficher`) prenait ~25 ms de processeur à 192.
+- **Décision :**
+  - **Terrain 256 × 256** (131 k triangles) et carte de profondeur de la mer en 256 × 256 (le dégradé des hauts-fonds suit le relief plus fin).
+  - **Carte d'ombre à la demande** (`soleil.shadow.autoUpdate = false`) : recalculée quand le terrain change (chaque image de la transition de 1,5 s), quand les décors sont posés, quand un phare ou un bateau change de LOD, et 20 fois par seconde tant qu'un bateau qui projette une ombre (LOD0, LOD1) est à l'écran. En 50 ms un bateau bouge d'au plus ~0,015 u, un cinquième de texel d'ombre (156 u / 2048) : invisible. En vue large, l'ombre n'est plus jamais recalculée.
+  - **`afficher` accéléré à résultat identique** : les bruits qui ne dépendent que de la position (exposition des plages, facettes des collines) et les coordonnées des points sont calculés une fois au chargement ; la pente lit seulement la hauteur ; copies par tableaux ; terrasses des phares ignorées hors de leur carré de 4,2 u. Empreinte de la géométrie, des couleurs et de la carte de profondeur comparée avant/après à 192 : identique au bit près.
+  - **Transition** : les normales du sol ne sont recalculées qu'à la fin (avec `flatShading`, l'éclairage prend la normale des facettes, et `normalBias` vaut 0).
+- **Résultat (base de 300 messages) :** à 256, 168 k triangles par image en vue large contre 189 k avant à 192 ; `afficher` ~25 ms à 256 contre ~25 ms avant à 192 (1,8 fois plus de points pour le même temps).
+- **Pourquoi :** gagner en finesse là où ça se voit (le relief) en retirant du travail qui ne se voit pas (ombre redessinée à l'identique, bruits recalculés à l'identique).
+- **Écarté :** plafonner la résolution d'écran, alléger le shader de la mer ou simplifier le fond marin (baisseraient la qualité finale, refusé) ; un terrain « fantôme » moins fin pour l'ombre (ombres différentes) ; déplacer `afficher` dans un Web Worker (gain réel mais gros chantier, à revoir si le délai à chaque message se voit).
+
+### D-057 · Bateaux O3 (`bateaux.js`) : 4 modèles low-poly à 3 niveaux de LOD, à la place des voiliers simples
+- **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
+- **Contexte :** les voiliers de D-056 (coque extrudée, un mât, une voile) juraient à côté des 4 phares détaillés. Il fallait des bateaux du même niveau de détail, lisibles par nœud, sans alourdir la vue large (jusqu'à 12 bateaux, §6.4).
+- **Décision :**
+  - **4 modèles (`app/public/oeuvre/bateaux.js`), même grammaire que `phares.js`** (pièces simples teintées par vertex colors, fusionnées par `mergeGeometries`) : sloop breton (`noeud-a`, bande Cyan), chalutier (`noeud-b`, coque Ambre), goélette à deux mâts (`noeud-c`, liseré Violet) et baliseur, navire de service des phares (~25 %, choisi par la phase du voilier déjà tirée par Mulberry32 ; son pavillon est un petit `InstancedMesh` teinté à la couleur du nœud).
+  - **Rien dans le vide :** la coque est une fonction mesurable (`mesurer` : largeur au bord, plat-bord, pont à chaque x) ; filières, haubans, superstructures, grue, bossoirs se posent dessus ou sont tenus par un cordage entre deux points.
+  - **LOD à 3 niveaux, 1 `InstancedMesh` par modèle et par niveau :** LOD0 (~2 900 à 4 300 triangles, tout l'accastillage), LOD1 (~270 à 500 : coque, superstructures, mâts, voiles, fanions), LOD2 (~120 à 220 : silhouette). Seuils plus courts que les phares (46 / 92 u, hystérésis 5 et 8 u), mis à jour seulement quand la caméra bouge ; le tangage réécrit chaque frame la matrice de chaque bateau dans le mesh de son niveau.
+  - **Placement inchangé :** les positions, caps et phases viennent toujours de `calculerDecors` (`decors.js` n'a pas bougé), donc la règle `joie` et le plafond de 12 restent ceux de la bible.
+- **Pourquoi :** une flotte cohérente avec les phares, où l'on reconnaît le nœud à la forme du bateau autant qu'à sa couleur (double encodage §3.2) ; en vue large tous les bateaux sont en LOD2, soit moins de 3 000 triangles pour 12 bateaux.
+- **Écarté :** un seul modèle de bateau recoloré (pas de double encodage par la forme) ; LOD par `THREE.LOD` (un objet par bateau, perd l'instanciation) ; une flotte 100 % baliseurs ou sans baliseur (le baliseur relie les bateaux aux phares et balises de la scène).
+
 ### D-056 · Éléments 3D instanciés O3 (`decors.js` + `phares.js` + `scene.js`) : balises, arbres, 4 phares LOD, voiliers, rochers et fumée
 - **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
 - **Contexte :** O3 (backlog §1, bible §3.2 et §6.1–§6.4) demande les éléments 3D de base en `InstancedMesh` : balises des 3 nœuds (double encodage forme + couleur WCAG AAA), arbres (`joie`), phares côtiers (`calme`) et voiliers (`joie`), tous 100 % déterministes (Mulberry32, zéro `Math.random()`) et sous les plafonds GPU de §6.4.

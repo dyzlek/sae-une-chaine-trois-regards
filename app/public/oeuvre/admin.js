@@ -143,6 +143,11 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     if (!elStatLod || !scene.statsLOD) return;
     const s = scene.statsLOD();
     elStatLod.textContent = `LOD phares : ${s.total} (LOD0 ${s.lod0} · LOD1 ${s.lod1} · LOD2 ${s.lod2} · ${s.allumes} allumés)`;
+    if (scene.statsLODBateaux) {
+      const b = scene.statsLODBateaux();
+      const [sl, ch, go, ba] = b.parModele;
+      elStatLod.textContent += ` · LOD bateaux : ${b.total} (LOD0 ${b.lod0} · LOD1 ${b.lod1} · LOD2 ${b.lod2} · ${sl} sloops, ${ch} chalutiers, ${go} goélettes, ${ba} baliseurs)`;
+    }
   }
   setInterval(majStatLOD, 250);
 
@@ -295,6 +300,60 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     scene.reglerCiel?.(chaleur);
     if (elCielValeur) elCielValeur.textContent = chaleur < 0.2 ? 'Nuit' : chaleur < 0.4 ? 'Crépuscule' : chaleur < 0.65 ? 'Aube' : chaleur < 0.85 ? 'Jour' : 'Plein soleil';
   });
+
+  // Rendu : ce que le GPU dessine par image et par poste de la scène, pour savoir quoi optimiser
+  const elPerfTri = document.getElementById('perf-tri');
+  const elPerfAppels = document.getElementById('perf-appels');
+  const elPerfFps = document.getElementById('perf-fps');
+  const elPerfMs = document.getElementById('perf-ms');
+  const elPerfScene = document.getElementById('perf-scene');
+  const elPerfPostes = document.getElementById('perf-postes');
+  const elOmbres = document.getElementById('admin-ombres');
+  const elRatio = document.getElementById('admin-ratio');
+  const nf = new Intl.NumberFormat('fr-FR');
+  const k = (n) => (n >= 10000 ? `${nf.format(Math.round(n / 1000))} k` : nf.format(n));
+
+  elOmbres?.addEventListener('change', () => scene.reglerOmbres?.(elOmbres.checked));
+  if (elRatio && scene.statsRendu) {
+    const ratio = scene.statsRendu().ecran.ratio;
+    const proche = [...elRatio.options].reduce((a, o) => (Math.abs(o.value - ratio) < Math.abs(a.value - ratio) ? o : a));
+    elRatio.value = proche.value;
+  }
+  elRatio?.addEventListener('change', () => scene.reglerRatio?.(Number(elRatio.value)));
+
+  function majPerf() {
+    if (!elPerfPostes || !scene.statsRendu) return;
+    const s = scene.statsRendu();
+    elPerfTri.textContent = k(s.image.triangles);
+    elPerfAppels.textContent = nf.format(s.image.appels);
+    elPerfFps.textContent = s.fps ? s.fps.toFixed(0) : '…';
+    elPerfMs.textContent = `${s.msImage.toFixed(1)} ms`;
+    elPerfScene.textContent = `Scène : ${k(s.scene.triangles)} triangles en ${s.scene.appels} appels`
+      + (s.ombres
+        ? ` · carte d'ombre : ${k(s.scene.ombre)} triangles, recalculée ${s.ombresParSeconde.toFixed(0)} fois/s (seulement si une ombre change)`
+        : ', ombres coupées')
+      + ` · ${s.ecran.largeur} × ${s.ecran.hauteur} px (×${s.ecran.ratio})`
+      + ` · ${s.memoire.geometries} géométries, ${s.memoire.textures} textures, ${s.memoire.programmes} shaders`;
+    const total = s.scene.triangles || 1;
+    elPerfPostes.replaceChildren(...s.postes.map((p) => {
+      const tr = document.createElement('tr');
+      const part = (p.triangles / total) * 100;
+      const nom = document.createElement('td');
+      nom.textContent = p.nom;
+      const barre = document.createElement('span');
+      barre.className = 'barre';
+      barre.style.width = `${part.toFixed(1)}%`;
+      nom.append(barre);
+      tr.append(nom);
+      for (const v of [k(p.triangles), part < 1 ? '< 1' : part.toFixed(0), nf.format(p.appels), nf.format(p.objets)]) {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
+  setInterval(majPerf, 500);
 
   // Synchronise les stats initiales sur /admin
   rendre(curseur);

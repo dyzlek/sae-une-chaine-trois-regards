@@ -373,6 +373,14 @@ h3 { font-size: 0.75rem; margin: 10px 0 4px; }
 .admin-stats dt { font-size: 0.625rem; color: var(--embruns); text-transform: uppercase; letter-spacing: 0.04em; }
 .admin-stats dd { margin: 0; font-size: 0.75rem; color: var(--sel); }
 .admin-detail { margin: 0; font-size: 0.68rem; color: var(--embruns); line-height: 1.35; }
+.admin-perf { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--ecume); }
+.admin-perf h3 { margin: 0; font-weight: 600; }
+.admin-perf label { display: flex; align-items: center; gap: 4px; }
+.admin-postes { width: 100%; border-collapse: collapse; font-size: 0.66rem; color: var(--sel); }
+.admin-postes th { text-align: right; font-weight: 400; color: var(--embruns); padding: 1px 3px; }
+.admin-postes td { text-align: right; padding: 1px 3px; font-variant-numeric: tabular-nums; }
+.admin-postes th:first-child, .admin-postes td:first-child { text-align: left; }
+.admin-postes .barre { display: block; height: 2px; margin-top: 1px; background: var(--sel); opacity: 0.55; }
 .admin-dernier {
   margin: 0;
   padding-top: 4px;

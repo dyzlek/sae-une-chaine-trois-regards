@@ -13,6 +13,35 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-10 · S50 · Terrain 256 × 256 et optimisations sans perte (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Terrain et carte de profondeur de la mer passés en 256 × 256.
+- Carte d'ombre recalculée seulement quand une ombre change (terrain, décors, LOD, bateaux proches 20 fois/s) : en vue large, 0 recalcul par seconde.
+- `afficher` (redessin pour un nouveau message) : bruits fixes pré-calculés, résultat identique au bit près (empreinte comparée) ; ~25 ms à 256, comme l'ancienne version à 192.
+- `/admin` : nombre de recalculs de l'ombre par seconde ; `scene.mesurerRendu()` pour un banc d'essai à taille d'écran fixe.
+- Vérifié : `npm test` (266 réussis, 0 échec), rendu vue large et vue proche.
+- **Décisions :** `D-058`.
+
+---
+
+### 2026-12-10 · S50 · /admin : compteur de rendu pour optimiser (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `scene.statsRendu()` : triangles et appels de dessin réellement envoyés au GPU par image (`renderer.info`, carte d'ombre comprise), images par seconde, temps CPU du rendu, et détail par poste (terrain, mer, arbres, phares et bateaux par niveau de LOD…).
+- Bloc « Rendu (pour optimiser) » dans `/admin` : ces chiffres, un tableau des postes trié par triangles, et deux essais en direct (couper les ombres, baisser la résolution).
+- Premier relevé (`?base=300`, vue par défaut) : 189 k triangles par image en 38 appels ; le terrain fait 67 % de la scène (74 k) et la mer 24 % (27 k) ; la carte d'ombre redessine 79 k triangles ; phares et bateaux, en LOD2, moins de 4 k à eux tous.
+
+---
+
+### 2026-12-10 · S50 · O3 : 4 bateaux low-poly avec LOD à 3 niveaux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `app/public/oeuvre/bateaux.js` : sloop (Cyan), chalutier (Ambre), goélette (Violet) et baliseur (pavillon du nœud), même style que les phares, chaque pièce posée sur la coque ; 3 niveaux de LOD avec hystérésis.
+- `scene.js` : les anciens voiliers simples sont remplacés par ce système (placement de `decors.js` inchangé) ; `/admin` affiche le compte des bateaux par niveau et par modèle.
+- `app/public/apercu-bateaux.html` : planche des 4 modèles × 3 niveaux (`?vue=&n=&a=` pour un gros plan).
+- Vérifié : `npm test` (266 réussis, 0 échec, 7 sautés, 1 `todo` S2), planche et vraie scène `?base=300` (bascule LOD2 → LOD0/LOD1 quand la caméra approche, zéro erreur console).
+- **Décisions :** `D-057`.
+
+---
+
 ### 2026-12-10 · S50 · /admin : réglage du ciel de la nuit au plein soleil (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - `scene.reglerCiel(chaleur)` (`app/public/oeuvre/scene.js`) : teinte du ciel, brouillard, lumières et exposition interpolés entre nuit (0), aube (0,5, l'ambiance actuelle) et plein soleil (1), comme la luminosité de la bible DA §6.3.

@@ -588,6 +588,9 @@ export function creerSystemePhares() {
     lod1.castShadow = true;
     lod1.receiveShadow = true;
     lod2.castShadow = true;
+    lod0.userData.niveau = 0;
+    lod1.userData.niveau = 1;
+    lod2.userData.niveau = 2;
 
     const geoLan = new THREE.CylinderGeometry(def.rLanterne, def.rLanterne, 0.44, def.facesLanterne);
     if (def.rotLanterne) geoLan.rotateY(def.rotLanterne);
@@ -595,6 +598,8 @@ export function creerSystemePhares() {
     const lanternesAllumees = new THREE.InstancedMesh(geoLan, matLanterneAllumee, PLAFONDS.phares);
     const lanternesEteintes = new THREE.InstancedMesh(geoLan, matLanterneEteinte, PLAFONDS.phares);
 
+    lanternesAllumees.userData.detail = 'lanternes';
+    lanternesEteintes.userData.detail = 'lanternes';
     for (const m of [lod0, lod1, lod2, lanternesAllumees, lanternesEteintes]) {
       m.count = 0;
       m.frustumCulled = false;
@@ -607,6 +612,7 @@ export function creerSystemePhares() {
   faisceaux.renderOrder = 4;
   faisceaux.count = 0;
   faisceaux.frustumCulled = false;
+  faisceaux.userData.detail = 'faisceaux';
   groupe.add(faisceaux);
 
   const dummy = new THREE.Object3D();
@@ -713,8 +719,8 @@ export function creerSystemePhares() {
 
   /** Met à jour le niveau LOD0 / LOD1 / LOD2 de chaque phare uniquement quand la caméra se déplace. */
   function mettreAJourLOD(cameraPos) {
-    if (!instances.length || !cameraPos) return;
-    if (derniereCam.distanceToSquared(cameraPos) < 0.16) return;
+    if (!instances.length || !cameraPos) return false;
+    if (derniereCam.distanceToSquared(cameraPos) < 0.16) return false;
     derniereCam.copy(cameraPos);
 
     let modifie = false;
@@ -728,6 +734,7 @@ export function creerSystemePhares() {
       }
     }
     if (modifie) reconstruireMatricesLOD();
+    return modifie; // la scène recalcule alors la carte d'ombre
   }
 
   /** Fait tourner doucement les faisceaux lumineux des phares allumés. */

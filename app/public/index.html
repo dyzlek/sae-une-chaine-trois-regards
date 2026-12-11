@@ -81,6 +81,30 @@
       <p class="admin-detail donnee" id="stat-emotions">Joie 0 · Calme 0 · Trist. 0 · Colère 0</p>
       <p class="admin-detail donnee" id="stat-biomes">Océan vierge</p>
       <p class="admin-detail donnee" id="stat-lod">LOD phares : 0 (LOD0 0 · LOD1 0 · LOD2 0)</p>
+
+      <section class="admin-perf" aria-labelledby="titre-perf">
+        <h3 id="titre-perf" class="admin-label">Rendu (pour optimiser)</h3>
+        <div class="admin-ligne">
+          <label><input type="checkbox" id="admin-ombres" checked> Ombres</label>
+          <select id="admin-ratio" class="admin-select" aria-label="Résolution de rendu">
+            <option value="2">Résolution ×2</option>
+            <option value="1.5">Résolution ×1,5</option>
+            <option value="1">Résolution ×1</option>
+            <option value="0.75">Résolution ×0,75</option>
+          </select>
+        </div>
+        <dl class="admin-stats donnee">
+          <div><dt>Triangles / image</dt><dd id="perf-tri">…</dd></div>
+          <div><dt>Appels de dessin</dt><dd id="perf-appels">…</dd></div>
+          <div><dt>Images / s</dt><dd id="perf-fps">…</dd></div>
+          <div><dt>CPU / image</dt><dd id="perf-ms">…</dd></div>
+        </dl>
+        <p class="admin-detail donnee" id="perf-scene">…</p>
+        <table class="admin-postes donnee">
+          <thead><tr><th scope="col">Poste</th><th scope="col">Triangles</th><th scope="col">%</th><th scope="col">Appels</th><th scope="col">Instances</th></tr></thead>
+          <tbody id="perf-postes"></tbody>
+        </table>
+      </section>
       <p class="admin-dernier donnee" id="admin-dernier">État 0 : océan vierge.</p>
     </div>
   </details>

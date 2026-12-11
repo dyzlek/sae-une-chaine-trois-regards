@@ -14,6 +14,7 @@ import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
 import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from './decors.js';
 import { creerSystemePhares } from './phares.js';
+import { creerSystemeBateaux } from './bateaux.js';
 
 const ECHELLE_MONDE = 3.4;
 const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
@@ -21,8 +22,8 @@ export const ECHELLE_HAUTEUR = 3.0;
 export const BROUILLARD_DEFAUT = 0.0013;
 
 /** 192 × 192 segments : cratère net et 8 îles fines tout en restant bien sous la limite CPU/GPU (250×250). */
-const SEGMENTS_TERRAIN = 192;
-const TAILLE_TEX_PROFONDEUR = 192;
+const SEGMENTS_TERRAIN = 256;
+const TAILLE_TEX_PROFONDEUR = 256;
 const GRAINE_MAILLAGE = 0x1337;
 const RAYON_MER = 1050;
 const RAYON_CIEL = 1200;
@@ -190,20 +191,37 @@ function echantillonnerLogique(etat, lx, lz) {
   const i10 = i00 + 1;
   const i01 = i00 + COTE;
   const i11 = i01 + 1;
-  const bilerp = (arr) =>
-    (arr[i00] * (1 - tx) + arr[i10] * tx) * (1 - tz) + (arr[i01] * (1 - tx) + arr[i11] * tx) * tz;
   return {
-    h: bilerp(etat.h),
-    warm: bilerp(etat.warm),
-    volc: bilerp(etat.volc),
-    river: bilerp(etat.river),
+    h: bilerp(etat.h, i00, i10, i01, i11, tx, tz),
+    warm: bilerp(etat.warm, i00, i10, i01, i11, tx, tz),
+    volc: bilerp(etat.volc, i00, i10, i01, i11, tx, tz),
+    river: bilerp(etat.river, i00, i10, i01, i11, tx, tz),
   };
+}
+
+function bilerp(arr, i00, i10, i01, i11, tx, tz) {
+  return (arr[i00] * (1 - tx) + arr[i10] * tx) * (1 - tz) + (arr[i01] * (1 - tx) + arr[i11] * tx) * tz;
+}
+
+/** Comme echantillonnerLogique(...).h, sans lire les autres champs (4 appels par point pour la pente). */
+function echantillonnerH(etat, lx, lz) {
+  const maxIdx = COTE - 1;
+  const fx = clamp(((lx + TAILLE / 2) / TAILLE) * maxIdx, 0, maxIdx - 1e-6);
+  const fz = clamp(((lz + TAILLE / 2) / TAILLE) * maxIdx, 0, maxIdx - 1e-6);
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const rx = fx - ix;
+  const rz = fz - iz;
+  const tx = rx * rx * (3 - 2 * rx);
+  const tz = rz * rz * (3 - 2 * rz);
+  const i00 = iz * COTE + ix;
+  return bilerp(etat.h, i00, i00 + 1, i00 + COTE, i00 + COTE + 1, tx, tz);
 }
 
 function penteLogique(etat, lx, lz) {
   const e = 0.42;
-  const hx = (echantillonnerLogique(etat, lx + e, lz).h - echantillonnerLogique(etat, lx - e, lz).h) / (2 * e);
-  const hz = (echantillonnerLogique(etat, lx, lz + e).h - echantillonnerLogique(etat, lx, lz - e).h) / (2 * e);
+  const hx = (echantillonnerH(etat, lx + e, lz) - echantillonnerH(etat, lx - e, lz)) / (2 * e);
+  const hz = (echantillonnerH(etat, lx, lz + e) - echantillonnerH(etat, lx, lz - e)) / (2 * e);
   return Math.hypot(hx, hz);
 }
 
@@ -211,8 +229,7 @@ function penteLogique(etat, lx, lz) {
  * Détermine organiquement si un tronçon de côte est une anse de plage sableuse douce (→ 1)
  * ou une côte rocheuse / herbeuse sans plage (→ 0), sans zone grise intermédiaire.
  */
-function facteurPlage(lx, lz, pente) {
-  const exposition = fbm(0.15 * lx + 5.3, 0.15 * lz - 2.9);
+function facteurPlage(lx, lz, pente, exposition = expositionPlage(lx, lz)) {
   const zoneSable = smoothstep(-0.06, 0.10, exposition);
   const nonFalaise = smoothstep(1.15, 0.65, pente);
   return smoothstep(0.22, 0.65, zoneSable * nonFalaise);
@@ -225,7 +242,17 @@ function facteurPlage(lx, lz, pente) {
  * - facettes low-poly nettes sur les collines ;
  * - sur le foyer volcanique : raffine l'arête vive du cratère inversé en haute résolution (160 × 160).
  */
-function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5) {
+/** Bruit d'exposition des plages : ne dépend que de la position (pré-calculé par point dans `afficher`). */
+function expositionPlage(lx, lz) {
+  return fbm(0.15 * lx + 5.3, 0.15 * lz - 2.9);
+}
+
+/** Facettes low-poly des collines : ne dépendent que de la position (pré-calculées par point). */
+function facettesColline(lx, lz) {
+  return 0.55 * fbm(lx * 0.58 + 1.2, lz * 0.58 - 0.8) + 0.45 * bruitTerrain(lx * 1.4, lz * 1.4);
+}
+
+function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5, facettesPre = undefined) {
   let h = s.h;
 
   // Raffinement haute résolution de l'arête vive du cratère inversé dès la 1re éruption (cône haut et élancé)
@@ -257,12 +284,12 @@ function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5) {
   h = hCote * (1 - plage) + hPlage * plage;
 
   const horsPlage = smoothstep(0.45, 0.95, s.h);
-  const facettes = 0.55 * fbm(lx * 0.58 + 1.2, lz * 0.58 - 0.8) + 0.45 * bruitTerrain(lx * 1.4, lz * 1.4);
+  const facettes = facettesPre ?? facettesColline(lx, lz);
   h += horsPlage * 0.16 * facettes;
   return h * ECHELLE_HAUTEUR;
 }
 
-// ==================== 3. TERRAIN 160 × 160 PERTURBÉ (`flatShading: true`) ====================
+// ==================== 3. TERRAIN 256 × 256 PERTURBÉ (`flatShading: true`) ====================
 
 function creerTerrain() {
   const geo = new THREE.PlaneGeometry(TAILLE_MONDE, TAILLE_MONDE, SEGMENTS_TERRAIN, SEGMENTS_TERRAIN);
@@ -309,53 +336,6 @@ function creerTerrain() {
 }
 
 // ==================== 4. LAVE VOLCANIQUE (O2) & ÉLÉMENTS 3D INSTANCIÉS (O3) ====================
-
-function creerGeoCoque() {
-  // Coque low-poly effilée à l'avant (proue pointue, poupe droite)
-  const forme = new THREE.Shape();
-  forme.moveTo(0, 1.05);
-  forme.lineTo(0.44, 0.25);
-  forme.lineTo(0.36, -0.85);
-  forme.lineTo(-0.36, -0.85);
-  forme.lineTo(-0.44, 0.25);
-  forme.closePath();
-  const geo = new THREE.ExtrudeGeometry(forme, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1 });
-  geo.rotateX(Math.PI / 2);
-  geo.translate(0, 0.26, 0);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-function creerGeoVoile() {
-  // Grande voile triangulaire légèrement galbée par le vent
-  const geo = new THREE.BufferGeometry();
-  const sommets = new Float32Array([
-    0.0, 0.42, 0.72,
-    0.0, 2.25, -0.04,
-    0.16, 0.46, -0.68,
-    0.0, 0.42, 0.72,
-    0.16, 0.46, -0.68,
-    0.0, 2.25, -0.04,
-  ]);
-  geo.setAttribute('position', new THREE.BufferAttribute(sommets, 3));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-function creerGeoFanion() {
-  const geo = new THREE.BufferGeometry();
-  const sommets = new Float32Array([
-    0.0, 2.38, -0.02,
-    0.0, 2.12, -0.02,
-    0.04, 2.25, -0.58,
-    0.0, 2.38, -0.02,
-    0.04, 2.25, -0.58,
-    0.0, 2.12, -0.02,
-  ]);
-  geo.setAttribute('position', new THREE.BufferAttribute(sommets, 3));
-  geo.computeVertexNormals();
-  return geo;
-}
 
 function creerDecorsO3() {
   const groupe = new THREE.Group();
@@ -468,39 +448,9 @@ function creerDecorsO3() {
   const phares = creerSystemePhares();
   groupe.add(phares.groupe);
 
-  // 6. Voiliers low-poly (coque bois + mât + voile blanche + fanion couleur du nœud)
-  const voilierCoques = new THREE.InstancedMesh(
-    creerGeoCoque(),
-    new THREE.MeshStandardMaterial({ color: 0x7b4b2a, flatShading: true, roughness: 0.82 }),
-    PLAFONDS.voiliers,
-  );
-  voilierCoques.castShadow = true;
-  voilierCoques.count = 0;
-
-  const geoMat = new THREE.CylinderGeometry(0.035, 0.048, 2.15, 5);
-  geoMat.translate(0, 1.32, -0.02);
-  const voilierMats = new THREE.InstancedMesh(
-    geoMat,
-    new THREE.MeshStandardMaterial({ color: 0xc9a477, flatShading: true, roughness: 0.85 }),
-    PLAFONDS.voiliers,
-  );
-  voilierMats.count = 0;
-
-  const voilierVoiles = new THREE.InstancedMesh(
-    creerGeoVoile(),
-    new THREE.MeshStandardMaterial({ color: 0xfaf8f2, flatShading: true, roughness: 0.72, side: THREE.DoubleSide }),
-    PLAFONDS.voiliers,
-  );
-  voilierVoiles.castShadow = true;
-  voilierVoiles.count = 0;
-
-  const voilierFanions = new THREE.InstancedMesh(
-    creerGeoFanion(),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.5, side: THREE.DoubleSide }),
-    PLAFONDS.voiliers,
-  );
-  voilierFanions.count = 0;
-  groupe.add(voilierCoques, voilierMats, voilierVoiles, voilierFanions);
+  // 6. Quatre modèles de bateaux (sloop, chalutier, goélette, baliseur) avec système LOD à 3 niveaux
+  const bateaux = creerSystemeBateaux();
+  groupe.add(bateaux.groupe);
 
   // 7. Rochers côtiers low-poly
   const geoRocher = new THREE.IcosahedronGeometry(0.65, 0);
@@ -524,7 +474,6 @@ function creerDecorsO3() {
   const tous = [
     fumee, baliseA, baliseB, baliseC,
     troncs, feuillagesBas, feuillagesHaut,
-    voilierCoques, voilierMats, voilierVoiles, voilierFanions,
     rochers,
   ];
   for (const m of tous) m.frustumCulled = false;
@@ -534,7 +483,7 @@ function creerDecorsO3() {
     baliseA, baliseB, baliseC,
     troncs, feuillagesBas, feuillagesHaut,
     phares,
-    voilierCoques, voilierMats, voilierVoiles, voilierFanions,
+    bateaux,
     rochers,
   };
 }
@@ -779,6 +728,18 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   soleil.shadow.bias = -0.0005;
   scene.add(soleil);
 
+  // Carte d'ombre à la demande : elle n'est recalculée que si une ombre peut avoir changé (terrain,
+  // décors posés, bascule de LOD, bateaux qui tanguent), au lieu de l'être à chaque image.
+  soleil.shadow.autoUpdate = false;
+  soleil.shadow.needsUpdate = true;
+  const demanderOmbre = () => {
+    soleil.shadow.needsUpdate = true;
+  };
+  // Bateaux qui tanguent : leur ombre est remise à jour 20 fois par seconde. En 50 ms un bateau bouge
+  // au plus de ~0,015 u, soit un cinquième d'un texel de la carte d'ombre (156 u / 2048 ≈ 0,076 u) : invisible.
+  const PERIODE_OMBRE_BATEAUX = 1 / 20;
+  let derniereOmbreBateaux = -Infinity;
+
   const sol = creerTerrain();
   scene.add(sol);
 
@@ -802,7 +763,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     uAmplitude: { value: amplitudeVagues() },
     uCarteProfondeur: { value: carteProfondeur },
   };
-  scene.add(creerOcean(uniformes));
+  const ocean = creerOcean(uniformes);
+  scene.add(ocean);
 
   const fond = new THREE.Mesh(
     new THREE.CircleGeometry(RAYON_MER, 64),
@@ -811,6 +773,24 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   fond.rotation.x = -Math.PI / 2;
   fond.position.y = -3.4;
   scene.add(fond);
+
+  // ---------- Postes de rendu (compteur de /admin) : chaque objet porte le nom de son poste ----------
+  const marquer = (objets, nom) => {
+    for (const o of objets) o.traverse((x) => { x.userData.poste = nom; });
+  };
+  marquer([decors.groupe], 'Autres décors');
+  marquer([ciel], 'Ciel');
+  marquer([sol], 'Terrain');
+  marquer([ocean], 'Mer');
+  marquer([fond], 'Fond marin');
+  marquer([decors.disqueLave], 'Lave');
+  marquer([decors.fumee], 'Fumée');
+  marquer([decors.baliseA, decors.baliseB, decors.baliseC], 'Balises');
+  marquer([decors.troncs, decors.feuillagesBas, decors.feuillagesHaut], 'Arbres');
+  marquer([decors.rochers], 'Rochers');
+  marquer([decors.phares.groupe], 'Phares');
+  marquer([decors.bateaux.groupe], 'Bateaux');
+  const perf = { triangles: 0, appels: 0, fps: 0, msImage: 0, images: 0, depuis: performance.now(), ombresImage: 0, ombresParSeconde: 0 };
 
   // ---------- Dessiner un état du terrain + transition douce T4 (1,5 s) ----------
   const c = Object.fromEntries(Object.entries(PALETTE).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -823,7 +803,6 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   );
   let volcanActif = null;
   let balisesActives = { a: [], b: [], c: [] };
-  let voiliersActifs = [];
 
   const nbPts = sol.geometry.attributes.position.count;
   const depuisY = new Float32Array(nbPts);
@@ -834,6 +813,40 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   const versE = new Float32Array(nbPts * 3);
   const DUREE_TRANSITION = 1.5;
   let transitionDebut = null;
+
+  // Points du sol et de la carte de profondeur : leur position et les bruits qui n'en dépendent
+  // que d'elle sont calculés une seule fois ici, au lieu de l'être à chaque message (même résultat).
+  const pointsSol = (() => {
+    const a = sol.geometry.attributes.position.array;
+    const lx = new Float64Array(nbPts);
+    const lz = new Float64Array(nbPts);
+    const expo = new Float64Array(nbPts);
+    const facettes = new Float64Array(nbPts);
+    for (let i = 0; i < nbPts; i++) {
+      lx[i] = a[3 * i] / ECHELLE_MONDE;
+      lz[i] = a[3 * i + 2] / ECHELLE_MONDE;
+      expo[i] = expositionPlage(lx[i], lz[i]);
+      facettes[i] = facettesColline(lx[i], lz[i]);
+    }
+    return { lx, lz, expo, facettes };
+  })();
+  const pointsProf = (() => {
+    const n = TAILLE_TEX_PROFONDEUR * TAILLE_TEX_PROFONDEUR;
+    const lx = new Float64Array(n);
+    const lz = new Float64Array(n);
+    const expo = new Float64Array(n);
+    const facettes = new Float64Array(n);
+    for (let iz = 0; iz < TAILLE_TEX_PROFONDEUR; iz++) {
+      for (let ix = 0; ix < TAILLE_TEX_PROFONDEUR; ix++) {
+        const i = iz * TAILLE_TEX_PROFONDEUR + ix;
+        lx[i] = (ix / (TAILLE_TEX_PROFONDEUR - 1) - 0.5) * TAILLE;
+        lz[i] = (iz / (TAILLE_TEX_PROFONDEUR - 1) - 0.5) * TAILLE;
+        expo[i] = expositionPlage(lx[i], lz[i]);
+        facettes[i] = facettesColline(lx[i], lz[i]);
+      }
+    }
+    return { lx, lz, expo, facettes };
+  })();
 
   function couleurEtLave(h, warm, volc, river, pente, plage) {
     let er = 0;
@@ -907,7 +920,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     let res = y;
     for (let k = 0; k < terrasses.length; k++) {
       const t = terrasses[k];
-      const dist = Math.hypot(wx - t.wx, wz - t.wz);
+      const dx = wx - t.wx;
+      const dz = wz - t.wz;
+      if (dx >= 4.2 || dx <= -4.2 || dz >= 4.2 || dz <= -4.2) continue; // loin du phare : rien à faire
+      const dist = Math.hypot(dx, dz);
       if (dist >= 4.2) continue;
       const f = 1 - smoothstep(1.75, 4.2, dist);
       res += (t.y - res) * f;
@@ -975,22 +991,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     // 3. Quatre modèles de phares côtiers avec système LOD selon la distance à la caméra + faisceaux Fresnel
     decors.phares.poser(d.phares, ECHELLE_MONDE, yTerrain, camera.position);
 
-    // 4. Voiliers (fanion coloré au nœud d'origine, tangage animé dans animerO3)
-    voiliersActifs = d.voiliers.map((v) => ({
-      x: v.x * ECHELLE_MONDE,
-      z: v.z * ECHELLE_MONDE,
-      cap: v.cap,
-      phase: v.phase,
-      noeud: v.noeud,
-    }));
-    decors.voilierCoques.count = voiliersActifs.length;
-    decors.voilierMats.count = voiliersActifs.length;
-    decors.voilierVoiles.count = voiliersActifs.length;
-    decors.voilierFanions.count = voiliersActifs.length;
-    for (let i = 0; i < voiliersActifs.length; i++) {
-      decors.voilierFanions.setColorAt(i, couleursNoeuds[voiliersActifs[i].noeud] ?? couleursNoeuds['noeud-c']);
-    }
-    if (decors.voilierFanions.instanceColor) decors.voilierFanions.instanceColor.needsUpdate = true;
+    // 4. Bateaux : modèle selon le nœud (~25 % de baliseurs), LOD selon la distance, tangage dans animerO3
+    decors.bateaux.poser(d.voiliers, ECHELLE_MONDE, camera.position);
 
     // 5. Rochers côtiers
     decors.rochers.count = d.rochers.length;
@@ -1044,26 +1046,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
     decors.phares.animerFaisceaux(temps);
 
-    if (voiliersActifs.length) {
-      for (let i = 0; i < voiliersActifs.length; i++) {
-        const v = voiliersActifs[i];
-        const houle = Math.sin(temps * 1.35 + v.phase) * 0.12;
-        const roulis = Math.sin(temps * 1.6 + v.phase * 1.3) * 0.08;
-        const tangage = Math.cos(temps * 1.2 + v.phase) * 0.05;
-        dummy.position.set(v.x, 0.02 + houle, v.z);
-        dummy.rotation.set(tangage, v.cap, roulis);
-        dummy.scale.setScalar(1.05);
-        dummy.updateMatrix();
-        decors.voilierCoques.setMatrixAt(i, dummy.matrix);
-        decors.voilierMats.setMatrixAt(i, dummy.matrix);
-        decors.voilierVoiles.setMatrixAt(i, dummy.matrix);
-        decors.voilierFanions.setMatrixAt(i, dummy.matrix);
-      }
-      decors.voilierCoques.instanceMatrix.needsUpdate = true;
-      decors.voilierMats.instanceMatrix.needsUpdate = true;
-      decors.voilierVoiles.instanceMatrix.needsUpdate = true;
-      decors.voilierFanions.instanceMatrix.needsUpdate = true;
-    }
+    decors.bateaux.animer(temps);
   }
 
   function poser(t) {
@@ -1071,27 +1054,22 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const col = sol.geometry.attributes.color;
     const emi = sol.geometry.attributes.aEmissive;
     const k = smoothstep(0, 1, t);
-    for (let i = 0; i < nbPts; i++) {
-      pos.setY(i, depuisY[i] + (versY[i] - depuisY[i]) * k);
-      const j = 3 * i;
-      col.setXYZ(
-        i,
-        depuisC[j] + (versC[j] - depuisC[j]) * k,
-        depuisC[j + 1] + (versC[j + 1] - depuisC[j + 1]) * k,
-        depuisC[j + 2] + (versC[j + 2] - depuisC[j + 2]) * k,
-      );
-      emi.setXYZ(
-        i,
-        depuisE[j] + (versE[j] - depuisE[j]) * k,
-        depuisE[j + 1] + (versE[j + 1] - depuisE[j + 1]) * k,
-        depuisE[j + 2] + (versE[j + 2] - depuisE[j + 2]) * k,
-      );
+    const posA = pos.array;
+    const colA = col.array;
+    const emiA = emi.array;
+    for (let i = 0; i < nbPts; i++) posA[3 * i + 1] = depuisY[i] + (versY[i] - depuisY[i]) * k;
+    for (let j = 0; j < colA.length; j++) {
+      colA[j] = depuisC[j] + (versC[j] - depuisC[j]) * k;
+      emiA[j] = depuisE[j] + (versE[j] - depuisE[j]) * k;
     }
     pos.needsUpdate = true;
     col.needsUpdate = true;
     emi.needsUpdate = true;
-    sol.geometry.computeVertexNormals();
+    // flatShading : l'éclairage prend la normale des facettes, pas celle des sommets (et normalBias = 0),
+    // donc les normales ne sont recalculées qu'à la fin de la transition, pas à chaque image.
+    if (t >= 1) sol.geometry.computeVertexNormals();
     sol.geometry.computeBoundingSphere();
+    demanderOmbre();
   }
 
   function afficher(etat, { transition = false, messages = [] } = {}) {
@@ -1110,24 +1088,22 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       return { wx: p.x * ECHELLE_MONDE, wz: p.z * ECHELLE_MONDE, y };
     });
 
-    for (let i = 0; i < nbPts; i++) {
-      depuisY[i] = pos.getY(i);
-      const j = 3 * i;
-      depuisC[j] = col.getX(i);
-      depuisC[j + 1] = col.getY(i);
-      depuisC[j + 2] = col.getZ(i);
-      depuisE[j] = emi.getX(i);
-      depuisE[j + 1] = emi.getY(i);
-      depuisE[j + 2] = emi.getZ(i);
+    const posA = pos.array;
+    for (let i = 0; i < nbPts; i++) depuisY[i] = posA[3 * i + 1];
+    depuisC.set(col.array);
+    depuisE.set(emi.array);
+    const P = pointsSol;
 
-      const wx = pos.getX(i);
-      const wz = pos.getZ(i);
-      const lx = wx / ECHELLE_MONDE;
-      const lz = wz / ECHELLE_MONDE;
+    for (let i = 0; i < nbPts; i++) {
+      const j = 3 * i;
+      const wx = posA[j];
+      const wz = posA[j + 2];
+      const lx = P.lx[i];
+      const lz = P.lz[i];
       const s = echantillonnerLogique(etat, lx, lz);
       const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
-      const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente) : 0;
-      versY[i] = appliquerTerrasses(wx, wz, hauteurLowPoly(lx, lz, s, foyer, plage), terrasses);
+      const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente, P.expo[i]) : 0;
+      versY[i] = appliquerTerrasses(wx, wz, hauteurLowPoly(lx, lz, s, foyer, plage, P.facettes[i]), terrasses);
       const { rgb, er, eg, eb } = couleurEtLave(s.h, s.warm, s.volc, s.river, pente, plage);
       versC[j] = rgb.r;
       versC[j + 1] = rgb.g;
@@ -1137,20 +1113,19 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       versE[j + 2] = eb;
     }
 
-    for (let iz = 0; iz < TAILLE_TEX_PROFONDEUR; iz++) {
-      const lz = (iz / (TAILLE_TEX_PROFONDEUR - 1) - 0.5) * TAILLE;
-      for (let ix = 0; ix < TAILLE_TEX_PROFONDEUR; ix++) {
-        const lx = (ix / (TAILLE_TEX_PROFONDEUR - 1) - 0.5) * TAILLE;
-        const s = echantillonnerLogique(etat, lx, lz);
-        const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
-        const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente) : 0;
-        const y = hauteurLowPoly(lx, lz, s, foyer, plage);
-        const p = (iz * TAILLE_TEX_PROFONDEUR + ix) * 4;
-        donneesProf[p] = Math.round(clamp((y + 3.2) / 5.0, 0, 1) * 255);
-        donneesProf[p + 1] = Math.round(clamp(s.volc, 0, 1) * 255);
-        donneesProf[p + 2] = Math.round(clamp(plage, 0, 1) * 255);
-        donneesProf[p + 3] = 255;
-      }
+    const Q = pointsProf;
+    for (let i = 0; i < Q.lx.length; i++) {
+      const lx = Q.lx[i];
+      const lz = Q.lz[i];
+      const s = echantillonnerLogique(etat, lx, lz);
+      const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
+      const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente, Q.expo[i]) : 0;
+      const y = hauteurLowPoly(lx, lz, s, foyer, plage, Q.facettes[i]);
+      const p = i * 4;
+      donneesProf[p] = Math.round(clamp((y + 3.2) / 5.0, 0, 1) * 255);
+      donneesProf[p + 1] = Math.round(clamp(s.volc, 0, 1) * 255);
+      donneesProf[p + 2] = Math.round(clamp(plage, 0, 1) * 255);
+      donneesProf[p + 3] = 255;
     }
     carteProfondeur.needsUpdate = true;
 
@@ -1162,6 +1137,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     }
 
     placerDecorsO3(etat, decorsCalcules, terrasses);
+    demanderOmbre();
   }
 
   // ---------- Taille de l'écran ----------
@@ -1195,14 +1171,125 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       if (t >= 1) transitionDebut = null;
     }
     controles.update();
-    decors.phares.mettreAJourLOD(camera.position);
+    if (decors.phares.mettreAJourLOD(camera.position)) demanderOmbre();
+    if (decors.bateaux.mettreAJourLOD(camera.position)) demanderOmbre();
+    if (!mouvementReduit && decors.bateaux.ombresMobiles() > 0 && maintenant - derniereOmbreBateaux >= PERIODE_OMBRE_BATEAUX) {
+      derniereOmbreBateaux = maintenant;
+      demanderOmbre();
+    }
+    if (soleil.shadow.needsUpdate && renderer.shadowMap.enabled) perf.ombresImage++;
     ciel.position.copy(camera.position);
+    const t0 = performance.now();
     renderer.render(scene, camera);
+    // compteur de /admin : ce que le GPU a vraiment dessiné pour cette image (passe d'ombre comprise)
+    perf.triangles = renderer.info.render.triangles;
+    perf.appels = renderer.info.render.calls;
+    perf.msImage = perf.msImage * 0.9 + (performance.now() - t0) * 0.1;
+    perf.images++;
+    const ecoule = performance.now() - perf.depuis;
+    if (ecoule >= 1000) {
+      perf.fps = (perf.images * 1000) / ecoule;
+      perf.ombresParSeconde = (perf.ombresImage * 1000) / ecoule;
+      perf.images = 0;
+      perf.ombresImage = 0;
+      perf.depuis = performance.now();
+    }
   });
+
+  /**
+   * Bilan du rendu pour /admin : ce que le GPU dessine par image (renderer.info, ombres comprises)
+   * et, par poste de la scène, les triangles des objets visibles (instances comprises).
+   */
+  function statsRendu() {
+    const postes = new Map();
+    scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      const instances = o.isInstancedMesh ? o.count : 1;
+      if (!instances) return;
+      const g = o.geometry;
+      const sommets = g.index ? g.index.count : g.attributes.position.count;
+      const tri = Math.round((Math.min(sommets, g.drawRange.count) / 3) * instances);
+      let nom = o.userData.poste ?? 'Autre';
+      if (o.userData.niveau !== undefined) nom += ` LOD${o.userData.niveau}`;
+      if (o.userData.detail) nom += ` (${o.userData.detail})`;
+      const p = postes.get(nom) ?? { nom, triangles: 0, objets: 0, appels: 0, ombre: 0 };
+      p.triangles += tri;
+      p.objets += instances;
+      p.appels += 1;
+      if (o.castShadow && renderer.shadowMap.enabled) p.ombre += tri;
+      postes.set(nom, p);
+    });
+    const liste = [...postes.values()].sort((a, b) => b.triangles - a.triangles);
+    const taille = renderer.getDrawingBufferSize(new THREE.Vector2());
+    return {
+      image: { triangles: perf.triangles, appels: perf.appels },
+      fps: perf.fps,
+      ombresParSeconde: perf.ombresParSeconde,
+      msImage: perf.msImage,
+      scene: {
+        triangles: liste.reduce((s, p) => s + p.triangles, 0),
+        ombre: liste.reduce((s, p) => s + p.ombre, 0),
+        appels: liste.reduce((s, p) => s + p.appels, 0),
+      },
+      postes: liste,
+      memoire: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programmes: renderer.info.programs?.length ?? 0 },
+      ecran: { largeur: taille.x, hauteur: taille.y, ratio: renderer.getPixelRatio() },
+      ombres: renderer.shadowMap.enabled,
+    };
+  }
 
   return {
     afficher,
     statsLOD: () => decors.phares.statsLOD(),
+    statsLODBateaux: () => decors.bateaux.statsLOD(),
+    statsRendu,
+    /**
+     * Banc d'essai pour /admin : dessine `n` images d'affilée puis attend la fin du travail de la
+     * carte graphique (lecture d'un pixel : gl.finish ne bloque pas avec ANGLE), sans dépendre du
+     * rythme du navigateur. Renvoie des ms par image.
+     * `ombreChaqueImage` force le recalcul de la carte d'ombre à chaque image (comparaison).
+     */
+    mesurerRendu(n = 60, { ombreChaqueImage = false, largeur = 0, hauteur = 0 } = {}) {
+      const gl = renderer.getContext();
+      const pixel = new Uint8Array(4);
+      const attendreGPU = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const avant = renderer.getSize(new THREE.Vector2());
+      const ratioAvant = renderer.getPixelRatio();
+      const aspectAvant = camera.aspect;
+      if (largeur && hauteur) {
+        // taille d'écran fixe (pixels physiques) pour comparer d'une machine ou d'un réglage à l'autre
+        renderer.setPixelRatio(1);
+        renderer.setSize(largeur, hauteur, false);
+        camera.aspect = largeur / hauteur;
+        camera.updateProjectionMatrix();
+      }
+      renderer.render(scene, camera);
+      attendreGPU();
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) {
+        if (ombreChaqueImage) soleil.shadow.needsUpdate = true;
+        renderer.render(scene, camera);
+      }
+      attendreGPU();
+      const ms = (performance.now() - t0) / n;
+      if (largeur && hauteur) {
+        renderer.setPixelRatio(ratioAvant);
+        renderer.setSize(avant.x, avant.y, false);
+        camera.aspect = aspectAvant;
+        camera.updateProjectionMatrix();
+      }
+      return ms;
+    },
+    /** Coupe ou remet les ombres (essai d'optimisation depuis /admin). */
+    reglerOmbres(actives) {
+      renderer.shadowMap.enabled = Boolean(actives);
+      demanderOmbre();
+      scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    },
+    /** Résolution de rendu : 1 = pixels CSS, 2 = écran Retina. */
+    reglerRatio(ratio) {
+      renderer.setPixelRatio(Math.min(Number(ratio) || 1, 2));
+    },
     reglerVagues(amplitude) {
       uniformes.uAmplitude.value = amplitude;
     },
