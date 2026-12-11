@@ -431,7 +431,7 @@ function creerDecorsO3() {
   const ambiance = creerAmbiance();
   groupe.add(ambiance.groupe);
 
-  // 7. Rochers : 6 modèles (bloc, éboulis, dalle, aiguille, orgue de basalte, bombe volcanique), côtes et volcan
+  // 7. Rochers : 4 modèles (bloc, éboulis, dalle, aiguille) sur les côtes et les crêtes, jamais sur le volcan
   const rochers = creerSystemeRochers();
   groupe.add(rochers.groupe);
 
@@ -956,7 +956,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       nbMessages: messages.length,
     }, ECHELLE_MONDE, yTerrain);
 
-    // 5. Rochers des côtes, des crêtes et du volcan (flancs, arête, cratère), enfoncés et inclinés selon le sol
+    // 5. Rochers des côtes et des crêtes (aucun sur le volcan), enfoncés et inclinés selon le sol
     decors.rochers.poser(d.rochers, ECHELLE_MONDE, yTerrain);
 
     animerO3(mouvementReduit ? 0.35 : uniformes.uTemps.value);

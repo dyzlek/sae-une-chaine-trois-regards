@@ -13,6 +13,14 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-11 · S50 · O3 : plus de rochers sur le volcan (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Rochers sur les flancs et dans le cratère retirés à la demande de Dylan (jugés laids) ; aucun rocher à moins de 3,4 u du foyer. Restent bloc, éboulis, dalle et aiguille sur les côtes et les crêtes.
+- Vérifié : `npm test` (281 réussis, 0 échec), rendu du volcan sans rocher.
+- **Décisions :** révision de `D-061`.
+
+---
+
 ### 2026-12-11 · S50 · O3 : LOD en fondu, rochers refaits et posés sur le volcan (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - `fondu-lod.js` : arbres, bateaux et phares changent de niveau en fondu tramé sur une bande de distance, plus de saut visible au dézoom (vérifié image par image de 34 à 108 u).

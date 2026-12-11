@@ -1,4 +1,4 @@
-// Tests de O3 · rochers (app/public/oeuvre/rochers.js) : 6 modèles légers, pied au sol, teinte selon le sol.
+// Tests de O3 · rochers (app/public/oeuvre/rochers.js) : 4 modèles légers, pied au sol, teinte selon le sol.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,19 +12,19 @@ test('Rochers · sans Math.random()', () => {
   assert.doesNotMatch(code, /Math\.random/);
 });
 
-test('Rochers · 6 modèles, ≤ 260 triangles, pied au sol, couleurs par sommet', () => {
-  assert.equal(MODELES_ROCHERS.length, 6);
+test('Rochers · 4 modèles, ≤ 130 triangles, pied au sol, couleurs par sommet', () => {
+  assert.equal(MODELES_ROCHERS.length, 4);
   for (let m = 0; m < MODELES_ROCHERS.length; m++) {
     const g = construireRocher(m);
     const tri = g.attributes.position.count / 3;
-    assert.ok(tri > 20 && tri <= 260, `${MODELES_ROCHERS[m]} : ${tri} triangles`);
+    assert.ok(tri > 20 && tri <= 130, `${MODELES_ROCHERS[m]} : ${tri} triangles`);
     g.computeBoundingBox();
     assert.ok(g.boundingBox.min.y > -0.35 && g.boundingBox.min.y < 0.05, `${MODELES_ROCHERS[m]} : pied à ${g.boundingBox.min.y}`);
     assert.deepEqual(Object.keys(g.attributes).sort(), ['color', 'normal', 'position']);
   }
 });
 
-test('Rochers · gris sur la côte, anthracite sur le volcan', () => {
+test('Rochers · plus sombres sur les côtes volcaniques', () => {
   const cote = teinteRocher({ volc: 0, rot: 0 });
   const volcan = teinteRocher({ volc: 0.9, rot: 0 });
   assert.ok(cote.every((c, i) => c > volcan[i]));
