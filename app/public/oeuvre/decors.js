@@ -17,8 +17,12 @@ export const PLAFONDS = {
   arbres: 80,
   phares: 20,
   voiliers: 12,
-  rochers: 44,
+  rochers: 44, // côtes et crêtes
+  rochersVolcan: 30, // flancs, arête et intérieur du cratère (enrichissement)
 };
+
+/** Modèles de rochers (rochers.js) : 0 bloc, 1 éboulis, 2 dalle, 3 aiguille, 4 orgue basaltique, 5 bombe volcanique. */
+export const MODELES_ROCHERS = ['bloc', 'eboulis', 'dalle', 'aiguille', 'orgue', 'bombe'];
 
 /** Double encodage des 3 nœuds (bible §3.2, WCAG AAA sur Encre). */
 export const NOEUDS_VISUEL = {
@@ -197,7 +201,8 @@ export function calculerDecors(etat, messages) {
     }
   }
 
-  // 5. Rochers côtiers (tirés après les règles de base §6.1, uniquement sur côtes rocheuses hors plages ou crêtes raides)
+  // 5. Rochers côtiers (tirés après les règles de base §6.1, uniquement sur côtes rocheuses hors plages ou crêtes raides) :
+  //    blocs, éboulis et dalles sur les côtes, aiguilles sur les crêtes ; mêmes positions qu'avant (même suite de tirages)
   const tirerRoches = mulberry32(0x20260302);
   for (let essai = 0; essai < 1200 && rochers.length < PLAFONDS.rochers; essai++) {
     const x = (tirerRoches() - 0.5) * 34;
@@ -207,10 +212,40 @@ export function calculerDecors(etat, messages) {
     const p = pente(etat, x, z);
     const pl = facteurPlage(x, z, p);
     const coteRocheuse = s.h >= 0.08 && s.h <= 0.42 && pl < 0.35 && p > 0.35;
-    const creteRaide = s.h >= 1.85 && p > 0.52;
+    const creteRaide = s.h >= 1.85 && p > 0.52 && s.volc < 0.45; // le volcan a ses propres rochers (6.)
     if (!coteRocheuse && !creteRaide) continue;
     if (!loinDe(rochers, x, z, 1.15) || !loinDe(phares, x, z, 1.3)) continue;
-    rochers.push({ x, z, h: s.h, echelle: 0.65 + tirerRoches() * 0.72, rot: tirerRoches() * Math.PI * 2 });
+    const echelle = 0.65 + tirerRoches() * 0.72;
+    const rot = tirerRoches() * Math.PI * 2;
+    const u = (rot / (Math.PI * 2) * 7.31) % 1; // modèle tiré de l'angle (aucun tirage de plus)
+    const modele = creteRaide ? (u < 0.6 ? 3 : 0) : u < 0.45 ? 0 : u < 0.75 ? 1 : 2;
+    rochers.push({ x, z, h: s.h, echelle, rot, modele, volc: s.volc, pente: p });
+  }
+
+  // 6. Rochers du volcan (enrichissement, tirés en dernier) : dès qu'il a éclaté, des bombes volcaniques
+  //    et des orgues de basalte sur ses flancs, des blocs sur l'arête et dans le cratère (au-dessus de la lave)
+  if (foyer && foyer.eruptions >= 1) {
+    const tirerVolcan = mulberry32(0x20260303);
+    const cible = Math.min(PLAFONDS.rochersVolcan, 8 + 2 * foyer.eruptions);
+    const posesVolcan = [];
+    for (let essai = 0; essai < 900 && posesVolcan.length < cible; essai++) {
+      const a = tirerVolcan() * Math.PI * 2;
+      const u = tirerVolcan();
+      const v = tirerVolcan();
+      const rot = tirerVolcan() * Math.PI * 2;
+      // un quart dans le cratère et sur son arête (0,8 à 1,2), le reste sur les flancs (1,25 à 3,1)
+      const dansCratere = u < 0.25;
+      const r = dansCratere ? 0.82 + (u / 0.25) * 0.38 : 1.25 + ((u - 0.25) / 0.75) ** 0.8 * 1.85;
+      const x = foyer.x + Math.cos(a) * r;
+      const z = foyer.z + Math.sin(a) * r;
+      const s = echantillonner(etat, x, z);
+      if (s.h < 0.2) continue; // jamais dans la mer
+      if (!loinDe(posesVolcan, x, z, dansCratere ? 0.42 : 0.62) || !loinDe(phares, x, z, 1.3) || !loinDe(arbres, x, z, 0.7)) continue;
+      const modele = dansCratere ? (v < 0.55 ? 5 : 0) : v < 0.45 ? 5 : v < 0.75 ? 4 : 1;
+      const echelle = (dansCratere ? 0.45 : 0.55) + v * 0.5;
+      posesVolcan.push({ x, z, h: s.h, echelle, rot, modele, volc: Math.max(s.volc, 0.8), pente: pente(etat, x, z), volcan: true, cratere: dansCratere });
+    }
+    rochers.push(...posesVolcan);
   }
 
   return { balises, arbres, phares, voiliers, rochers };

@@ -2,6 +2,7 @@
 //   - LOD0 (proche) : troncs à empattement, branches, feuillage en plusieurs masses cabossées, dégradé face par face
 //   - LOD1 (moyen)  : tronc et 2 à 3 masses de feuillage, même silhouette
 //   - LOD2 (loin)   : 2 ou 3 primitives ; c'est le niveau de la vue large, il garde la forme de l'essence
+// Passage d'un niveau à l'autre en fondu tramé sur une bande de distance (fondu-lod.js), sans saut visible.
 // Chaque essence fusionne ses pièces en 1 géométrie par niveau → 1 InstancedMesh par essence et par niveau,
 // teinte légèrement variée par arbre (instanceColor). Tous les niveaux projettent une ombre.
 // Essences, choisies selon l'altitude et le tirage déjà fait dans decors.js (aucun nouveau tirage) :
@@ -10,9 +11,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLAFONDS } from './decors.js';
+import { niveauxVisibles, niveauDominant, materiauFondu } from './fondu-lod.js';
 
-/** Seuils de distance caméra (u) avec hystérésis. */
-export const SEUILS_ARBRES = { versLOD1: 44, versLOD0: 39, versLOD2: 96, versLOD1depuis2: 88 };
+/** Bandes de fondu (distance caméra, u) : LOD0 ↔ LOD1 puis LOD1 ↔ LOD2 (fondu-lod.js). */
+export const BANDES_ARBRES = { bande1: [36, 50], bande2: [84, 106] };
 
 export const ESSENCES = ['sapin', 'feuillu', 'bouleau', 'pin'];
 
@@ -39,24 +41,6 @@ export function teinteArbre(a) {
   const k = 0.9 + 0.18 * fraction(a.rot, 2);
   const chaud = (fraction(a.rot, 3) - 0.5) * 0.08;
   return [k * (1 + chaud), k, k * (1 - chaud)];
-}
-
-/** Nouveau niveau (0, 1, 2) selon la distance, avec hystérésis. */
-export function niveauLODArbre(dist, niveauActuel) {
-  const s = SEUILS_ARBRES;
-  if (niveauActuel === 0) {
-    if (dist > s.versLOD2) return 2;
-    if (dist > s.versLOD1) return 1;
-    return 0;
-  }
-  if (niveauActuel === 1) {
-    if (dist < s.versLOD0) return 0;
-    if (dist > s.versLOD2) return 2;
-    return 1;
-  }
-  if (dist < s.versLOD0) return 0;
-  if (dist < s.versLOD1depuis2) return 1;
-  return 2;
 }
 
 // ==================== géométrie ====================
@@ -336,13 +320,16 @@ export function construireArbre(essence, niveau) {
 export function creerSystemeArbres() {
   const groupe = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.86, metalness: 0 });
+  const materiaux = [0, 1, 2].map((n) => materiauFondu(mat, n, BANDES_ARBRES));
   const meshs = CONSTRUCTEURS.map((_, e) => [0, 1, 2].map((n) => {
-    const m = new THREE.InstancedMesh(construireArbre(e, n), mat, PLAFONDS.arbres);
+    const m = new THREE.InstancedMesh(construireArbre(e, n), materiaux[n], PLAFONDS.arbres);
     m.castShadow = true; // tous les niveaux : la vue large (LOD2) garde l'ombre des arbres
     m.receiveShadow = n < 2;
     m.count = 0;
     m.frustumCulled = false;
     m.userData.niveau = n;
+    // teinte par instance créée dès le départ : le shader est compilé avec elle
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PLAFONDS.arbres * 3).fill(1), 3);
     groupe.add(m);
     return m;
   }));
@@ -358,14 +345,18 @@ export function creerSystemeArbres() {
     const parNiveau = [0, 0, 0];
     const parEssence = [0, 0, 0, 0];
     for (const a of instances) {
-      const m = meshs[a.essence][a.niveau];
-      const k = compte[a.essence][a.niveau]++;
       dummy.position.set(a.x, a.y, a.z);
       dummy.rotation.set(0, a.rot, 0);
       dummy.scale.setScalar(a.echelle);
       dummy.updateMatrix();
-      m.setMatrixAt(k, dummy.matrix);
-      m.setColorAt(k, couleur.setRGB(...a.teinte));
+      couleur.setRGB(...a.teinte);
+      // dans une bande de fondu, l'arbre est posé aux deux niveaux ; le shader partage les pixels
+      for (const n of a.niveaux) {
+        const m = meshs[a.essence][n];
+        const k = compte[a.essence][n]++;
+        m.setMatrixAt(k, dummy.matrix);
+        m.setColorAt(k, couleur);
+      }
       parNiveau[a.niveau]++;
       parEssence[a.essence]++;
     }
@@ -390,22 +381,24 @@ export function creerSystemeArbres() {
       // les sapins un peu plus élancés, les pins un peu plus larges que hauts
       const echelle = a.echelle * (essence === 0 ? 1.08 : essence === 3 ? 0.95 : 1);
       const dist = cameraPos ? Math.hypot(cameraPos.x - x, cameraPos.y - y, cameraPos.z - z) : 100;
-      return { x, y, z, rot: a.rot, echelle, essence, teinte: teinteArbre(a), niveau: niveauLODArbre(dist, 2) };
+      return { x, y, z, rot: a.rot, echelle, essence, teinte: teinteArbre(a), niveau: niveauDominant(dist, BANDES_ARBRES), niveaux: niveauxVisibles(dist, BANDES_ARBRES) };
     });
     reconstruire();
     if (cameraPos) derniereCam.copy(cameraPos);
   }
 
-  /** Change le niveau des arbres seulement quand la caméra a bougé ; renvoie vrai si un niveau a changé. */
+  /** Met à jour les niveaux dessinés seulement quand la caméra a bougé ; renvoie vrai s'ils ont changé. */
   function mettreAJourLOD(cameraPos) {
     if (!instances.length || !cameraPos) return false;
     if (derniereCam.distanceToSquared(cameraPos) < 0.16) return false;
     derniereCam.copy(cameraPos);
     let modifie = false;
     for (const a of instances) {
-      const nouveau = niveauLODArbre(Math.hypot(cameraPos.x - a.x, cameraPos.y - a.y, cameraPos.z - a.z), a.niveau);
-      if (nouveau !== a.niveau) {
-        a.niveau = nouveau;
+      const d = Math.hypot(cameraPos.x - a.x, cameraPos.y - a.y, cameraPos.z - a.z);
+      a.niveau = niveauDominant(d, BANDES_ARBRES);
+      const niveaux = niveauxVisibles(d, BANDES_ARBRES);
+      if (niveaux.join() !== a.niveaux.join()) {
+        a.niveaux = niveaux;
         modifie = true;
       }
     }
@@ -413,5 +406,12 @@ export function creerSystemeArbres() {
     return modifie; // la scène recalcule alors la carte d'ombre
   }
 
-  return { groupe, poser, mettreAJourLOD, statsLOD: () => ({ ...stats }) };
+  /** Comptes pour /admin : chaque arbre compté à son niveau dominant (celui qui a le plus de pixels). */
+  function statsLOD() {
+    const n = [0, 0, 0];
+    for (const a of instances) n[a.niveau]++;
+    return { ...stats, lod0: n[0], lod1: n[1], lod2: n[2] };
+  }
+
+  return { groupe, poser, mettreAJourLOD, statsLOD };
 }

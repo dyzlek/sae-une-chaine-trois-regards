@@ -9,6 +9,7 @@
 //           · 3 baliseur, navire des phares (~25 %, pavillon à la couleur du nœud par instance).
 
 import * as THREE from 'three';
+import { niveauxVisibles, niveauDominant, materiauFondu } from './fondu-lod.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLAFONDS, NOEUDS_VISUEL } from './decors.js';
 
@@ -16,7 +17,8 @@ import { PLAFONDS, NOEUDS_VISUEL } from './decors.js';
 export const ECHELLE_BATEAU = 0.72;
 
 /** Seuils de distance caméra (u) avec hystérésis, plus courts que ceux des phares (bateaux plus petits). */
-export const SEUILS_BATEAUX = { versLOD1: 46, versLOD0: 41, versLOD2: 92, versLOD1depuis2: 84 };
+/** Bandes de fondu (distance caméra, u) : LOD0 ↔ LOD1 puis LOD1 ↔ LOD2 (fondu-lod.js). */
+export const BANDES_BATEAUX = { bande1: [38, 52], bande2: [80, 100] };
 
 export const MODELES_BATEAUX = ['sloop', 'chalutier', 'goelette', 'baliseur'];
 
@@ -30,23 +32,6 @@ export function choisirModeleBateau(v, i) {
   return v.noeud === 'noeud-a' ? 0 : v.noeud === 'noeud-b' ? 1 : 2;
 }
 
-/** Nouveau niveau (0, 1, 2) selon la distance, avec hystérésis pour éviter le clignotement. */
-export function niveauLODBateau(dist, niveauActuel) {
-  const s = SEUILS_BATEAUX;
-  if (niveauActuel === 0) {
-    if (dist > s.versLOD2) return 2;
-    if (dist > s.versLOD1) return 1;
-    return 0;
-  }
-  if (niveauActuel === 1) {
-    if (dist < s.versLOD0) return 0;
-    if (dist > s.versLOD2) return 2;
-    return 1;
-  }
-  if (dist < s.versLOD0) return 0;
-  if (dist < s.versLOD1depuis2) return 1;
-  return 2;
-}
 
 // ==================== primitives (comme phares.js) ====================
 
@@ -773,10 +758,11 @@ export function creerSystemeBateaux() {
   });
   const matPavillon = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.5, side: THREE.DoubleSide });
 
+  const matsCorps = [0, 1, 2].map((n) => materiauFondu(matCorps, n, BANDES_BATEAUX));
   const geos = construireGeometriesBateaux();
   const meshs = geos.modeles.map((def) => {
     const niveaux = [def.lod0, def.lod1, def.lod2].map((g, n) => {
-      const m = new THREE.InstancedMesh(g, matCorps, PLAFONDS.voiliers);
+      const m = new THREE.InstancedMesh(g, matsCorps[n], PLAFONDS.voiliers);
       m.castShadow = n < 2;
       m.receiveShadow = n === 0;
       m.userData.niveau = n;
@@ -815,7 +801,8 @@ export function creerSystemeBateaux() {
     const parNiveau = [0, 0, 0];
     const parModele = [0, 0, 0, 0];
     for (const b of instances) {
-      b.place = compte[b.modele][b.niveau]++;
+      // dans une bande de fondu, le bateau a une place à chacun des deux niveaux
+      b.places = b.niveaux.map((n) => [n, compte[b.modele][n]++]);
       parNiveau[b.niveau]++;
       parModele[b.modele]++;
     }
@@ -834,7 +821,7 @@ export function creerSystemeBateaux() {
       const z = v.z * echelleMonde;
       const dist = cameraPos ? Math.hypot(cameraPos.x - x, cameraPos.y, cameraPos.z - z) : 100;
       const trajet = trajets[i] ?? { forme: 'ancre', cx: v.x, cz: v.z, depart: v.cap };
-      return { x, z, cap: v.cap, phase: v.phase, noeud: v.noeud, trajet, modele: choisirModeleBateau(v, i), niveau: niveauLODBateau(dist, 2), place: 0 };
+      return { x, z, cap: v.cap, phase: v.phase, noeud: v.noeud, trajet, modele: choisirModeleBateau(v, i), niveau: niveauDominant(dist, BANDES_BATEAUX), niveaux: niveauxVisibles(dist, BANDES_BATEAUX), places: [] };
     });
     let k = 0;
     for (const b of instances) {
@@ -870,7 +857,7 @@ export function creerSystemeBateaux() {
       dummy.rotation.set(tangage, cap, roulis, 'YXZ');
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
-      meshs[b.modele][b.niveau].setMatrixAt(b.place, dummy.matrix);
+      for (const [n, place] of b.places) meshs[b.modele][n].setMatrixAt(place, dummy.matrix);
       if (b.modele === 3) pavillons.setMatrixAt(k++, dummy.matrix);
       if (enRoute) {
         dummy.position.set(b.x, 0.07 + houle * 0.5, b.z);
@@ -887,16 +874,21 @@ export function creerSystemeBateaux() {
   }
 
   /** Change le niveau des bateaux seulement quand la caméra a bougé (comme les phares). */
+  /**
+   * Niveaux dessinés de chaque bateau, à chaque image : les bateaux avancent même quand la caméra est
+   * immobile, et le shader de fondu doit toujours trouver le bateau aux niveaux qu'il dessine.
+   */
   function mettreAJourLOD(cameraPos) {
     if (!instances.length || !cameraPos) return false;
-    if (derniereCam.distanceToSquared(cameraPos) < 0.16) return false;
-    derniereCam.copy(cameraPos);
     let modifie = false;
+    const parNiveau = [0, 0, 0];
     for (const b of instances) {
       const d = Math.hypot(cameraPos.x - b.x, cameraPos.y, cameraPos.z - b.z);
-      const nouveau = niveauLODBateau(d, b.niveau);
-      if (nouveau !== b.niveau) {
-        b.niveau = nouveau;
+      b.niveau = niveauDominant(d, BANDES_BATEAUX);
+      parNiveau[b.niveau]++;
+      const niveaux = niveauxVisibles(d, BANDES_BATEAUX);
+      if (niveaux.join() !== b.niveaux.join()) {
+        b.niveaux = niveaux;
         modifie = true;
       }
     }
@@ -904,11 +896,13 @@ export function creerSystemeBateaux() {
       attribuerPlaces();
       animer(dernierTemps);
     }
+    stats = { ...stats, lod0: parNiveau[0], lod1: parNiveau[1], lod2: parNiveau[2] };
     return modifie; // la scène recalcule alors la carte d'ombre
   }
 
   /** Bateaux qui bougent en projetant une ombre (LOD0 et LOD1 ; le LOD2 n'en projette pas). */
-  const ombresMobiles = () => stats.lod0 + stats.lod1;
+  // bateaux dessinés en LOD0 ou LOD1 (même en fondu) : leur ombre bouge avec eux
+  const ombresMobiles = () => instances.filter((b) => b.niveaux[0] < 2).length;
 
   return { groupe, poser, animer, mettreAJourLOD, ombresMobiles, statsLOD: () => ({ ...stats }) };
 }

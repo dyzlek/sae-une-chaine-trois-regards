@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-11 · S50 · O3 : LOD en fondu, rochers refaits et posés sur le volcan (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `fondu-lod.js` : arbres, bateaux et phares changent de niveau en fondu tramé sur une bande de distance, plus de saut visible au dézoom (vérifié image par image de 34 à 108 u).
+- `rochers.js` : 6 modèles (bloc, éboulis, dalle, aiguille, orgue de basalte, bombe volcanique incandescente), teinte selon le sol, posés selon la pente.
+- `decors.js` : rochers du volcan (flancs, arête, cratère au-dessus de la lave), 30 à 300 messages dont 9 dans le cratère.
+- Correctif : les teintes par instance (arbres, herbe, fleurs, rochers) sont créées avant la première compilation du shader.
+- Vérifié : `npm test` (281 réussis, 0 échec), rendu du volcan et planche de dézoom.
+- **Décisions :** `D-061`.
+
+---
+
 ### 2026-12-11 · S50 · O3 : ambiance vivante (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Herbe et fleurs (`vegetation.js`, `ambiance.js`) : ~2 400 touffes et ~480 bouquets à 300 messages, prairies fleuries sur la terre chaude, ondulation au vent dans le shader.

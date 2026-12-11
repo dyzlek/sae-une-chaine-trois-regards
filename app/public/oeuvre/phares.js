@@ -5,16 +5,15 @@
 // Chaque modèle fusionne ses pièces statiques en 1 seul InstancedMesh par niveau de LOD (zéro explosion de draw calls).
 
 import * as THREE from 'three';
+import { niveauxVisibles, niveauDominant, materiauFondu } from './fondu-lod.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp } from './alea.js';
 import { PLAFONDS, NOEUDS_VISUEL } from './decors.js';
 
 // Seuils avec hystérésis calibrés pour rendre les transitions quasi imperceptibles
 // (les micro-détails disparaissent uniquement quand ils deviennent sous-pixellaires)
-const SEUIL_0_VERS_1 = 58;
-const SEUIL_1_VERS_0 = 52;
-const SEUIL_1_VERS_2 = 108;
-const SEUIL_2_VERS_1 = 98;
+/** Bandes de fondu (distance caméra, u) : LOD0 ↔ LOD1 puis LOD1 ↔ LOD2 (fondu-lod.js). */
+export const BANDES_PHARES = { bande1: [48, 64], bande2: [94, 116] };
 
 /** Prépare une géométrie (non-indexée, sans UV, teintée par vertexColors) pour mergeGeometries. */
 function piece(geo, hex) {
@@ -538,23 +537,6 @@ function creerMatFaisceau() {
 
 // ==================== 3. GESTIONNAIRE DE PHARES AVEC LOD 3 NIVEAUX PAR DISTANCE ====================
 
-/** Calcule le nouveau niveau de LOD (0, 1 ou 2) avec hystérésis pour éviter le clignotement. */
-function niveauLODAvecHysteresis(dist, niveauActuel) {
-  if (niveauActuel === 0) {
-    if (dist > SEUIL_1_VERS_2) return 2;
-    if (dist > SEUIL_0_VERS_1) return 1;
-    return 0;
-  }
-  if (niveauActuel === 1) {
-    if (dist < SEUIL_1_VERS_0) return 0;
-    if (dist > SEUIL_1_VERS_2) return 2;
-    return 1;
-  }
-  // niveauActuel === 2 (ou initial)
-  if (dist < SEUIL_1_VERS_0) return 0;
-  if (dist < SEUIL_2_VERS_1) return 1;
-  return 2;
-}
 
 export function creerSystemePhares() {
   const groupe = new THREE.Group();
@@ -578,11 +560,12 @@ export function creerSystemePhares() {
     metalness: 0.2,
   });
 
+  const matsCorps = [0, 1, 2].map((n) => materiauFondu(matCorps, n, BANDES_PHARES));
   const defs = [construireModele1(), construireModele2(), construireModele3(), construireModele4()];
   const modeles = defs.map((def) => {
-    const lod0 = new THREE.InstancedMesh(def.lod0, matCorps, PLAFONDS.phares);
-    const lod1 = new THREE.InstancedMesh(def.lod1, matCorps, PLAFONDS.phares);
-    const lod2 = new THREE.InstancedMesh(def.lod2, matCorps, PLAFONDS.phares);
+    const lod0 = new THREE.InstancedMesh(def.lod0, matsCorps[0], PLAFONDS.phares);
+    const lod1 = new THREE.InstancedMesh(def.lod1, matsCorps[1], PLAFONDS.phares);
+    const lod2 = new THREE.InstancedMesh(def.lod2, matsCorps[2], PLAFONDS.phares);
     lod0.castShadow = true;
     lod0.receiveShadow = true;
     lod1.castShadow = true;
@@ -637,16 +620,13 @@ export function creerSystemePhares() {
         dummy.rotation.set(0, p.rot, 0);
         dummy.scale.setScalar(1.05);
         dummy.updateMatrix();
-        if (p.niveau === 0) {
-          m.lod0.setMatrixAt(c0++, dummy.matrix);
-          nb0++;
-        } else if (p.niveau === 1) {
-          m.lod1.setMatrixAt(c1++, dummy.matrix);
-          nb1++;
-        } else {
-          m.lod2.setMatrixAt(c2++, dummy.matrix);
-          nb2++;
-        }
+        // dans une bande de fondu, le phare est posé aux deux niveaux ; le shader partage les pixels
+        if (p.niveaux.includes(0)) m.lod0.setMatrixAt(c0++, dummy.matrix);
+        if (p.niveaux.includes(1)) m.lod1.setMatrixAt(c1++, dummy.matrix);
+        if (p.niveaux.includes(2)) m.lod2.setMatrixAt(c2++, dummy.matrix);
+        if (p.niveau === 0) nb0++;
+        else if (p.niveau === 1) nb1++;
+        else nb2++;
       }
       m.lod0.count = c0;
       m.lod1.count = c1;
@@ -676,9 +656,7 @@ export function creerSystemePhares() {
       const rot = p.rot ?? 0;
 
       const dist = cameraPos ? Math.hypot(cameraPos.x - wx, cameraPos.y - wy, cameraPos.z - wz) : 100;
-      const niveau = niveauLODAvecHysteresis(dist, 2);
-
-      instances.push({ x: wx, y: wy, z: wz, rot, modele, allume, niveau });
+      instances.push({ x: wx, y: wy, z: wz, rot, modele, allume, niveau: niveauDominant(dist, BANDES_PHARES), niveaux: niveauxVisibles(dist, BANDES_PHARES) });
 
       if (allume) {
         const yLan = wy + modeles[modele].yLanterne * 1.05;
@@ -727,9 +705,10 @@ export function creerSystemePhares() {
     for (let i = 0; i < instances.length; i++) {
       const p = instances[i];
       const d = Math.hypot(cameraPos.x - p.x, cameraPos.y - p.y, cameraPos.z - p.z);
-      const nouveau = niveauLODAvecHysteresis(d, p.niveau);
-      if (nouveau !== p.niveau) {
-        p.niveau = nouveau;
+      p.niveau = niveauDominant(d, BANDES_PHARES);
+      const niveaux = niveauxVisibles(d, BANDES_PHARES);
+      if (niveaux.join() !== p.niveaux.join()) {
+        p.niveaux = niveaux;
         modifie = true;
       }
     }
@@ -756,6 +735,10 @@ export function creerSystemePhares() {
     poser,
     mettreAJourLOD,
     animerFaisceaux,
-    statsLOD: () => ({ ...stats }),
+    statsLOD: () => {
+      const n = [0, 0, 0];
+      for (const p of instances) n[p.niveau]++;
+      return { ...stats, lod0: n[0], lod1: n[1], lod2: n[2] };
+    },
   };
 }

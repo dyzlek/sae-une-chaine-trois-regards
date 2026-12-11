@@ -1,4 +1,4 @@
-// Tests de O3 · arbres (app/public/oeuvre/arbres.js) : choix de l'essence, teinte, LOD avec hystérésis,
+// Tests de O3 · arbres (app/public/oeuvre/arbres.js) : choix de l'essence, teinte, bandes de fondu des LOD,
 // géométries des 4 essences × 3 niveaux, sans navigateur ni carte graphique.
 
 import { test } from 'node:test';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
-import { SEUILS_ARBRES, choisirEssence, teinteArbre, niveauLODArbre, construireArbre } from '../app/public/oeuvre/arbres.js';
+import { BANDES_ARBRES, choisirEssence, teinteArbre, construireArbre } from '../app/public/oeuvre/arbres.js';
 import { etatInitial } from '../app/public/oeuvre/terrain.js';
 import { genererBase } from '../app/public/oeuvre/bases-test.js';
 import { sculpter, ordreDeChaine } from '../app/public/oeuvre/sculpture.js';
@@ -41,18 +41,9 @@ test('Arbres · essence et teinte déterministes, essences selon l’altitude, l
   for (const t of arbres.map(teinteArbre)) for (const c of t) assert.ok(c > 0.8 && c < 1.15);
 });
 
-test('Arbres · LOD par distance avec hystérésis', () => {
-  const s = SEUILS_ARBRES;
-  assert.ok(s.versLOD0 < s.versLOD1 && s.versLOD1 < s.versLOD1depuis2 && s.versLOD1depuis2 < s.versLOD2);
-  assert.equal(niveauLODArbre(10, 2), 0);
-  assert.equal(niveauLODArbre(60, 2), 1);
-  assert.equal(niveauLODArbre(200, 0), 2);
-  const entre01 = (s.versLOD0 + s.versLOD1) / 2;
-  assert.equal(niveauLODArbre(entre01, 0), 0);
-  assert.equal(niveauLODArbre(entre01, 1), 1);
-  const entre12 = (s.versLOD1depuis2 + s.versLOD2) / 2;
-  assert.equal(niveauLODArbre(entre12, 1), 1);
-  assert.equal(niveauLODArbre(entre12, 2), 2);
+test('Arbres · bandes de fondu entre niveaux, dans l’ordre et sans chevauchement', () => {
+  const { bande1, bande2 } = BANDES_ARBRES;
+  assert.ok(bande1[0] < bande1[1] && bande1[1] < bande2[0] && bande2[0] < bande2[1]);
 });
 
 test('Arbres · 4 essences × 3 niveaux : triangles décroissants, même silhouette, pied au sol', () => {

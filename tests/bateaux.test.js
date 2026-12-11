@@ -1,4 +1,4 @@
-// Tests de O3 · bateaux (app/public/oeuvre/bateaux.js) : choix du modèle, LOD avec hystérésis,
+// Tests de O3 · bateaux (app/public/oeuvre/bateaux.js) : choix du modèle, bandes de fondu des LOD,
 // géométries des 4 modèles × 3 niveaux, sans navigateur ni carte graphique.
 
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import {
-  ECHELLE_BATEAU, SEUILS_BATEAUX, choisirModeleBateau, niveauLODBateau,
+  ECHELLE_BATEAU, BANDES_BATEAUX, choisirModeleBateau,
   construireBateau, construireGeometriesBateaux, mesurer,
 } from '../app/public/oeuvre/bateaux.js';
 import { etatInitial } from '../app/public/oeuvre/terrain.js';
@@ -43,19 +43,9 @@ test('Bateaux · le nœud donne le modèle, ~25 % de baliseurs, choix détermini
   assert.ok(baliseurs > 60 && baliseurs < 140, `baliseurs : ${baliseurs} / 400`);
 });
 
-test('Bateaux · LOD par distance avec hystérésis (pas de clignotement aux seuils)', () => {
-  const s = SEUILS_BATEAUX;
-  assert.ok(s.versLOD0 < s.versLOD1 && s.versLOD1depuis2 < s.versLOD2 && s.versLOD1 < s.versLOD1depuis2);
-  assert.equal(niveauLODBateau(10, 2), 0);
-  assert.equal(niveauLODBateau(60, 2), 1);
-  assert.equal(niveauLODBateau(200, 0), 2);
-  // dans la bande d'hystérésis, le niveau en cours est gardé
-  const entre01 = (s.versLOD0 + s.versLOD1) / 2;
-  assert.equal(niveauLODBateau(entre01, 0), 0);
-  assert.equal(niveauLODBateau(entre01, 1), 1);
-  const entre12 = (s.versLOD1depuis2 + s.versLOD2) / 2;
-  assert.equal(niveauLODBateau(entre12, 1), 1);
-  assert.equal(niveauLODBateau(entre12, 2), 2);
+test('Bateaux · bandes de fondu entre niveaux, dans l’ordre et sans chevauchement', () => {
+  const { bande1, bande2 } = BANDES_BATEAUX;
+  assert.ok(bande1[0] < bande1[1] && bande1[1] < bande2[0] && bande2[0] < bande2[1]);
 });
 
 test('Bateaux · 4 modèles × 3 niveaux : triangles décroissants, attributs fusionnables', () => {

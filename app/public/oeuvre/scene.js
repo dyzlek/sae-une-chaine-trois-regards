@@ -15,6 +15,7 @@ import { mulberry32, smoothstep, clamp } from './alea.js';
 import { PLAFONDS, NOEUDS_VISUEL, calculerDecors, trajetVoilier } from './decors.js';
 import { calculerVegetation } from './vegetation.js';
 import { creerAmbiance } from './ambiance.js';
+import { creerSystemeRochers } from './rochers.js';
 import { creerSystemePhares } from './phares.js';
 import { creerSystemeBateaux } from './bateaux.js';
 import { creerSystemeArbres } from './arbres.js';
@@ -430,28 +431,12 @@ function creerDecorsO3() {
   const ambiance = creerAmbiance();
   groupe.add(ambiance.groupe);
 
-  // 7. Rochers côtiers low-poly
-  const geoRocher = new THREE.IcosahedronGeometry(0.65, 0);
-  const rp = geoRocher.attributes.position;
-  const rRnd = mulberry32(0x4242);
-  for (let i = 0; i < rp.count; i++) {
-    const k = 0.78 + rRnd() * 0.44;
-    rp.setXYZ(i, rp.getX(i) * k, rp.getY(i) * (0.65 + rRnd() * 0.35), rp.getZ(i) * k);
-  }
-  geoRocher.computeVertexNormals();
-  const rochers = new THREE.InstancedMesh(
-    geoRocher,
-    new THREE.MeshStandardMaterial({ color: 0x767d87, flatShading: true, roughness: 0.9 }),
-    PLAFONDS.rochers,
-  );
-  rochers.castShadow = true;
-  rochers.receiveShadow = true;
-  rochers.count = 0;
-  groupe.add(rochers);
+  // 7. Rochers : 6 modèles (bloc, éboulis, dalle, aiguille, orgue de basalte, bombe volcanique), côtes et volcan
+  const rochers = creerSystemeRochers();
+  groupe.add(rochers.groupe);
 
   const tous = [
     fumee, baliseA, baliseB, baliseC,
-    rochers,
   ];
   for (const m of tous) m.frustumCulled = false;
 
@@ -765,7 +750,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   marquer([decors.fumee], 'Fumée');
   marquer([decors.baliseA, decors.baliseB, decors.baliseC], 'Balises');
   marquer([decors.arbres.groupe], 'Arbres');
-  marquer([decors.rochers], 'Rochers');
+  marquer([decors.rochers.groupe], 'Rochers');
   marquer([decors.phares.groupe], 'Phares');
   marquer([decors.bateaux.groupe], 'Bateaux');
   marquer([decors.ambiance.groupe], 'Herbe, fleurs, nuages, mouettes');
@@ -971,17 +956,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       nbMessages: messages.length,
     }, ECHELLE_MONDE, yTerrain);
 
-    // 5. Rochers côtiers
-    decors.rochers.count = d.rochers.length;
-    for (let i = 0; i < d.rochers.length; i++) {
-      const r = d.rochers[i];
-      dummy.position.set(r.x * ECHELLE_MONDE, yTerrain(r.x, r.z) - 0.06, r.z * ECHELLE_MONDE);
-      dummy.rotation.set(r.rot * 0.3, r.rot, r.rot * 0.2);
-      dummy.scale.set(r.echelle * 1.15, r.echelle * 0.75, r.echelle);
-      dummy.updateMatrix();
-      decors.rochers.setMatrixAt(i, dummy.matrix);
-    }
-    decors.rochers.instanceMatrix.needsUpdate = true;
+    // 5. Rochers des côtes, des crêtes et du volcan (flancs, arête, cratère), enfoncés et inclinés selon le sol
+    decors.rochers.poser(d.rochers, ECHELLE_MONDE, yTerrain);
 
     animerO3(mouvementReduit ? 0.35 : uniformes.uTemps.value);
   }

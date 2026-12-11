@@ -14,6 +14,16 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-061 · Fondu tramé entre niveaux de LOD, et rochers en 6 modèles posés aussi sur le volcan
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
+- **Contexte :** en dézoomant, on voyait les arbres, bateaux et phares changer de forme d'un coup au seuil de LOD. Les rochers étaient un seul icosaèdre gris, seulement sur les côtes : rien sur le volcan ni dans son cratère.
+- **Décision :**
+  - **Fondu (`fondu-lod.js`)** : chaque passage de niveau se fait sur une bande de distance (arbres 36–50 et 84–106 u, bateaux 38–52 et 80–100, phares 48–64 et 94–116). Dans la bande, l'objet est posé aux deux niveaux et chaque pixel n'en garde qu'un (tramage par bruit de gradient entrelacé, complémentaire d'un niveau à l'autre) ; la part du niveau suivant monte en douceur de 0 à 100 %. La distance est recalculée par le shader à chaque image : le fondu suit la caméra sans travail du CPU, qui ne remet à jour que les niveaux posés (marge de 1,5 u). Remplace l'hystérésis : plus besoin de seuil, donc plus de saut.
+  - **Rochers (`rochers.js`)** : 6 modèles low-poly (bloc, éboulis, dalle en strates, aiguille, orgue de basalte, bombe volcanique au cœur de lave qui perce entre les facettes), teinte selon le sol (gris de falaise → anthracite du volcan), enfoncés selon la pente et inclinés comme le terrain (inclinaison bornée à 0,35 rad pour les flancs raides).
+  - **Rochers du volcan (decors.js, enrichissement tiré en dernier, graine `0x20260303`)** : dès la première éruption, 8 + 2 par éruption (plafond 30) : un quart sur l'arête et dans le cratère au-dessus de la lave (bombes et blocs), le reste sur les flancs (bombes, orgues, éboulis). Les rochers des côtes gardent leurs positions (même suite de tirages) ; les aiguilles de crête ne vont plus sur le volcan.
+- **Pourquoi :** des transitions invisibles sans perte de détail (on garde les mêmes modèles et la même distance d'affichage) ; un volcan qui a l'air d'avoir éclaté.
+- **Écarté :** fondu par transparence (tri des objets et ombres fausses) ; morphing entre géométries (sommets différents d'un niveau à l'autre) ; reculer seulement les seuils (le saut reste visible, plus loin) ; LOD pour les rochers (≤ 170 triangles chacun, ~95 rochers au plus).
+
 ### D-060 · Ambiance vivante O3 : herbe et fleurs au vent, bateaux qui naviguent, nuages et mouettes
 - **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`), enrichissement « en plus » de la bible §6.5
 - **Contexte :** l'archipel restait figé et nu entre les arbres : pas d'herbe, pas de fleurs, des bateaux qui tanguaient sur place. Il fallait de la vie sans toucher aux règles de base (§6.1 à §6.4), sans hasard non reproductible et sans recalculer la carte d'ombre à chaque image (D-058).

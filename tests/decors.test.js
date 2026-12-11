@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { etatInitial } from '../app/public/oeuvre/terrain.js';
 import { genererBase } from '../app/public/oeuvre/bases-test.js';
 import { sculpter, ordreDeChaine } from '../app/public/oeuvre/sculpture.js';
-import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from '../app/public/oeuvre/decors.js';
+import { PLAFONDS, NOEUDS_VISUEL, MODELES_ROCHERS, calculerDecors } from '../app/public/oeuvre/decors.js';
 
 function decorsPour(n) {
   const msgs = genererBase(n);
@@ -50,5 +50,10 @@ test('O3 · plafonds stricts de la bible §6.4 à 10 et 300 messages', () => {
   assert.ok(d300.arbres.length > 30 && d300.arbres.length <= PLAFONDS.arbres);
   assert.ok(d300.phares.length >= 5 && d300.phares.length <= PLAFONDS.phares);
   assert.ok(d300.voiliers.length >= 5 && d300.voiliers.length <= PLAFONDS.voiliers);
-  assert.ok(d300.rochers.length <= PLAFONDS.rochers);
+  const cotiers = d300.rochers.filter((r) => !r.volcan);
+  const volcan = d300.rochers.filter((r) => r.volcan);
+  assert.ok(cotiers.length <= PLAFONDS.rochers);
+  assert.ok(volcan.length >= 10 && volcan.length <= PLAFONDS.rochersVolcan, 'rochers sur le volcan et dans son cratère');
+  assert.ok(volcan.some((r) => r.cratere) && volcan.some((r) => !r.cratere));
+  for (const r of d300.rochers) assert.ok(r.modele >= 0 && r.modele < MODELES_ROCHERS.length);
 });

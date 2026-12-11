@@ -219,6 +219,8 @@ export function creerAmbiance() {
     groupe.add(m);
   }
   herbes.receiveShadow = true;
+  // teintes par instance créées dès le départ : le shader est compilé avec elles
+  for (const m of [herbes, corolles]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   tiges.receiveShadow = true;
   corolles.receiveShadow = true;
   herbes.userData.detail = 'herbe';
