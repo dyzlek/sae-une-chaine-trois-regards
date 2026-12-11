@@ -14,6 +14,12 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-063 · Délai des appels aux pairs : une minuterie totale, connexion comprise
+- **Date :** 2026-12-10 · fusion de `main` dans `feat/o3-decors` le 2026-12-11 (numérotée D-056 sur `main`)
+**Contexte :** avec un pair absent sur Tailscale (`noeud-a` le 10/12), `GET /status` vers lui échouait en `ETIMEDOUT` après ~21 s : `req.setTimeout` ne mesure que l'inactivité d'une socket déjà ouverte, pas l'attente de connexion. La production attend tous les pairs avant de signer, donc la fenêtre de 2 à 15 s du créneau était toujours dépassée et `noeud-c` ne produisait plus aucun bloc.
+**Choix :** une minuterie `setTimeout` de `DELAI_MS` (3 s) qui détruit la requête, effacée à la fermeture de la requête.
+**Écarté :** retirer `noeud-a` de `PEERS` (ne règle rien quand un pair tombe en pleine journée) ; ne plus attendre tous les pairs avant de produire (change la règle de la spec 4.2, condition 4).
+
 ### D-062 · Console d'écriture en une barre : texte indicatif qui tourne, avertissement derrière ⓘ (essai, à valider avec Dylan)
 - **Date :** 2026-12-10 · essai (branche `essai/o2-archipel`), reprise sur `feat/o3-decors` le 2026-12-11 (numérotée D-057 sur `main`)
 - **Contexte :** la console de P2 (D-049) empilait la consigne, une sous-consigne de trois lignes, le champ, le bouton `INSCRIRE`, l'avertissement et le compteur. Elle prenait une grande part de l'écran au-dessus de l'île et restait jugée « trop imposante », même resserrée.

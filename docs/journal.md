@@ -13,28 +13,21 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-11 · S50 · `feat/o3-decors` mise à jour avec `main` (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Récupéré le commit de la console en une barre déjà poussé sur la branche, puis fusionné `main` (PR #82 délai des pairs, PR #83 console) dans `feat/o3-decors`.
+- Conflits seulement dans `docs/decisions.md` et `docs/journal.md`. Numéros en double entre `main` et la branche : ici, la console est `D-062` (D-057 sur `main`) et le délai des pairs `D-063` (D-056 sur `main`).
+- Vérifié : `npm test` (282 réussis, 0 échec).
+- **Décisions :** `D-063` (reprise de `main`).
+
+---
+
 ### 2026-12-11 · S50 · O3 : plus de rochers sur le volcan (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Rochers sur les flancs et dans le cratère retirés à la demande de Dylan (jugés laids) ; aucun rocher à moins de 3,4 u du foyer. Restent bloc, éboulis, dalle et aiguille sur les côtes et les crêtes.
 - Vérifié : `npm test` (281 réussis, 0 échec), rendu du volcan sans rocher.
 - **Décisions :** révision de `D-061`.
 
-
-### 2026-12-10 · S50 · Console d'écriture en une barre (Nicolas, avec Claude Code)
-**Aujourd'hui :**
-- **La console de P2 devient une barre en pilule** (ⓘ, champ, flèche) au lieu d'une carte de six éléments : `app/public/index.html`, `ecrire.js`, `style.css`.
-- **Texte du champ vide qui tourne :** question, exemples de la charte §1 et règles (« sans votre nom », « pour toujours »). Une forme longue et une forme courte par texte ; on garde la plus longue qui tient sur une ligne, mesurée dans la police réelle, jamais un texte coupé.
-- **Avertissement complet derrière ⓘ**, ouvert tout seul au premier clic dans le champ.
-- **Flèche d'envoi animée :** vers le haut quand le champ est vide, elle tourne vers la droite dès qu'il y a du texte (et revient s'il est effacé) ; au premier caractère, une pulsation douce (×1,2, 360 ms, `ease-in-out`), coupée si le système demande moins d'animations.
-- **Refus à la place du texte :** le message du nœud remplace le texte tapé dans la barre (ni pilule en dessous, ni ligne au-dessus) ; ⓘ devient un triangle d'alerte corail. Retour arrière ou Suppr font revenir le texte intact ; Entrée ne renvoie pas. Bogue corrigé ensuite : la barre restait trop haute au retour du texte (la hauteur du champ était mesurée pendant qu'il était étiré sous le message) ; elle reprend maintenant sa taille d'avant le refus. Deuxième bogue de la même retouche : placé dans la colonne du message, le champ gardait sa largeur par défaut (201 px au lieu de 448) et laissait un jour sous la ligne. Résultat : forme courte du texte sur ordinateur, barre vide trop haute, texte décalé de ⓘ et de la flèche. Le champ est maintenant un bloc pleine largeur, et un champ vide revient à une ligne. Vérifié au chargement, après un envoi réussi, après un refus et sur téléphone : barre de 50 px, les trois éléments centrés sur le même axe. Vérifié avec « le nœud ne répond pas » (envoi intercepté dans la page, rien n'est parti) et « trop long ».
-- **Pulsation de la flèche** seulement quand le champ passe de vide à rempli, plus à chaque caractère (vérifié : une fois pour « test », une de plus après avoir tout effacé).
-- **Vérifié dans le navigateur** (bureau et 375 × 812) : rotation du texte, formes courtes sur téléphone (toutes ≤ 210 px pour 224 px utiles), bulle, texte long sur 5 lignes avec compteur, barre centrée, rotation de la flèche aller et retour, aucune erreur. `npm test` : 238 réussis, 0 échec (nouveau test `indicationsQuiTiennent`).
-
-**Pas vérifié :** un vrai refus du nœud et la confirmation de détresse dans la nouvelle barre (refus simulés dans la page, aucun message envoyé, pour ne pas écrire sur la chaîne d'essai commune) ; la pulsation à l'œil (l'onglet de vérification tournait en arrière-plan : seule l'animation programmée a été contrôlée).
-**À décider avec Dylan :** l'écart à la charte §1 (avertissement derrière ⓘ au lieu d'une ligne visible).
-**Décisions :** `D-062` (D-057 sur `main`).
-
----
 
 ### 2026-12-11 · S50 · O3 : LOD en fondu, rochers refaits et posés sur le volcan (Dylan, avec Claude Code)
 **Aujourd'hui :**
@@ -64,6 +57,34 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - `app/public/apercu-arbres.html` : planche des 4 essences × 3 niveaux.
 - Vérifié : `npm test` (tous réussis, 0 échec), vue large (66 arbres en LOD2) et vue proche (23 en LOD0, 43 en LOD1), zéro erreur console.
 - **Décisions :** `D-059`.
+
+---
+
+### 2026-12-10 · S50 · Console d'écriture en une barre (Nicolas, avec Claude Code)
+**Aujourd'hui :**
+- **La console de P2 devient une barre en pilule** (ⓘ, champ, flèche) au lieu d'une carte de six éléments : `app/public/index.html`, `ecrire.js`, `style.css`.
+- **Texte du champ vide qui tourne :** question, exemples de la charte §1 et règles (« sans votre nom », « pour toujours »). Une forme longue et une forme courte par texte ; on garde la plus longue qui tient sur une ligne, mesurée dans la police réelle, jamais un texte coupé.
+- **Avertissement complet derrière ⓘ**, ouvert tout seul au premier clic dans le champ.
+- **Flèche d'envoi animée :** vers le haut quand le champ est vide, elle tourne vers la droite dès qu'il y a du texte (et revient s'il est effacé) ; au premier caractère, une pulsation douce (×1,2, 360 ms, `ease-in-out`), coupée si le système demande moins d'animations.
+- **Refus à la place du texte :** le message du nœud remplace le texte tapé dans la barre (ni pilule en dessous, ni ligne au-dessus) ; ⓘ devient un triangle d'alerte corail. Retour arrière ou Suppr font revenir le texte intact ; Entrée ne renvoie pas. Bogue corrigé ensuite : la barre restait trop haute au retour du texte (la hauteur du champ était mesurée pendant qu'il était étiré sous le message) ; elle reprend maintenant sa taille d'avant le refus. Deuxième bogue de la même retouche : placé dans la colonne du message, le champ gardait sa largeur par défaut (201 px au lieu de 448) et laissait un jour sous la ligne. Résultat : forme courte du texte sur ordinateur, barre vide trop haute, texte décalé de ⓘ et de la flèche. Le champ est maintenant un bloc pleine largeur, et un champ vide revient à une ligne. Vérifié au chargement, après un envoi réussi, après un refus et sur téléphone : barre de 50 px, les trois éléments centrés sur le même axe. Vérifié avec « le nœud ne répond pas » (envoi intercepté dans la page, rien n'est parti) et « trop long ».
+- **Pulsation de la flèche** seulement quand le champ passe de vide à rempli, plus à chaque caractère (vérifié : une fois pour « test », une de plus après avoir tout effacé).
+- **Vérifié dans le navigateur** (bureau et 375 × 812) : rotation du texte, formes courtes sur téléphone (toutes ≤ 210 px pour 224 px utiles), bulle, texte long sur 5 lignes avec compteur, barre centrée, rotation de la flèche aller et retour, aucune erreur. `npm test` : 238 réussis, 0 échec (nouveau test `indicationsQuiTiennent`).
+
+**Pas vérifié :** un vrai refus du nœud et la confirmation de détresse dans la nouvelle barre (refus simulés dans la page, aucun message envoyé, pour ne pas écrire sur la chaîne d'essai commune) ; la pulsation à l'œil (l'onglet de vérification tournait en arrière-plan : seule l'animation programmée a été contrôlée).
+**À décider avec Dylan :** l'écart à la charte §1 (avertissement derrière ⓘ au lieu d'une ligne visible).
+**Décisions :** `D-062` (D-057 sur `main`).
+
+---
+
+### 2026-12-10 · S50 · T3 à deux (noeud-a absent) : messages dans les deux sens, bloc 15 débloqué (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `noeud-a` absent toute la journée : essais à deux sur la chaîne d'essai avec `noeud-b` (même bloc zéro, même tête).
+- 3 messages de `noeud-c` (« Salut Maxens », « Salut Rahim », « Salut everyone ») dans le bloc 14 de `noeud-b` ; 3 messages de `noeud-b` reçus en file à 10:22.
+- **Bug trouvé :** `noeud-c` ne produisait plus. Un appel à un pair absent durait ~21 s au lieu de 3 s (le délai ne comptait pas l'attente de connexion), donc la fenêtre de production (2 à 15 s) était toujours dépassée. Corrigé dans `node/reseau.js` : délai total, connexion comprise. Bloc 15 produit à 10:27:45 (`eb9d41c5…`), accepté par `noeud-b`.
+- `npm test` : 256 réussis, 0 échec, 7 sautés, 1 todo (cas 17, 429 en S2).
+
+**Blocages :** pas de jonction à trois ni de chaîne réelle tant que `noeud-a` est absent.
+**Décisions :** `D-063` (D-056 sur `main`).
 
 ---
 
