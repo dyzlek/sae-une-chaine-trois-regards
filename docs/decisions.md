@@ -14,6 +14,17 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-060 · Ambiance vivante O3 : herbe et fleurs au vent, bateaux qui naviguent, nuages et mouettes
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`), enrichissement « en plus » de la bible §6.5
+- **Contexte :** l'archipel restait figé et nu entre les arbres : pas d'herbe, pas de fleurs, des bateaux qui tanguaient sur place. Il fallait de la vie sans toucher aux règles de base (§6.1 à §6.4), sans hasard non reproductible et sans recalculer la carte d'ombre à chaque image (D-058).
+- **Décision :**
+  - **Herbe et fleurs (`vegetation.js`, sans Three.js, testé dans Node)** : une grille de 150 × 150 cases (pas 0,24 u logique) avec 6 tirages Mulberry32 par case, toujours consommés (graine fixe, après tous les tirages de base). Herbe sur toute terre verte (hors plage, pente forte, volcan), plus dense où la terre est chaude ; **fleurs seulement sur la terre chaude (`warm ≥ 0,4`)**, en prairies (taches de bruit) d'une couleur chacune (coquelicot, bouton d'or, lavande, marguerite, bruyère) : elles montrent où sont tombés les messages joyeux. Plafonds 4 200 touffes et 900 bouquets.
+  - **Rendu (`ambiance.js`)** : 1 `InstancedMesh` par sorte ; touffe de 6 brins (18 triangles), bouquet de 3 fleurs (~50) ; teinte de l'herbe = celle du sol (mousse → prairie). **Le vent est dans le shader** (`onBeforeCompile` : poussée selon le carré de la hauteur, rafales qui traversent l'île), donc aucune matrice réécrite ; herbe et fleurs ne projettent pas d'ombre (elles la reçoivent).
+  - **Bateaux qui naviguent** : `trajetVoilier` (decors.js, sans tirage) donne à chaque bateau la plus grande boucle en eau libre (`h < −0,3`) autour de son ancrage, sinon un aller-retour le long de l'étendue d'eau la plus longue, sinon l'ancre ; chaque trajet reste dans un disque qui ne touche pas celui des voisins (pas de collision). `positionSurTrajet` (bateaux.js) : vitesse constante, cap dans le sens de la marche, gîte dans les virages, sillage d'écume en V qui s'efface.
+  - **Nuages et mouettes** : nuages low-poly en couronne au-dessus de la mer (6, plus jusqu'à 14 selon la part de messages tristes), qui dérivent lentement ; jusqu'à 12 mouettes qui tournent au-dessus des phares et des bateaux, battement d'ailes dans le shader. Rien sur l'océan vierge.
+- **Pourquoi :** une scène qui vit, lisible (les fleurs disent la joie, les nuages la tristesse), entièrement déterministe et peu coûteuse : ~240 k triangles par image en vue large à 300 messages (contre ~170 k), 36 appels de dessin, aucune ombre recalculée de plus pour le vent.
+- **Écarté :** herbe en texture ou en carte de billboards (casse le style low-poly à facettes) ; ombres de l'herbe et des nuages (carte d'ombre à recalculer à chaque image) ; trajets libres avec évitement dynamique (non déterministe d'une image à l'autre, plus lourd à tester).
+
 ### D-059 · Arbres O3 (`arbres.js`) : 4 essences low-poly à 3 niveaux de LOD, à la place des sapins à 3 cônes
 - **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
 - **Contexte :** les arbres étaient tous le même sapin (un tronc et deux cônes instanciés), pauvre à côté des phares et des bateaux détaillés. Il fallait des arbres plus beaux, sans changer leur placement ni la règle `joie` de la bible, et sans peser en vue large (jusqu'à 80 arbres, §6.4).

@@ -12,7 +12,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
-import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from './decors.js';
+import { PLAFONDS, NOEUDS_VISUEL, calculerDecors, trajetVoilier } from './decors.js';
+import { calculerVegetation } from './vegetation.js';
+import { creerAmbiance } from './ambiance.js';
 import { creerSystemePhares } from './phares.js';
 import { creerSystemeBateaux } from './bateaux.js';
 import { creerSystemeArbres } from './arbres.js';
@@ -424,6 +426,10 @@ function creerDecorsO3() {
   const bateaux = creerSystemeBateaux();
   groupe.add(bateaux.groupe);
 
+  // 6 bis. Ambiance vivante : herbe et fleurs au vent, nuages qui dérivent, mouettes (enrichissement §6.5)
+  const ambiance = creerAmbiance();
+  groupe.add(ambiance.groupe);
+
   // 7. Rochers côtiers low-poly
   const geoRocher = new THREE.IcosahedronGeometry(0.65, 0);
   const rp = geoRocher.attributes.position;
@@ -455,6 +461,7 @@ function creerDecorsO3() {
     arbres,
     phares,
     bateaux,
+    ambiance,
     rochers,
   };
 }
@@ -761,6 +768,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   marquer([decors.rochers], 'Rochers');
   marquer([decors.phares.groupe], 'Phares');
   marquer([decors.bateaux.groupe], 'Bateaux');
+  marquer([decors.ambiance.groupe], 'Herbe, fleurs, nuages, mouettes');
   const perf = { triangles: 0, appels: 0, fps: 0, msImage: 0, images: 0, depuis: performance.now(), ombresImage: 0, ombresParSeconde: 0 };
 
   // ---------- Dessiner un état du terrain + transition douce T4 (1,5 s) ----------
@@ -902,7 +910,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     return res;
   }
 
-  function placerDecorsO3(etat, d, terrasses) {
+  function placerDecorsO3(etat, d, terrasses, messages = []) {
     const foyer = etat.foyerVolcan ?? null;
     if (foyer && foyer.eruptions >= 1) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
@@ -948,7 +956,20 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.phares.poser(d.phares, ECHELLE_MONDE, yTerrain, camera.position);
 
     // 4. Bateaux : modèle selon le nœud (~25 % de baliseurs), LOD selon la distance, tangage dans animerO3
-    decors.bateaux.poser(d.voiliers, ECHELLE_MONDE, camera.position);
+    // (chacun suit son trajet : boucle ou aller-retour en eau libre, sinon il reste à l'ancre)
+    const trajets = d.voiliers.map((_, i) => trajetVoilier(etat, d.voiliers, i));
+    decors.bateaux.poser(d.voiliers, ECHELLE_MONDE, camera.position, trajets);
+
+    // 4 bis. Herbe et fleurs (terre chaude = prairies fleuries), nuages, mouettes au-dessus des phares et bateaux
+    const vegetation = calculerVegetation(etat);
+    const avecValeurs = messages.filter((m) => m?.values);
+    decors.ambiance.poser({
+      ...vegetation,
+      eviter: d.phares,
+      reperes: [...d.phares, ...d.voiliers],
+      tristesse: avecValeurs.length ? avecValeurs.filter((m) => m.values.emotion === 'tristesse').length / avecValeurs.length : 0,
+      nbMessages: messages.length,
+    }, ECHELLE_MONDE, yTerrain);
 
     // 5. Rochers côtiers
     decors.rochers.count = d.rochers.length;
@@ -1003,6 +1024,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.phares.animerFaisceaux(temps);
 
     decors.bateaux.animer(temps);
+    decors.ambiance.animer(temps);
   }
 
   function poser(t) {
@@ -1092,7 +1114,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       poser(1);
     }
 
-    placerDecorsO3(etat, decorsCalcules, terrasses);
+    placerDecorsO3(etat, decorsCalcules, terrasses, messages);
     demanderOmbre();
   }
 
@@ -1200,6 +1222,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     statsLOD: () => decors.phares.statsLOD(),
     statsLODBateaux: () => decors.bateaux.statsLOD(),
     statsLODArbres: () => decors.arbres.statsLOD(),
+    statsAmbiance: () => decors.ambiance.stats(),
     statsRendu,
     /**
      * Banc d'essai pour /admin : dessine `n` images d'affilée puis attend la fin du travail de la

@@ -13,6 +13,16 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-11 · S50 · O3 : ambiance vivante (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Herbe et fleurs (`vegetation.js`, `ambiance.js`) : ~2 400 touffes et ~480 bouquets à 300 messages, prairies fleuries sur la terre chaude, ondulation au vent dans le shader.
+- Les bateaux naviguent : boucle ou aller-retour en eau libre (`trajetVoilier`), cap et gîte suivant la route, sillage d'écume ; 9 bateaux sur 12 en route à 300 messages.
+- Nuages low-poly (plus nombreux si les messages sont tristes) et mouettes au-dessus des phares et des bateaux.
+- Vérifié : `npm test` (275 réussis, 0 échec), rendu de près (prairie, bateau) et vue large, ~240 k triangles par image, zéro erreur console.
+- **Décisions :** `D-060`.
+
+---
+
 ### 2026-12-11 · S50 · O3 : 4 essences d'arbres avec LOD (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Tout le travail d'hier (bateaux, compteur de rendu, terrain 256, ombre à la demande) commité et poussé sur `feat/o3-decors` (`c686c16`).

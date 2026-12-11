@@ -27,8 +27,8 @@ export const NOEUDS_VISUEL = {
   'noeud-c': { couleur: '#A78BFA', forme: 'losange' }, // Violet · octaèdre
 };
 
-/** Échantillonnage bilinéaire C1 de l'état logique `48 × 48`. */
-function echantillonner(etat, lx, lz) {
+/** Échantillonnage bilinéaire C1 de l'état logique `48 × 48` (aussi utilisé par vegetation.js). */
+export function echantillonner(etat, lx, lz) {
   const maxIdx = COTE - 1;
   const fx = clamp(((lx + TAILLE / 2) / TAILLE) * maxIdx, 0, maxIdx - 1e-6);
   const fz = clamp(((lz + TAILLE / 2) / TAILLE) * maxIdx, 0, maxIdx - 1e-6);
@@ -51,14 +51,14 @@ function echantillonner(etat, lx, lz) {
   };
 }
 
-function pente(etat, lx, lz) {
+export function pente(etat, lx, lz) {
   const e = 0.42;
   const hx = (echantillonner(etat, lx + e, lz).h - echantillonner(etat, lx - e, lz).h) / (2 * e);
   const hz = (echantillonner(etat, lx, lz + e).h - echantillonner(etat, lx, lz - e).h) / (2 * e);
   return Math.hypot(hx, hz);
 }
 
-function facteurPlage(lx, lz, p) {
+export function facteurPlage(lx, lz, p) {
   const exposition = fbm(0.15 * lx + 5.3, 0.15 * lz - 2.9);
   const zoneSable = smoothstep(-0.06, 0.1, exposition);
   const nonFalaise = smoothstep(1.15, 0.65, p);
@@ -214,4 +214,57 @@ export function calculerDecors(etat, messages) {
   }
 
   return { balises, arbres, phares, voiliers, rochers };
+}
+
+/**
+ * Trajet d'un voilier (O3, enrichissement sans tirage), autour de son point d'ancrage :
+ * - `cercle` : la plus grande boucle (rayon 2,2 à 0,8) dont tous les points restent en eau libre ;
+ * - sinon `navette` : un aller-retour (deux lignes et deux virages de rayon `w`) le long de l'étendue
+ *   d'eau la plus longue autour du bateau (demi-longueur `a` de 2,4 à 0,7, 12 directions essayées) ;
+ * - sinon `ancre` : le bateau reste à l'ancre et tangue sur place.
+ * Tout le trajet reste à mi-distance au plus des autres voiliers (pas de collision), dans le monde
+ * (|x|, |z| ≤ 17,5) et en eau libre (h < −0,3). Sens et départ viennent de la phase et du cap déjà tirés.
+ */
+export function trajetVoilier(etat, voiliers, i) {
+  const v = voiliers[i];
+  // chaque trajet reste dans un disque de rayon `rLim` autour de son ancrage : deux disques voisins ne se touchent pas
+  let rLim = Infinity;
+  for (let k = 0; k < voiliers.length; k++) {
+    if (k !== i) rLim = Math.min(rLim, Math.hypot(v.x - voiliers[k].x, v.z - voiliers[k].z) / 2 - 0.4);
+  }
+  const rMax = Math.min(2.2, rLim);
+  const sens = v.phase > Math.PI ? 1 : -1;
+  const libre = (x, z) => Math.abs(x) <= 17.5 && Math.abs(z) <= 17.5 && echantillonner(etat, x, z).h < -0.3;
+
+  for (let r = rMax; r >= 0.8; r -= 0.1) {
+    let ok = true;
+    for (let k = 0; k < 24 && ok; k++) {
+      const t = (k / 24) * Math.PI * 2;
+      ok = libre(v.x + Math.cos(t) * r, v.z + Math.sin(t) * r);
+    }
+    if (ok) return { forme: 'cercle', cx: v.x, cz: v.z, r: Math.round(r * 100) / 100, sens, depart: v.cap };
+  }
+
+  const w = 0.32;
+  let meilleur = null;
+  for (let d = 0; d < 12; d++) {
+    const angle = (d / 12) * Math.PI + v.cap; // 12 directions (une ligne = deux sens)
+    const ux = Math.cos(angle);
+    const uz = Math.sin(angle);
+    for (let a = Math.min(2.4, Math.sqrt(Math.max(0, rLim * rLim - w * w)) - w); a >= 0.7; a -= 0.1) {
+      if (meilleur && a <= meilleur.a) break;
+      let ok = true;
+      for (let k = 0; k <= 16 && ok; k++) {
+        const t = -a - w + ((2 * (a + w)) * k) / 16;
+        for (const cote of [-w, 0, w]) {
+          if (!libre(v.x + ux * t - uz * cote, v.z + uz * t + ux * cote)) { ok = false; break; }
+        }
+      }
+      if (ok) {
+        meilleur = { forme: 'navette', cx: v.x, cz: v.z, a: Math.round(a * 100) / 100, w, angle, sens, depart: v.cap };
+        break;
+      }
+    }
+  }
+  return meilleur ?? { forme: 'ancre', cx: v.x, cz: v.z, sens, depart: v.cap };
 }
