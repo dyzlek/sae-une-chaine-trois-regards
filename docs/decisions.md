@@ -14,6 +14,29 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-065 · Village, port et hameaux (O3) : ils grandissent avec la chaîne et restent en place
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** Dylan veut « un petit port, des maisons… réaliste et joli ». L'île est vivante (arbres, herbe, bateaux), mais personne n'y habite.
+- **Décision (`village.js` sans Three.js et testé dans Node, `maisons.js` et `port.js` pour le rendu) :**
+  - **Le village grandit avec la chaîne.** Au 12e message, un port s'ouvre ; puis une maison tous les 8 messages (36 au plus) ; un moulin au 60e message, une chapelle au 90e ; à partir de la 9e maison, une sur trois va dans un hameau d'une autre île (4 hameaux, 4 maisons chacun, avec leur ponton et leur barque). Le ponton de bois devient une digue de pierre au 40e message. Les **volets** de chaque maison prennent la couleur du nœud du message qui l'a « bâtie » (le 12e, le 20e, le 28e…) : les trois regards se lisent jusque dans le village.
+  - **Site du port** : la meilleure anse de l'archipel. Il faut une plage (le rendu y garde le sol plat jusqu'à l'eau, donc pas de falaise entre le village et son quai), de l'eau profonde devant, une passe vers le large, de l'abri (terre autour de l'eau du port) et du terrain doux pour bâtir derrière, loin du volcan. Un phare non loin et une vue de face depuis la caméra de départ ajoutent des points.
+  - **Stabilité.** Le site est choisi sur l'île telle qu'elle était au 12e message. Il est gardé tant qu'il reste un abri valable à moins de 1,6 u, avec des exigences plus souples une fois le port fondé. Sinon, on prend le site de l'étape suivante encore valable (tous les 24 messages). Les maisons occupent les nœuds d'une **trame en quinconce fixe**, alignée sur le rivage de la fondation : si une place devient impossible, seule sa maison change de place. La chapelle et le moulin ont leur place réservée dès le début. Mesuré sur la simulation 12 → 300 messages : le port change d'île une seule fois (au 65e message) ; ensuite, une à quatre maisons bougent à moins de 1 message sur 10.
+  - **Rendu.**
+    - 4 maisons : pêcheur, à étage, longère, toit en croupe. S'y ajoutent la chapelle à clocher et le moulin aux ailes qui tournent. Chaque bâtiment a 3 niveaux de LOD en fondu tramé (`fondu-lod.js`), avec 1 InstancedMesh par modèle et par niveau.
+    - Les couleurs de mur, de toit et de volets sont des attributs d'instance (part de chaque face dans `aPart`), selon le biome : ardoise et granit au nord, terre cuite et ocres au sud.
+    - Les vitres s'allument le soir (`reglerCiel`). Les cheminées fument.
+    - Sur la place : un puits. La digue a des blocs, un parapet, des enrochements, un feu vert et un lampadaire ; le ponton est sur pieux. Les barques peintes dansent sur la houle. Il y a aussi des caisses, des tonneaux, des casiers et des filets.
+    - Les chemins de terre (arbre couvrant minimal) et les pavés de la place sont peints dans les couleurs du sol. Le sol est aplani en terrasses sous chaque bâtiment.
+    - On dégage arbres, rochers, herbes et fleurs des maisons et des chemins. Les voiliers contournent digues et pontons (`obstacles` de `trajetVoilier`).
+  - **Coût** à 300 messages : environ 20 000 triangles et 12 appels de dessin de plus (264 000 triangles et 53 appels). Le calcul du village prend 60 à 90 ms la première fois (sculpture des étapes de fondation, mise en cache), puis moins de 10 ms par message.
+- **Pourquoi :** un village donne l'échelle et la vie de l'archipel. Le faire croître message après message garde la lecture « la chaîne bâtit le monde ». Les volets aux couleurs des nœuds prolongent le double encodage de la bible §3.2 sans ajouter de signe.
+- **Écarté :**
+  - Maisons posées au hasard sur toute l'île, ou une par message : ce serait illisible et ne ferait pas village.
+  - Choisir le site « le meilleur du moment » : il sautait d'une île à l'autre 21 fois en 300 messages.
+  - Choix glouton des emplacements : une place perdue décalait toutes les maisons suivantes.
+  - Port au pied d'une falaise, sans accès au village : refusé après les premières captures.
+  - Rues en maillage : elles flotteraient sur le terrain à facettes, d'où les chemins peints dans les couleurs du sol.
+
 ### D-064 · Navigation réaliste des bateaux et sillage qui suit leur trace (remplace les trajets et le sillage de D-060)
 - **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
 - **Contexte :** les bateaux tournaient en rond à vitesse constante ou faisaient des allers-retours avec des demi-tours sur place ; le sillage était un V rigide collé à la coque, qui pivotait d'un bloc dans les virages ; les bateaux tanguaient sans suivre la houle de la mer.

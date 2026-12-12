@@ -153,6 +153,12 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
       const [sa, fe, bo, pi] = a.parEssence;
       elStatLod.textContent += ` · LOD arbres : ${a.total} (LOD0 ${a.lod0} · LOD1 ${a.lod1} · LOD2 ${a.lod2} · ${sa} sapins, ${fe} feuillus, ${bo} bouleaux, ${pi} pins)`;
     }
+    if (scene.statsVillage) {
+      const v = scene.statsVillage();
+      elStatLod.textContent += v.total
+        ? ` · Village : ${v.maisons} maisons${v.chapelle ? ', chapelle' : ''}${v.moulin ? ', moulin' : ''}, ${v.barques} barques (LOD0 ${v.lod0} · LOD1 ${v.lod1} · LOD2 ${v.lod2})`
+        : ' · Village : pas encore (12 messages)';
+    }
   }
   setInterval(majStatLOD, 250);
 

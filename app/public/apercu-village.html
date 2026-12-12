@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu · maisons, chapelle et moulin O3 et leurs LOD</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f2d9c4; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  .legende { position: fixed; inset: 0; pointer-events: none; color: #2a3342; font-size: 13px; }
+  .colonnes { position: absolute; top: 10px; left: 90px; right: 0; display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; }
+  .colonnes b { display: block; font-size: 14px; }
+  .lignes { position: absolute; top: 0; bottom: 0; left: 12px; display: grid; grid-template-rows: repeat(3, 1fr); padding-top: 50px; }
+  .lignes div { display: flex; align-items: center; font-weight: 600; }
+  body.nuit { background: #1e2a47; }
+  body.nuit .legende { color: #e8ecf5; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<div class="legende">
+  <div class="colonnes">
+    <div><b>Maison de pêcheur</b>front de mer</div>
+    <div><b>Maison à étage</b>village</div>
+    <div><b>Longère</b>hameaux</div>
+    <div><b>Toit en croupe</b>village, hameaux</div>
+    <div><b>Chapelle</b>90e message</div>
+    <div><b>Moulin</b>60e message</div>
+  </div>
+  <div class="lignes"><div id="l0">LOD0</div><div id="l1">LOD1</div><div id="l2">LOD2</div></div>
+</div>
+<script type="module">
+// Aperçu des bâtiments de app/public/oeuvre/maisons.js et des barques de port.js (outil de travail, pas une page de l'œuvre).
+// 6 modèles (colonnes) × 3 niveaux de LOD (lignes). ?style=0|1|2 : nord (ardoise), entre-deux, sud (tuiles) ;
+// ?noeud=noeud-a|noeud-b|noeud-c : couleur des volets ; ?nuit=1 : fenêtres allumées.
+import * as THREE from 'three';
+import { construireMaison, couleursMaison, materiauMaisons, attributsMaison, ecrireMaison, construireAilesMoulin, MOYEU_MOULIN } from '/oeuvre/maisons.js';
+import { geometrieBarque } from '/oeuvre/port.js';
+
+const params = new URLSearchParams(location.search);
+const style = Number(params.get('style') ?? 1);
+const noeud = params.get('noeud') ?? 'noeud-a';
+const nuit = params.get('nuit') === '1';
+if (nuit) document.body.classList.add('nuit');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = nuit ? 0.75 : 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(nuit ? 0x1e2a47 : 0xf2d9c4);
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
+scene.add(new THREE.HemisphereLight(nuit ? 0x6c7fb8 : 0xfff1dd, 0x3b5a73, nuit ? 0.45 : 1.25));
+const soleil = new THREE.DirectionalLight(nuit ? 0x9db4ff : 0xffe2b8, nuit ? 0.45 : 2.3);
+soleil.position.set(6, 12, 8);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(2048, 2048);
+Object.assign(soleil.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14 });
+scene.add(soleil);
+
+const mat = materiauMaisons({ value: nuit ? 1 : 0 });
+const matSimple = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide });
+const triangles = [];
+for (let n = 0; n < 3; n++) {
+  const y = (1 - n) * 3.4;
+  const sol = new THREE.Mesh(new THREE.BoxGeometry(17, 0.04, 2.6), new THREE.MeshStandardMaterial({ color: 0x6fa04a, roughness: 0.9 }));
+  sol.position.set(0.3, y - 0.02, 0);
+  sol.receiveShadow = true;
+  scene.add(sol);
+  for (let k = 0; k < 6; k++) {
+    const { geo } = construireMaison(k, n);
+    triangles.push({ k, n, t: geo.attributes.position.count / 3 });
+    attributsMaison(geo, 1);
+    const couleurs = k === 4 ? { mur: 0xeee8da, toit: 0x3e4652, volet: 0x6a4529 }
+      : k === 5 ? { mur: 0xf2eee4, toit: 0x6b5038, volet: 0x6a4529 }
+        : couleursMaison({ style, noeud, teinte: 0.15 + k * 0.21 });
+    ecrireMaison(geo, 0, couleurs, 0.9);
+    const m = new THREE.InstancedMesh(geo, mat, 1);
+    m.setMatrixAt(0, new THREE.Matrix4().makeRotationY(-0.45).setPosition(-6.2 + k * 2.6, y, 0));
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+    if (k === 5) {
+      const ailes = new THREE.Mesh(construireAilesMoulin(), matSimple);
+      const a = -0.45;
+      ailes.position.set(-6.2 + k * 2.6 + Math.sin(a) * (MOYEU_MOULIN[2] + 0.05), y + MOYEU_MOULIN[1], Math.cos(a) * (MOYEU_MOULIN[2] + 0.05));
+      ailes.rotation.set(0, a, 0.3, 'YXZ');
+      ailes.castShadow = true;
+      scene.add(ailes);
+    }
+  }
+}
+// barques (coque peinte, intérieur), devant la rangée du LOD2
+[0x2f6fa8, 0xc0432f, 0xf2efe8].forEach((c, i) => {
+  const ext = geometrieBarque(true);
+  const col = ext.attributes.color;
+  for (let v = 0; v < col.count; v++) col.setXYZ(v, ...new THREE.Color(c).toArray());
+  for (const g of [ext, geometrieBarque(false)]) {
+    const m = new THREE.Mesh(g, matSimple);
+    m.position.set(5.6 + i * 0.5, -3.4 + 0.05, 1.0);
+    m.rotation.y = 0.6;
+    scene.add(m);
+  }
+});
+camera.position.set(0.3, 1.2, 25);
+camera.lookAt(0.3, 1.0, 0);
+for (let n = 0; n < 3; n++) {
+  document.getElementById('l' + n).textContent = `LOD${n} · ${triangles.filter((e) => e.n === n).map((e) => e.t).join(' / ')} tri.`;
+}
+function rendre() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}
+rendre();
+addEventListener('resize', rendre);
+window.apercu = { triangles, renderer, scene, camera };
+</script>
+</body>
+</html>

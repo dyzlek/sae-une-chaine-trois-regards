@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-12 · S50 · O3 : un village, son port et ses hameaux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `village.js` : un port au 12e message sur la meilleure anse à plage, puis une maison tous les 8 messages (36 au plus), un moulin au 60e message, une chapelle au 90e et des hameaux sur d'autres îles ; volets à la couleur du nœud du message qui a bâti la maison ; chemins de terre et place pavée.
+- Stabilité : site choisi à la fondation et gardé, maisons sur une trame fixe. Le port ne change d'île qu'une fois de 12 à 300 messages.
+- `maisons.js` (4 maisons, chapelle, moulin, 3 LOD en fondu, fenêtres allumées la nuit, fumée des cheminées) et `port.js` (digue, feu, ponton, barques sur la houle, abords du quai). Planche : `/apercu-village.html`.
+- Les voiliers contournent digues et pontons ; arbres, rochers et herbe dégagés des maisons et des chemins.
+- Vérifié : `npm test` (294 réussis, 0 échec), captures de jour, de nuit, des hameaux et de la croissance du village (70, 120, 200, 300 messages).
+- **Décisions :** `D-065`.
+
+---
+
 ### 2026-12-11 · S50 · O3 : bateaux qui naviguent pour de vrai, sillage qui suit la trace (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - `navigation.js` : boucles douces (ellipses, pistes pour les chenaux) en eau libre, vitesse plus lente dans les virages, bateaux à l'ancre qui évitent au vent ; 9 bateaux sur 12 en route à 300 messages.

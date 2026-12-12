@@ -9,6 +9,15 @@
 
 import { echantillonner } from './decors.js';
 
+/** Distance d'un point au segment [A ; B] (même calcul que village.js, sans l'importer : pas de cycle). */
+function distanceSegment(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const l2 = vx * vx + vz * vz;
+  const t = l2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * vx + (pz - az) * vz) / l2)) : 0;
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+
 /** Vitesse de croisière en ligne droite, en unités logiques par seconde (~0,85 u/s dans le monde). */
 export const VITESSE_BATEAU = 0.25;
 /** Plus petit rayon de virage admis (unités logiques ; ~2 longueurs de bateau dans le monde). */
@@ -76,8 +85,9 @@ function pointBoucle(f, th) {
  *   moins 0,4 : deux trajets ne se croisent jamais) ;
  * - sinon `ancre` : le bateau reste à l'ancre.
  * Sens et départ viennent de la phase et du cap déjà tirés dans decors.js.
+ * `obstacles` : segments à contourner ({a, b, r}, digues et pontons des ports : obstaclesPort de village.js).
  */
-export function trajetVoilier(etat, voiliers, i) {
+export function trajetVoilier(etat, voiliers, i, obstacles = []) {
   const v = voiliers[i];
   let rLim = 2.6;
   for (let k = 0; k < voiliers.length; k++) {
@@ -93,7 +103,8 @@ export function trajetVoilier(etat, voiliers, i) {
     for (let ix = 0; ix < n; ix++) {
       const x = v.x - R + ix * PAS;
       const z = v.z - R + iz * PAS;
-      eau[iz * n + ix] = Math.abs(x) <= 17.5 && Math.abs(z) <= 17.5 && echantillonner(etat, x, z).h < -0.3 ? 1 : 0;
+      eau[iz * n + ix] = Math.abs(x) <= 17.5 && Math.abs(z) <= 17.5 && echantillonner(etat, x, z).h < -0.3
+        && !obstacles.some((o) => distanceSegment(x, z, o.a[0], o.a[1], o.b[0], o.b[1]) < o.r) ? 1 : 0;
     }
   }
   // même bateau, même eau autour de lui → même trajet : la recherche n'est refaite que si l'eau a changé

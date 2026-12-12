@@ -240,7 +240,8 @@ export function creerAmbiance() {
   /**
    * Pose l'herbe, les fleurs, les nuages et les mouettes.
    * @param v.herbes, v.fleurs  calculerVegetation (coordonnées logiques)
-   * @param v.reperes  points au-dessus desquels tournent les mouettes ({x, z} logiques : phares, bateaux)
+   * @param v.filtre   (x, z) → vrai pour ne rien poser là (maisons, place et chemins du village)
+   * @param v.reperes  points au-dessus desquels tournent les mouettes ({x, z} logiques : phares, bateaux, port)
    * @param v.tristesse part des messages tristes (0 à 1) : plus de nuages
    * @param v.nbMessages  aucun nuage ni mouette sur l'océan vierge
    */
@@ -249,6 +250,7 @@ export function creerAmbiance() {
     let k = 0;
     for (const h of v.herbes) {
       if (eviter.some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 0.75)) continue;
+      if (v.filtre?.(h.x, h.z)) continue; // maisons, place et chemins du village
       dummy.position.set(h.x * echelleMonde, yTerrain(h.x, h.z) - 0.03, h.z * echelleMonde);
       dummy.rotation.set(0, h.rot, 0);
       dummy.scale.set(h.echelle, h.echelle * (0.85 + h.chaleur * 0.35), h.echelle);
@@ -261,6 +263,7 @@ export function creerAmbiance() {
     k = 0;
     for (const f of v.fleurs) {
       if (eviter.some((p) => Math.hypot(p.x - f.x, p.z - f.z) < 0.75)) continue;
+      if (v.filtre?.(f.x, f.z)) continue;
       dummy.position.set(f.x * echelleMonde, yTerrain(f.x, f.z) - 0.02, f.z * echelleMonde);
       dummy.rotation.set(0, f.rot, 0);
       dummy.scale.setScalar(f.echelle);
