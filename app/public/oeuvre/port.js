@@ -1,6 +1,6 @@
 // O3 · Ports du village (village.js) : digue de pierre à blocs avec parapet, enrochements, musoir et feu
 // vert, lampadaires et bittes d'amarrage ; ponton de bois sur pieux ; barques peintes amarrées qui dansent
-// sur la houle ; puits sur la place, caisses, tonneaux, casiers et filets qui sèchent près du quai.
+// sur la houle ; caisses, tonneaux, casiers et filets qui sèchent près du quai.
 // Les ouvrages sont fusionnés en un seul maillage (reconstruit quand le village change), les feux en un
 // second, sans éclairage, qui s'illumine le soir ; les barques sont instanciées (coque peinte + intérieur).
 
@@ -238,22 +238,9 @@ function ponton(p, R, E, pieces) {
   for (let d = d0 + 0.15; d <= d1 + 0.01; d += 0.7) pieces.push(boiteAxe(R, 0.07, larg + 0.08, 0.06, Math.min(d, d1 - 0.05), c, Y_PONTON - 0.07, BOIS_SOMBRE));
 }
 
-/** Abords du port : puits sur la place ; caisses, tonneaux, casiers et filets près de la racine de la digue. */
+/** Abords du port : caisses, tonneaux, casiers et filets près de la racine de la digue. */
 function abords(village, p, R, E, yTerrain, pieces) {
-  for (const pl of village.places) {
-    const x = pl.x * E;
-    const z = pl.z * E;
-    const y = yTerrain(pl.x, pl.z);
-    pieces.push(cylindreEn(0.22, 0.24, 0.32, 10, x, y + 0.12, z, PIERRES[0], 0.06));
-    pieces.push(cylindreEn(0.17, 0.17, 0.02, 10, x, y + 0.27, z, 0x1f3242));
-    for (const s of [-1, 1]) pieces.push(piece(new THREE.BoxGeometry(0.04, 0.5, 0.04).translate(x + s * 0.2, y + 0.5, z), BOIS_SOMBRE));
-    pieces.push(piece(new THREE.BoxGeometry(0.46, 0.03, 0.03).translate(x, y + 0.66, z), BOIS_SOMBRE));
-    const toit = new THREE.ConeGeometry(0.34, 0.22, 4);
-    toit.rotateY(Math.PI / 4);
-    toit.scale(1, 1, 0.75);
-    toit.translate(x, y + 0.82, z);
-    pieces.push(piece(toit, 0x6b4a34, 0.05, 2));
-  }
+  // (le puits ou la fontaine de la place sont posés par cultures.js, D-068 : l'ancien puits faisait doublon)
   // près de la racine de la digue, côté ponton
   const L = (lx, lz) => yTerrain(lx / E, lz / E);
   const objets = [

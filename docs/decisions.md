@@ -14,6 +14,41 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-068 · Plus rien ne se chevauche, bêtes redessinées, mouvements au pas (O3)
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan sur D-067, captures à l'appui : « pourquoi il y a un champ de cailloux ? », « les animaux sont moches et les animations pas ouf », « des problèmes de superposition et des trucs pas logiques ». Ses captures montraient un champ de lavande rempli de touffes grises, d'herbe et de lupins, et un arbre planté contre un phare.
+- **Décision :**
+  - **Champ de cailloux, deux causes.** Le coussin gris-vert des pieds de lavande se lisait comme un rocher : chaque pied devient un dôme vert sauge coiffé de violet et hérissé d'épis. Les pieds se touchent le long du rang. Et le filtre de l'herbe et des fleurs sauvages demandait une distance négative au champ, alors qu'elle vaut 0 dedans : il ne retirait rien. `filtreVegetation` (campagne.js) le remplace ; il est testé.
+  - **Rien ne se chevauche**, vérifié par `tests/outils-chevauchements.js` de 30 à 300 messages :
+    - `filtrerDecors` retire les arbres et rochers contre un phare (rayon du phare + houppier), en plus de ceux sous une maison, sur un chemin, le port ou un champ ;
+    - les champs évitent les chemins, les phares et les balises ;
+    - les fleurs de jardin évitent champs et chemins ;
+    - les étals restent hors des maisons ; les clients sont entre l'étal et la fontaine, jamais dedans.
+  - **Bêtes** : chacune a sa **case** dans son pré, à distance de la clôture. Elle broute et se déplace dans sa case seulement : elle ne sort jamais du pré et ne marche jamais sur une autre bête. Si les cases sont trop petites, le pré compte une bête de moins. Les moutons en liberté sont placés en tournesol autour du centre du troupeau, loin des arbres, rochers, chemins et champs.
+  - **Habitants** : ils ne traversent plus les maisons. Ils sortent par **leur porte** et vont, par le plus court chemin, à la place, au port, à une tête de pont ou chez un voisin. Le chemin est cherché dans un graphe « à vue » : seuils, coins des maisons, tour de la place et des obstacles. Chaque maison est son rectangle au sol (largeur, profondeur, auvent), pas un cercle trop grand ou trop petit. Ils tiennent leur droite (deux passants qui se croisent ne se rentrent pas dedans) et tournent en douceur aux coudes.
+  - **Bêtes redessinées**, toujours low-poly (`boule` à facettes dans `materiaux.js`) :
+    - mouton : toison bouclée en trois boules, face sombre sous un toupet, oreilles à l'horizontale ;
+    - vache : tête arrondie, mufle rose, cornes, mamelle, sabots, queue à toupet ; six races, une par pré (pie noire, pie rouge et normande tachées de blanc ; charolaise, limousine et aubrac unies) ;
+    - cheval : longue encolure, crinière en crête, balzanes, sabots, queue fournie ;
+    - nouveau **chien de berger** noir et blanc, qui trotte en arc autour du troupeau, s'arrête le nez vers les moutons, puis repart ;
+    - habitants : mains, souliers, chapeau à ruban.
+  - **Mouvements** : chaque membre tourne autour de **son articulation** (attribut `aPivot`), au lieu d'un cisaillement de toute la patte.
+    - Pas en quatre temps : arrière gauche, avant gauche, arrière droit, avant droit. Le sabot se lève quand la patte revient vers l'avant.
+    - La **phase du pas suit la distance parcourue** (une foulée par cycle) : les sabots et les pieds ne glissent plus.
+    - Les bêtes broutent en mâchant, relèvent la tête, regardent autour d'elles, se tournent vers leur prochaine touffe, puis y vont. Le dos monte et descend au pas, et la queue chasse les mouches de temps en temps.
+    - Les habitants balancent les bras à l'inverse des jambes, font une halte en regardant autour d'eux, et un demi-tour posé au bout du trajet. La lanterne de nuit balance au pas.
+    - Les clients du marché tournent la tête vers l'étal ou vers leur voisin.
+  - **Fontaine** : l'eau du bassin et de la vasque est visible (elle était sous la margelle), avec quatre filets d'eau. Le puits de port.js (D-065) était encore posé au même endroit et la coiffait d'un toit : il est retiré. La place a maintenant un seul objet en son milieu : le puits tant que le port n'est pas une ville, puis la fontaine.
+- **Pourquoi :** une scène vivante n'est crédible que si chaque chose tient à sa place. Une bête qui traverse une clôture ou un habitant qui sort d'un mur se voient plus que tout le reste. Les règles sont vérifiées par des tests, pas seulement à l'œil.
+- **Coût** à 300 messages : 44 bêtes, 3 chiens, 27 habitants. Les modèles passent de 80 à 120 triangles à 190 à 280. Faune : environ 20 000 triangles en tout. Le calcul de la campagne prend quelques dizaines de millisecondes, à chaque nouveau message seulement.
+- **Écarté :**
+  - Des détours autour de cercles pour les habitants : dans la ville serrée (trame de 0,46 u), un cercle ne laisse aucun passage et les trajets zigzaguaient.
+  - Seulement les bouts de chemin « libres » : il ne restait que 5 habitants sur 31.
+  - Une marche des bêtes au hasard image par image : impossible à rejouer à l'identique.
+  - Un squelette animé (SkinnedMesh) : trop lourd pour des dizaines d'instances ; le shader avec articulations suffit.
+
+---
+
 ### D-067 · Villes et villages nommés, campagne, fleurs, bêtes, habitants et vie marine (O3)
 - **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
 - **Contexte :** Dylan veut « des petits villages et des villes avec des noms au-dessus, de la vie, d'autres variétés de fleurs, des champs de blé, des animaux ». Avant : un seul port de 20 maisons au plus, des hameaux de 4 maisons, une seule sorte de fleur, aucun être vivant à terre.

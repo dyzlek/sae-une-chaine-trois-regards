@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-12 · S50 · O3 : plus rien ne se chevauche, bêtes redessinées, mouvements au pas (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- « Champ de cailloux » corrigé : nouveaux pieds de lavande, et le filtre qui laissait herbe et lupins dans les champs réparé (`filtreVegetation`).
+- Plus de chevauchements : arbres hors des phares, champs hors des chemins et des balises, une case par bête dans son pré, troupeaux loin des arbres et des rochers, habitants qui sortent par leur porte et contournent les maisons (plus court chemin à vue), étals et clients bien placés. Outil de test `tests/outils-chevauchements.js`.
+- Bêtes redessinées (mouton bouclé, six races de vaches, cheval à crinière, chien de berger) ; membres articulés (`aPivot`), pas en quatre temps lié à la distance, tête qui broute, mâche et regarde, queue qui chasse les mouches ; habitants qui tiennent leur droite.
+- Fontaine avec son eau et ses filets d'eau.
+- Vérifié : `npm test` (309 réussis, 0 échec), une seule chose au milieu de la place (le vieux puits du port faisait doublon avec la fontaine), « rien ne se chevauche » de 30 à 300 messages, captures de la planche et de la scène (lavande, prés, troupeau, marché).
+- **Décisions :** `D-068`.
+
+---
+
 ### 2026-12-12 · S50 · O3 : villes et villages nommés, campagne, bêtes, habitants, fleurs et vie marine (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Le port devient une ville (une maison tous les 6 messages, 48 au plus) ; chaque lieu a un nom tiré à sa fondation d'après l'humeur de sa terre (`toponymes.js`), affiché au-dessus de lui comme sur une carte (`etiquettes.js`).

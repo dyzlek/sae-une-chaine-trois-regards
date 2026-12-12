@@ -13,8 +13,9 @@ import { sculpter, ordreDeChaine } from '../app/public/oeuvre/sculpture.js';
 import { calculerDecors, echantillonner } from '../app/public/oeuvre/decors.js';
 import { calculerVillage, distanceSegment } from '../app/public/oeuvre/village.js';
 import {
-  calculerCampagne, distanceChamp, pointDuChamp, pointSurTrajet, CULTURES, PLAFONDS_CAMPAGNE, SEUILS_CAMPAGNE,
+  calculerCampagne, distanceChamp, pointDuChamp, CULTURES, PLAFONDS_CAMPAGNE, SEUILS_CAMPAGNE, RAYONS, seuil,
 } from '../app/public/oeuvre/campagne.js';
+import { monde as mondeComplet, chevauchements } from './outils-chevauchements.js';
 import { humeurDuSite, nommer, rangDuLieu } from '../app/public/oeuvre/toponymes.js';
 import { materiauVivant } from '../app/public/oeuvre/materiaux.js';
 
@@ -25,8 +26,9 @@ function monde(n) {
   const messages = base300.slice(0, n);
   const etat = etatInitial();
   sculpter(etat, messages);
-  const village = calculerVillage(etat, messages, calculerDecors(etat, messages));
-  const res = { etat, village, campagne: calculerCampagne(etat, village, messages) };
+  const decors = calculerDecors(etat, messages);
+  const village = calculerVillage(etat, messages, decors);
+  const res = { etat, decors, village, campagne: calculerCampagne(etat, village, messages, decors) };
   caches.set(n, res);
   return res;
 }
@@ -70,7 +72,7 @@ test('Lieux · nommés, la ville est le port, noms stables quand la chaîne gran
 });
 
 test('Campagne · déterministe ; rien sur l’océan vierge ; dauphins au 25e message, baleine au 40e', () => {
-  assert.deepEqual(monde(300).campagne, calculerCampagne(monde(300).etat, monde(300).village, base300));
+  assert.deepEqual(monde(300).campagne, calculerCampagne(monde(300).etat, monde(300).village, base300, monde(300).decors));
   const vide = calculerCampagne(etatInitial(), calculerVillage(etatInitial(), []), []);
   assert.equal(vide.champs.length + vide.animaux.length + vide.passants.length, 0);
   assert.equal(vide.baleine, null);
@@ -104,26 +106,53 @@ test('Champs · sur la terre, sans se chevaucher ni prendre la place d’une mai
   assert.ok(cultures.has('ble') && cultures.has('pre') && cultures.size >= 3, [...cultures].join(', '));
 });
 
-test('Bêtes · dans leur pré (ou en troupeau sur la terre), habitants sur les chemins', () => {
+test('Bêtes · chacune sa case dans son pré (ou sa place dans le troupeau), habitants qui sortent par leur porte', () => {
   const { etat, village: v, campagne: c } = monde(300);
   assert.ok(c.animaux.length >= 20);
   for (const b of c.animaux) {
-    if (b.champ >= 0) assert.ok(distanceChamp(c.champs[b.champ], b.x, b.z) <= 1e-9 && c.champs[b.champ].culture === 'pre', 'bête hors de son pré');
-    else assert.ok(echantillonner(etat, b.x, b.z).h > 0.4, 'mouton dans l’eau');
+    const r = b.errance + RAYONS[b.espece];
+    if (b.champ >= 0) {
+      const f = c.champs[b.champ];
+      assert.equal(f.culture, 'pre');
+      for (let k = 0; k < 8; k++) {
+        const x = b.x + Math.cos(k * 0.785) * r;
+        const z = b.z + Math.sin(k * 0.785) * r;
+        assert.ok(distanceChamp(f, x, z) <= 1e-9, 'une bête passe la clôture');
+      }
+    } else assert.ok(echantillonner(etat, b.x, b.z).h > 0.35, 'mouton dans l’eau');
   }
   assert.ok(c.bergers.length >= 1 && c.bergers.length <= PLAFONDS_CAMPAGNE.troupeaux);
-  assert.ok(c.passants.length >= 10 && c.passants.length <= PLAFONDS_CAMPAGNE.passants);
-  const surUnChemin = (x, z) => v.chemins.some((s) => distanceSegment(x, z, ...s.a, ...s.b) < 1e-6);
+  assert.ok(c.chiens.length >= 1 && c.chiens.length <= c.bergers.length, 'un chien de berger');
+  assert.ok(c.passants.length >= 15 && c.passants.length <= PLAFONDS_CAMPAGNE.passants, `${c.passants.length} habitants`);
+  const seuils = v.maisons.map(seuil);
   for (const p of c.passants) {
-    assert.ok(p.points.every(([x, z]) => surUnChemin(x, z)), 'trajet hors des chemins');
-    for (let s = 0; s < p.longueur * 2; s += 0.37) {
-      const q = pointSurTrajet(p.points, p.longueur, s);
-      assert.ok(surUnChemin(q.x, q.z), 'habitant hors du chemin');
-    }
+    assert.ok(seuils.some(([x, z]) => Math.hypot(x - p.points[0][0], z - p.points[0][1]) < 1e-9), 'un habitant part de son seuil');
+    for (let i = 1; i < p.points.length; i++) assert.ok(Math.hypot(p.points[i][0] - p.points[i - 1][0], p.points[i][1] - p.points[i - 1][1]) <= 1.6 + 1e-9);
   }
   assert.equal(c.pecheurs.length, v.ports.length, 'un pêcheur par ponton');
   assert.equal(c.marche.etals.length, 4, 'marché sur la place de la ville');
-  assert.ok(c.marche.fontaine);
+  assert.ok(c.marche.fontaine && c.marche.badauds.length >= 4);
+  assert.ok(!c.marche.puits, 'une seule chose au milieu de la place : la fontaine de la ville, pas en plus le puits');
+  assert.ok(monde(60).campagne.marche.puits, 'le port a son puits tant qu’il n’est pas une ville');
+});
+
+test('Herbe et fleurs sauvages · jamais dans un champ cultivé (les prés gardent leur herbe)', async () => {
+  const { calculerVegetation } = await import('../app/public/oeuvre/vegetation.js');
+  const { filtreVegetation } = await import('../app/public/oeuvre/campagne.js');
+  const { etat, village, campagne } = monde(300);
+  const filtre = filtreVegetation(village, campagne);
+  const v = calculerVegetation(etat);
+  const cultives = campagne.champs.filter((c) => c.culture !== 'pre');
+  const restes = [...v.herbes, ...v.fleurs].filter((h) => !filtre(h.x, h.z) && cultives.some((c) => distanceChamp(c, h.x, h.z) === 0));
+  assert.equal(restes.length, 0, `${restes.length} touffes ou fleurs dans un champ`);
+  assert.ok(campagne.champs.some((c) => c.culture === 'pre'));
+});
+
+test('Rien ne se chevauche (D-068) : arbres, phares, champs, chemins, bêtes, habitants, étals, de 30 à 300 messages', () => {
+  for (const n of [30, 60, 120, 200, 300]) {
+    const liste = chevauchements(mondeComplet(base300.slice(0, n)));
+    assert.deepEqual(liste, [], `${n} messages : ${JSON.stringify(liste.slice(0, 5))}`);
+  }
 });
 
 test('Géométries · légères, avec leurs attributs de teinte et de corps', async () => {
@@ -131,13 +160,20 @@ test('Géométries · légères, avec leurs attributs de teinte et de corps', as
   const cultures = await import('../app/public/oeuvre/cultures.js');
   const { geometrieFleur } = await import('../app/public/oeuvre/ambiance.js');
   const tri = (g) => g.attributes.position.count / 3;
-  for (const [nom, max] of [['Mouton', 130], ['Vache', 130], ['Cheval', 130], ['Habitant', 130], ['Pecheur', 140], ['Berger', 140], ['Dauphin', 90], ['Baleine', 160]]) {
+  for (const [nom, max] of [['Mouton', 200], ['Vache', 280], ['Cheval', 280], ['Chien', 200], ['Habitant', 270], ['Pecheur', 140], ['Berger', 140], ['Dauphin', 90], ['Baleine', 160]]) {
     const g = faune[`geometrie${nom}`]();
     assert.ok(tri(g) <= max, `${nom} : ${tri(g)} triangles`);
     assert.ok(g.attributes.aTeinte && g.attributes.aPartie && g.attributes.color, nom);
   }
-  assert.ok(faune.geometrieMouton().attributes.aPartie.array.some((p) => p === 1), 'tête du mouton marquée');
-  for (const [nom, max] of [['Ble', 30], ['Lavande', 100], ['Tournesol', 24], ['Etal', 160], ['Fontaine', 120], ['Puits', 100]]) {
+  // tête, quatre pattes et queue marquées, chacune avec son articulation
+  for (const g of [faune.geometrieMouton(), faune.geometrieVache(true), faune.geometrieCheval(), faune.geometrieChien()]) {
+    const parties = new Set(g.attributes.aPartie.array);
+    for (const p of [0, 1, 2, 3, 4, 5, 6]) assert.ok(parties.has(p), `partie ${p}`);
+    assert.ok(g.attributes.aPivot.array.some((v) => v > 0.1), 'articulations');
+  }
+  const pie = faune.geometrieVache(true).attributes.aTeinte.array;
+  assert.ok(pie.some((t) => t === 0) && pie.some((t) => t === 1), 'vache pie : taches de la couleur de l’instance sur fond blanc');
+  for (const [nom, max] of [['Ble', 30], ['Lavande', 100], ['Tournesol', 24], ['Etal', 160], ['Fontaine', 200], ['Puits', 100]]) {
     assert.ok(tri(cultures[`geometrie${nom}`]()) <= max, `${nom} : ${tri(cultures[`geometrie${nom}`]())} triangles`);
   }
   for (const e of ['marguerite', 'tulipe', 'coquelicot', 'lavande', 'lupin', 'campanule']) {
@@ -150,18 +186,19 @@ test('Géométries · légères, avec leurs attributs de teinte et de corps', as
 test('Matériau vivant · shader complété aux bons endroits (vColor est un vec4 dans Three.js)', () => {
   const vs = THREE.ShaderLib.standard.vertexShader;
   assert.ok(vs.includes('#include <begin_vertex>') && vs.includes('#include <color_vertex>'));
-  const mat = materiauVivant({ uTemps: { value: 0 }, vent: 1, ondes: true, teinte: true, corps: { cou: [0.2, 0.1], hanche: 0.1, epaule: 0.2 } });
+  const mat = materiauVivant({ uTemps: { value: 0 }, vent: 1, ondes: true, teinte: true, corps: { foulee: 0.5 } });
   const shader = { uniforms: {}, vertexShader: vs, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
   mat.onBeforeCompile(shader);
   assert.match(shader.vertexShader, /vColor = vec4\(1\.0\)/);
-  assert.match(shader.vertexShader, /attribute vec3 aAnim/);
+  assert.match(shader.vertexShader, /attribute vec4 aAnim/);
+  assert.match(shader.vertexShader, /attribute vec2 aPivot/);
   assert.match(shader.fragmentShader, /vOnde/);
   assert.ok(!shader.vertexShader.includes('#include <color_vertex>'));
 });
 
 test('Systèmes · cultures et faune posées, animées de jour et de nuit', async () => {
   const { creerSystemeCultures } = await import('../app/public/oeuvre/cultures.js');
-  const { creerSystemeFaune, etatBete, etatPassant } = await import('../app/public/oeuvre/faune.js');
+  const { creerSystemeFaune, etatBete, etatPassant, etatChien, ALLURES } = await import('../app/public/oeuvre/faune.js');
   const { campagne: c } = monde(300);
   const cu = creerSystemeCultures();
   cu.poser(c, 3.4, () => 0.5);
@@ -172,7 +209,7 @@ test('Systèmes · cultures et faune posées, animées de jour et de nuit', asyn
   fa.poser(c, 3.4, () => 0.5);
   fa.animer(12);
   const jour = fa.stats();
-  assert.ok(jour.moutons + jour.vaches + jour.chevaux >= 20 && jour.baleines === 1);
+  assert.ok(jour.moutons + jour.vaches + jour.vachesPie + jour.chevaux >= 20 && jour.baleines === 1 && jour.chiens >= 1, JSON.stringify(jour));
   assert.equal(jour.lanternes, 0, 'pas de lanterne le jour');
   fa.reglerNuit(1);
   fa.animer(12.5);
@@ -189,7 +226,28 @@ test('Systèmes · cultures et faune posées, animées de jour et de nuit', asyn
     const s = etatBete(b, t, 3.4);
     assert.ok(Math.hypot(s.x / 3.4 - b.x, s.z / 3.4 - b.z) <= b.errance + 1e-6);
   }
+  // le pas suit la distance : une foulée (cycle complet des quatre pattes) par `foulee` u parcourus
+  for (const b of c.animaux.slice(0, 12)) {
+    for (let t = 0; t < 40; t += 0.05) {
+      const s0 = etatBete(b, t, 1);
+      const s1 = etatBete(b, t + 0.05, 1);
+      if (s0.marche < 0.5 || s1.marche < 0.5 || s1.phase < s0.phase) continue;
+      const d = Math.hypot(s1.x - s0.x, s1.z - s0.z);
+      if (d < 1e-4) continue;
+      assert.ok(Math.abs((s1.phase - s0.phase) / (2 * Math.PI) - d / ALLURES[b.espece].foulee) < 1e-6, 'les sabots glissent');
+    }
+  }
+  // un habitant part de son seuil, marche, fait des haltes et revient ; il tient sa droite, sans à-coups
   const p = c.passants[0];
-  const marches = Array.from({ length: 40 }, (_, k) => etatPassant(p, k * 0.5, 3.4).marche);
-  assert.ok(marches.some((m) => m > 0.9) && marches.some((m) => m === 0), 'marche et haltes');
+  const etats = Array.from({ length: 1200 }, (_, k) => etatPassant(p, k * 0.1, 1));
+  assert.ok(etats.some((e) => e.marche > 0.9) && etats.some((e) => e.marche === 0), 'marche et haltes');
+  for (let k = 1; k < etats.length; k++) {
+    assert.ok(Math.hypot(etats[k].x - etats[k - 1].x, etats[k].z - etats[k - 1].z) < p.vitesse * 0.1 + 0.006, 'saut de position');
+  }
+  // le chien trotte sur son arc, autour du troupeau, sans jamais passer dessus
+  const ch = c.chiens[0];
+  for (let t = 0; t < 60; t += 0.7) {
+    const e = etatChien(ch, t, 1);
+    assert.ok(Math.abs(Math.hypot(e.x - ch.x, e.z - ch.z) - ch.r) < 1e-9);
+  }
 });

@@ -24,7 +24,7 @@
 import * as THREE from 'three';
 import { materiauVivant, ajouterAnim } from '/oeuvre/materiaux.js';
 import {
-  geometrieMouton, geometrieVache, geometrieCheval, geometrieHabitant, geometriePecheur, geometrieBerger,
+  geometrieMouton, geometrieVache, geometrieCheval, geometrieChien, geometrieHabitant, geometriePecheur, geometrieBerger,
   geometrieDauphin, geometrieBaleine,
 } from '/oeuvre/faune.js';
 import {
@@ -35,6 +35,7 @@ import { geometrieFleur } from '/oeuvre/ambiance.js';
 import { ESPECES_FLEURS } from '/oeuvre/vegetation.js';
 
 const params = new URLSearchParams(location.search);
+const fige = params.has('t'); // ?t=… : image figée à cet instant, sinon les bêtes marchent sur place
 const uTemps = { value: Number(params.get('t') ?? 1.3) };
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -55,9 +56,13 @@ Object.assign(soleil.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14
 scene.add(soleil);
 
 const triangles = {};
-/** Une instance d'une géométrie : position, rotation, échelle, couleur d'instance, animation (broute, marche). */
+/** Une instance d'une géométrie : position, rotation, échelle, couleur d'instance, animation (tête baissée, marche, phase, tête tournée). */
+const animees = [];
 function poser(nom, geo, opts, x, y, z, { rot = -0.5, echelle = 1, couleur = 0xffffff, anim = null, corps = null } = {}) {
-  if (anim) ajouterAnim(geo, 1).setXYZ(0, ...anim, 0);
+  if (anim) {
+    ajouterAnim(geo, 1).setXYZW(0, ...anim);
+    if (anim[1]) animees.push(geo);
+  }
   const m = new THREE.InstancedMesh(geo, materiauVivant({ uTemps, side: THREE.DoubleSide, teinte: true, corps, ...opts }), 1);
   m.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), Array.isArray(echelle) ? new THREE.Vector3(...echelle) : new THREE.Vector3(echelle, echelle, echelle)));
   m.setColorAt(0, new THREE.Color(couleur));
@@ -77,16 +82,16 @@ const sol = (y, couleur = 0x6fa04a, largeur = 19) => {
 const Y1 = 4.8;
 sol(Y1);
 const E = 3;
-const bete = (nom, geo, cou, hanche, x, couleur, anim) => poser(nom, geo, {}, x, Y1, 0, { echelle: E, couleur, anim, corps: { cou, hanche } });
-bete('mouton', geometrieMouton(), [0.24, 0.1], 0.14, -7.4, 0xffffff, [0, 0, 0]);
-bete('mouton (broute)', geometrieMouton(), [0.24, 0.1], 0.14, -6.1, 0x4a4440, [1, 0, 0]);
-bete('vache', geometrieVache(), [0.36, 0.14], 0.22, -4.5, 0x7a4a2a, [0, 0, 0]);
-bete('vache (broute)', geometrieVache(), [0.36, 0.14], 0.22, -2.6, 0xe8e2d6, [1, 0, 0]);
-bete('cheval', geometrieCheval(), [0.44, 0.12], 0.34, -0.6, 0x6a3e22, [0, 1, 0]);
-bete('cheval (broute)', geometrieCheval(), [0.44, 0.12], 0.34, 1.3, 0xb8b2a8, [1, 0, 0]);
-const corpsHabitant = { cou: [0.3, 0], hanche: 0.16, epaule: 0.28 };
-poser('habitant', geometrieHabitant(false), {}, 3.1, Y1, 0, { echelle: E, couleur: 0x3f6aa0, anim: [0, 1, 0], corps: corpsHabitant });
-poser('habitant (chapeau)', geometrieHabitant(true), {}, 4.2, Y1, 0, { echelle: E, couleur: 0xb0583f, anim: [0, 0, 0], corps: corpsHabitant });
+const bete = (nom, geo, x, couleur, anim, foulee = 0.5) => poser(nom, geo, {}, x, Y1, 0, { echelle: E, couleur, anim, corps: { foulee } });
+bete('mouton', geometrieMouton(), -8.3, 0xffffff, [0, 1, 0, 0]);
+bete('mouton (broute)', geometrieMouton(), -7.2, 0x3e3834, [1.25, 0, 0, 0.3]);
+bete('vache pie', geometrieVache(true), -5.7, 0x23201e, [0, 1, 0, 0], 0.42);
+bete('vache (broute)', geometrieVache(false), -3.8, 0xe9e0cf, [1.2, 0, 0, 0], 0.42);
+bete('cheval', geometrieCheval(), -1.8, 0x6a3e22, [0, 1, 0, 0], 0.45);
+bete('cheval (broute)', geometrieCheval(), 0.2, 0xb8b2a8, [1.5, 0, 0, 0], 0.45);
+bete('chien', geometrieChien(), 1.8, 0xffffff, [0, 1, 0, 0], 0.65);
+poser('habitant', geometrieHabitant(false), {}, 3.1, Y1, 0, { echelle: E, couleur: 0x3f6aa0, anim: [0, 1, 0, 0], corps: { foulee: 0.5 } });
+poser('habitant (chapeau)', geometrieHabitant(true), {}, 4.2, Y1, 0, { echelle: E, couleur: 0xb0583f, anim: [0, 0, 0, 0.5], corps: { foulee: 0.5 } });
 poser('pêcheur', geometriePecheur(), { teinte: false }, 5.6, Y1 + 0.6, 0, { echelle: E, rot: -1.2 });
 poser('berger', geometrieBerger(), { teinte: false }, 7.3, Y1, 0, { echelle: E });
 poser('épouvantail', geometrieEpouvantail(), {}, 8.8, Y1, 0, { echelle: E * 0.8, couleur: 0x3f5f8a });
@@ -126,7 +131,7 @@ poser('baleine', geometrieBaleine(), { teinte: false, roughness: 0.6 }, 3.5, Y4 
 
 camera.position.set(0.6, 4.2, 26);
 camera.lookAt(0.6, 0.7, 0);
-document.getElementById('l0').textContent = `Bêtes et habitants · ${['mouton', 'vache', 'cheval', 'habitant', 'pêcheur', 'berger'].map((k) => triangles[k]).join(' / ')} tri.`;
+document.getElementById('l0').textContent = `Bêtes et habitants · ${['mouton', 'vache pie', 'cheval', 'chien', 'habitant', 'pêcheur', 'berger'].map((k) => triangles[k]).join(' / ')} tri.`;
 document.getElementById('l1').textContent = `Fleurs · ${Object.keys(ESPECES_FLEURS).map((k) => triangles[k]).join(' / ')} tri.`;
 document.getElementById('l3').textContent = `Mer · dauphin ${triangles.dauphin} · baleine ${triangles.baleine} tri.`;
 function rendre() {
@@ -137,6 +142,21 @@ function rendre() {
 }
 rendre();
 addEventListener('resize', rendre);
+// marche sur place : la phase du pas avance avec le temps (dans la scène, elle suit la distance parcourue)
+if (!fige) {
+  const debut = performance.now();
+  const boucle = () => {
+    const t = (performance.now() - debut) / 1000;
+    uTemps.value = 1.3 + t;
+    for (const geo of animees) {
+      geo.attributes.aAnim.setZ(0, t * Math.PI * 2 * 1.1);
+      geo.attributes.aAnim.needsUpdate = true;
+    }
+    renderer.render(scene, camera);
+    requestAnimationFrame(boucle);
+  };
+  requestAnimationFrame(boucle);
+}
 window.apercu = { triangles, renderer, scene, camera, uTemps, rendre };
 </script>
 </body>

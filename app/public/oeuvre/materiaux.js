@@ -5,51 +5,78 @@
 //   qu'elles couchent (le blé qui « moutonne ») ;
 // - teinte : seules les parties marquées (attribut aTeinte = 1 : pétales, habits, toiles) prennent la couleur
 //   de l'instance, le reste garde sa couleur de sommet (tiges vertes, peau, bois) ;
-// - corps : les bêtes baissent la tête pour brouter et bougent les pattes en marchant, les habitants les
-//   jambes et les bras (attribut de sommet aPartie, attribut d'instance aAnim = broute, marche, phase).
-// Tout est calculé dans le shader : aucun sommet réécrit, seulement 3 nombres par bête et par image.
+// - corps (D-068) : chaque membre tourne autour de son articulation (attribut de sommet aPivot : hanche,
+//   épaule, cou, base de la queue). Les bêtes baissent la tête pour brouter et la tournent pour regarder
+//   autour d'elles ; elles marchent au pas (quatre temps : arrière gauche, avant gauche, arrière droit, avant
+//   droit), le sabot se lève quand la patte revient vers l'avant ; la queue chasse les mouches. Les
+//   habitants balancent les bras à l'inverse des jambes. La phase du pas suit la distance parcourue (calculée
+//   dans faune.js) : les pieds ne glissent pas sur le sol.
+// Tout est calculé dans le shader : aucun sommet réécrit, seulement 4 nombres par bête et par image.
 
 import * as THREE from 'three';
 import { VENT } from './vent.js';
 
-/** Parties d'un corps (attribut aPartie) : 0 tronc, 1 tête, 2 et 3 les deux paires de pattes (ou jambes), 4 et 5 les bras. */
-export const PARTIES = { tronc: 0, tete: 1, pattesA: 2, pattesB: 3, brasA: 4, brasB: 5 };
+/**
+ * Parties d'un corps (attribut aPartie) : 0 tronc, 1 tête (et encolure), 2 à 5 les pattes (avant gauche,
+ * avant droite, arrière gauche, arrière droite ; jambes gauche et droite d'un habitant : 2 et 3), 6 queue,
+ * 7 et 8 bras gauche et droit.
+ */
+export const PARTIES = { tronc: 0, tete: 1, avantG: 2, avantD: 3, arriereG: 4, arriereD: 5, queue: 6, brasG: 7, brasD: 8, jambeG: 2, jambeD: 3 };
 
 /**
  * @param uTemps      uniforme partagé du temps (secondes)
  * @param vent        amplitude du vent (0 : rien)
  * @param ondes       vagues dorées (blé)
  * @param teinte      couleur d'instance seulement sur les sommets aTeinte = 1
- * @param corps       { cou: [y, z], hanche: y, epaule: y } : tête et pattes animées par aAnim
+ * @param corps       membres animés (aPartie, aPivot) par aAnim = (tête baissée, marche, phase du pas, tête
+ *                    tournée), angles en radians sauf la marche (0 à 1) ; { foulee } : amplitude des pattes
  */
 export function materiauVivant({ uTemps, vent = 0, ondes = false, teinte = false, corps = null, ...options } = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, ...options });
-  const cle = `vivant-${vent}-${ondes}-${teinte}-${corps ? corps.cou.join('/') + '/' + corps.hanche + '/' + (corps.epaule ?? 0) : 0}`;
+  const cle = `vivant-${vent}-${ondes}-${teinte}-${corps ? corps.foulee ?? 0.5 : 0}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTemps = uTemps;
     let entete = 'uniform float uTemps;\n';
     if (teinte) entete += 'attribute float aTeinte;\n';
-    if (corps) entete += 'attribute float aPartie;\nattribute vec3 aAnim;\n';
+    if (corps) entete += 'attribute float aPartie;\nattribute vec2 aPivot;\nattribute vec4 aAnim;\n';
     if (ondes) entete += 'varying float vOnde;\n';
     let sommet = '#include <begin_vertex>\n';
     if (corps) {
-      const [yc, zc] = corps.cou;
       sommet += /* glsl */ `
         {
-          // tête : tourne autour du cou (vers le bas pour brouter)
+          vec2 piv = aPivot;
+          // tête : baissée (aAnim.x) autour du cou, puis tournée (aAnim.w) autour de la verticale du cou
           if (aPartie > 0.5 && aPartie < 1.5) {
-            float a = aAnim.x * 1.1;
-            vec2 p = transformed.yz - vec2(${yc.toFixed(3)}, ${zc.toFixed(3)});
-            transformed.yz = vec2(${yc.toFixed(3)}, ${zc.toFixed(3)}) + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
+            float a = aAnim.x;
+            vec2 p = transformed.yz - piv;
+            transformed.yz = piv + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
+            float b = aAnim.w;
+            vec2 q = vec2(transformed.x, transformed.z - piv.y);
+            transformed.xz = vec2(q.x * cos(b) + q.y * sin(b), piv.y - q.x * sin(b) + q.y * cos(b));
           }
-          // pattes et bras : balancier sous la hanche ou l'épaule (le pied avance, le haut reste en place),
-          // deux paires en opposition ; les bras vont à l'inverse des jambes
-          if (aPartie > 1.5) {
-            float s = (aPartie < 2.5 || (aPartie > 3.5 && aPartie < 4.5)) ? 1.0 : -1.0;
-            if (aPartie > 3.5) s = -s;
-            float pivot = aPartie > 3.5 ? ${(corps.epaule ?? corps.hanche).toFixed(3)} : ${corps.hanche.toFixed(3)};
-            float a = s * sin(uTemps * 9.0 + aAnim.z) * 0.55 * aAnim.y;
-            transformed.z += max(pivot - transformed.y, 0.0) * sin(a);
+          // pattes, jambes et bras : rotation autour de la hanche ou de l'épaule ; décalage de chaque membre
+          // dans le cycle du pas ; le pied se lève quand il revient vers l'avant
+          if ((aPartie > 1.5 && aPartie < 5.5) || aPartie > 6.5) {
+            float decalage = aPartie < 2.5 ? 0.25 : aPartie < 3.5 ? 0.75 : aPartie < 4.5 ? 0.0 : aPartie < 5.5 ? 0.5 : aPartie < 7.5 ? 0.75 : 0.25;
+            float phi = aAnim.z - decalage * 6.2832;
+            float a = sin(phi) * ${(corps.foulee ?? 0.5).toFixed(3)} * aAnim.y;
+            vec2 p = transformed.yz - piv;
+            float bas = clamp(-p.x / max(piv.x, 0.001), 0.0, 1.0);
+            transformed.yz = piv + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
+            if (aPartie < 6.5) transformed.y += max(0.0, -cos(phi)) * 0.16 * piv.x * aAnim.y * bas;
+          }
+          // queue : elle balance de temps en temps (chasse les mouches), autrement elle pend
+          if (aPartie > 5.5 && aPartie < 6.5) {
+            #ifdef USE_INSTANCING
+            vec3 o = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            float h = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+            #else
+            float h = 0.3;
+            #endif
+            float rafale = smoothstep(0.55, 1.0, sin(uTemps * 0.35 + h * 40.0));
+            float a = (0.08 * sin(uTemps * 1.3 + h * 9.0) + 0.5 * rafale * sin(uTemps * 7.0 + h * 5.0)) + 0.25 * aAnim.y * sin(aAnim.z * 2.0);
+            vec2 q = vec2(transformed.x, transformed.z - piv.y);
+            transformed.xz = vec2(q.x * cos(a) + q.y * sin(a), piv.y - q.x * sin(a) + q.y * cos(a));
           }
         }`;
     }
@@ -115,13 +142,35 @@ export function atelier() {
   const col = [];
   const tei = [];
   const par = [];
+  const piv = [];
   const api = {
-    tri(a, b, c, couleur, { teinte = 0, partie = 0 } = {}) {
+    tri(a, b, c, couleur, { teinte = 0, partie = 0, pivot = [0, 0] } = {}) {
       pos.push(...a, ...b, ...c);
       for (let k = 0; k < 3; k++) {
         col.push(...couleur);
         tei.push(teinte);
         par.push(partie);
+        piv.push(pivot[0], pivot[1]);
+      }
+      return api;
+    },
+    /**
+     * Boule à facettes (icosaèdre, 20 faces) de centre (x, y, z) et de demi-axes (rx, ry, rz) : toison, tête,
+     * mamelle. `couleurDe(ny)` peut assombrir les faces du dessous (ny : hauteur de la face, -1 à 1).
+     */
+    boule(x, y, z, rx, ry, rz, couleur, opts = {}) {
+      const t = (1 + Math.sqrt(5)) / 2;
+      const V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
+        .map((v) => {
+          const l = Math.hypot(...v);
+          return [v[0] / l, v[1] / l, v[2] / l];
+        });
+      const F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+        [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+      const P = (v) => [x + v[0] * rx, y + v[1] * ry, z + v[2] * rz];
+      for (const [a, b, c] of F) {
+        const ny = (V[a][1] + V[b][1] + V[c][1]) / 3;
+        api.tri(P(V[a]), P(V[b]), P(V[c]), typeof couleur === 'function' ? couleur(ny) : couleur, opts);
       }
       return api;
     },
@@ -202,6 +251,7 @@ export function atelier() {
       g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.setAttribute('aTeinte', new THREE.Float32BufferAttribute(tei, 1));
       g.setAttribute('aPartie', new THREE.Float32BufferAttribute(par, 1));
+      g.setAttribute('aPivot', new THREE.Float32BufferAttribute(piv, 2));
       g.computeVertexNormals();
       return g;
     },
@@ -209,9 +259,9 @@ export function atelier() {
   return api;
 }
 
-/** Ajoute l'attribut d'instance aAnim (broute, marche, phase) à une géométrie qui sera instanciée `cap` fois. */
+/** Ajoute l'attribut d'instance aAnim (tête baissée, marche, phase du pas, tête tournée) pour `cap` instances. */
 export function ajouterAnim(geo, cap) {
-  const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+  const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
   a.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aAnim', a);
   return a;

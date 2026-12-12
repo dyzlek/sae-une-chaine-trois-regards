@@ -27,7 +27,7 @@ import { creerSystemePort } from './port.js';
 import { creerSystemePonts } from './ponts.js';
 import { creerFumeeDouce } from './fumee.js';
 import { VENT } from './vent.js';
-import { calculerCampagne, dansChamp, surChamp } from './campagne.js';
+import { calculerCampagne, dansChamp, filtrerDecors, filtreVegetation } from './campagne.js';
 import { creerSystemeCultures } from './cultures.js';
 import { creerSystemeFaune } from './faune.js';
 import { creerEtiquettes } from './etiquettes.js';
@@ -1053,10 +1053,9 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     ] : [];
     const surBati = (x, z, marge = 0) => batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + marge);
     const surChemin = (x, z, marge = 0) => village?.chemins.some((s) => distanceSegment(x, z, s.a[0], s.a[1], s.b[0], s.b[1]) < s.largeur * 0.8 + marge);
-    const surPort = (x, z, marge = 0) => obstaclesPort(village).some((o) => distanceSegment(x, z, o.a[0], o.a[1], o.b[0], o.b[1]) < 0.3 + marge);
-    const cultive = (x, z, marge = 0) => (campagne?.champs ?? []).some((c) => c.culture !== 'pre' && surChamp({ champs: [c] }, x, z, marge));
-    const arbresLibres = village ? d.arbres.filter((a) => !surBati(a.x, a.z, 0.06) && !surChemin(a.x, a.z, 0.05) && !surPort(a.x, a.z, 0.1)
-      && !surChamp(campagne, a.x, a.z, 0.12)) : d.arbres;
+    // arbres et rochers dégagés des maisons, chemins, port, champs et phares (campagne.js, D-068)
+    const libres = filtrerDecors(d, village, campagne);
+    const arbresLibres = libres.arbres;
 
     // 2. Arbres : essence selon l'altitude, LOD selon la distance à la caméra
     decors.arbres.poser(arbresLibres, ECHELLE_MONDE, yTerrain, camera.position);
@@ -1077,7 +1076,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.ambiance.poser({
       ...vegetation,
       eviter: d.phares,
-      filtre: village ? (x, z) => surBati(x, z, -0.04) || surChemin(x, z) || surPort(x, z, 0.05) || cultive(x, z, -0.02) : null,
+      filtre: filtreVegetation(village, campagne),
       jardins: campagne?.jardins ?? [],
       filtreJardins: (x, z) => surChemin(x, z) || surBati(x, z, -0.08),
       reperes: [...d.phares, ...d.voiliers, ...(village?.ports.slice(0, 1).map((p) => ({ x: p.x + p.dx * 0.8, z: p.z + p.dz * 0.8 })) ?? [])],
@@ -1086,8 +1085,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     }, ECHELLE_MONDE, yTerrain);
 
     // 5. Rochers des côtes et des crêtes (aucun sur le volcan), enfoncés et inclinés selon le sol
-    decors.rochers.poser(village ? d.rochers.filter((r) => !surBati(r.x, r.z, 0.15) && !surChemin(r.x, r.z, 0.05) && !surPort(r.x, r.z)
-      && !surChamp(campagne, r.x, r.z, 0.08)) : d.rochers, ECHELLE_MONDE, yTerrain);
+    decors.rochers.poser(libres.rochers, ECHELLE_MONDE, yTerrain);
 
     // 6. Village : maisons, chapelle, moulin (terrasses déjà creusées dans le sol), ports et barques
     const v = village ?? { maisons: [], chapelle: null, moulin: null, ports: [], barques: [], chemins: [], places: [], ponts: [] };
@@ -1197,7 +1195,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     // Calcule les décors O3 en amont pour terrasser doucement le sol sous chaque phare
     const decorsCalcules = calculerDecors(etat, messages);
     const village = calculerVillage(etat, messages, decorsCalcules);
-    const campagne = calculerCampagne(etat, village, messages);
+    const campagne = calculerCampagne(etat, village, messages, decorsCalcules);
     const yBrut = (x, z) => {
       const s = echantillonnerLogique(etat, x, z);
       const pe = s.h > -0.45 ? penteLogique(etat, x, z) : 0;

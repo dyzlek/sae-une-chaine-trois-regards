@@ -52,25 +52,30 @@ export function geometrieBle() {
   });
 }
 
-/** Touffe de lavande : un coussin gris-vert d'où sortent 16 épis violets en dôme (pas un caillou violet). */
+/**
+ * Pied de lavande (~0,3 u de large) : un dôme de feuillage vert sauge coiffé de violet, hérissé d'épis. Les
+ * pieds se touchent le long du rang : de loin, des rangs violets bien nets (D-068 : l'ancien coussin gris
+ * se lisait comme un tas de cailloux).
+ */
 export function geometrieLavande() {
   const at = atelier();
-  at.prisme(0, 0, 0, 0.075, 0.15, 0.1, 6, [0.34, 0.42, 0.3]);
-  const OR = 2.39996; // angle d'or : épis bien répartis
-  for (let k = 0; k < 16; k++) {
-    const f = Math.sqrt((k + 0.5) / 16);
+  const VERT = [rgb(0x5c7a52), rgb(0x6b8a5e)];
+  const VIOLET = [rgb(0x8a6cc4), rgb(0x9b7fd2), rgb(0x7a5db5)];
+  let f = 0;
+  at.boule(0, 0.03, 0, 0.15, 0.13, 0.15, (ny) => (ny > 0.05 ? VIOLET[f++ % 3] : VERT[f++ % 2]));
+  const OR = 2.39996;
+  for (let k = 0; k < 14; k++) {
+    const h = 0.25 + 0.75 * ((k + 0.5) / 14);
     const a = k * OR;
-    const base = [Math.cos(a) * 0.08 * f, 0.06, Math.sin(a) * 0.08 * f];
-    const d = [Math.cos(a) * 0.85 * f, 1, Math.sin(a) * 0.85 * f];
+    const r = Math.sqrt(1 - h * h);
+    const base = [Math.cos(a) * r * 0.13, 0.03 + h * 0.115, Math.sin(a) * r * 0.13];
+    const d = [Math.cos(a) * r * 0.6, 1, Math.sin(a) * r * 0.6];
     const n = Math.hypot(...d);
-    const L = 0.2 + 0.05 * ((k * 7) % 3) / 2;
-    const p = (t) => [base[0] + (d[0] / n) * L * t, base[1] + (d[1] / n) * L * t, base[2] + (d[2] / n) * L * t];
-    const [m, h, b] = [p(0.55), p(1), p(0.78)];
-    at.tri([base[0] - 0.006, base[1], base[2]], [base[0] + 0.006, base[1], base[2]], m, [0.4, 0.48, 0.34]);
-    for (const [qx, qz] of [[0.018, 0], [0, 0.018]]) {
-      at.tri(m, [b[0] + qx, b[1], b[2] + qz], h, [0.52, 0.4, 0.78]);
-      at.tri(m, h, [b[0] - qx, b[1], b[2] - qz], [0.6, 0.48, 0.86]);
-    }
+    const L = 0.075 + 0.025 * ((k * 5) % 3) / 2;
+    const bout = [base[0] + (d[0] / n) * L, base[1] + (d[1] / n) * L, base[2] + (d[2] / n) * L];
+    const c = VIOLET[k % 3];
+    at.tri([base[0] - 0.012, base[1], base[2]], [base[0] + 0.012, base[1], base[2]], bout, c);
+    at.tri([base[0], base[1], base[2] - 0.012], [base[0], base[1], base[2] + 0.012], bout, c);
   }
   return at.fin();
 }
@@ -188,11 +193,21 @@ export function geometrieFontaine() {
   const at = atelier();
   const PIERRE = rgb(0xb9b2a5);
   const PIERRE_SOMBRE = rgb(0x8f887c);
+  const EAU = rgb(0x5fb3d6);
+  const JET = rgb(0xcfeaf5);
   at.prisme(0, 0, 0, 0.16, 0.36, 0.34, 8, PIERRE, { rot: Math.PI / 8 });
-  at.prisme(0, 0.13, 0, 0.135, 0.31, 0.31, 8, rgb(0x5aa7c8), { rot: Math.PI / 8 }); // eau
-  at.prisme(0, 0.13, 0, 0.42, 0.055, 0.045, 6, PIERRE_SOMBRE);
+  at.prisme(0, 0.16, 0, 0.165, 0.295, 0.295, 8, EAU, { rot: Math.PI / 8 }); // eau du bassin (D-068 : visible, plus sous la margelle)
+  at.prisme(0, 0.16, 0, 0.42, 0.055, 0.045, 6, PIERRE_SOMBRE);
   at.prisme(0, 0.38, 0, 0.44, 0.06, 0.15, 8, PIERRE, { rot: Math.PI / 8 });
-  at.prisme(0, 0.44, 0, 0.5, 0.025, 0.012, 5, PIERRE_SOMBRE);
+  at.prisme(0, 0.44, 0, 0.445, 0.12, 0.12, 8, EAU, { rot: Math.PI / 8 });
+  at.prisme(0, 0.44, 0, 0.53, 0.022, 0.01, 5, PIERRE_SOMBRE);
+  // quatre filets d'eau qui retombent de la vasque dans le bassin
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const p = (r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+    at.tube(p(0.15, 0.43), p(0.2, 0.36), 0.012, 0.012, 3, JET);
+    at.tube(p(0.2, 0.36), p(0.23, 0.17), 0.012, 0.009, 3, JET);
+  }
   return at.fin();
 }
 
@@ -337,7 +352,7 @@ export function creerSystemeCultures() {
         const W = c.large * E;
         const nbRangs = Math.max(1, Math.floor(W / 0.36));
         const L = c.long * E;
-        const nbPieds = Math.max(1, Math.floor(L / 0.31));
+        const nbPieds = Math.max(1, Math.floor(L / 0.26));
         for (let j = 0; j < nbRangs; j++) {
           for (let i = 0; i < nbPieds; i++) {
             const a = (-L / 2 + (i + 0.5) * (L / nbPieds)) / E;
