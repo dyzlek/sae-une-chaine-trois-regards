@@ -917,12 +917,23 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   /**
    * Aplatit doucement le maillage visuel en petite terrasse naturelle sous chaque phare (rayons 1,75 → 4,2)
    * et sous chaque maison, la chapelle, le moulin et la place du village (rayons plus petits).
+   * Nappe d'un lieu habité (D-069) : autour de ses bâtiments, le relief au-dessus de la base du lieu est
+   * écrasé (× k) et ses bosses adoucies ; la ville ne grimpe plus à flanc de colline, maison par maison.
    */
   function appliquerTerrasses(wx, wz, y, terrasses) {
     if (!terrasses.length || y < -0.35) return y;
     let res = y;
     for (let k = 0; k < terrasses.length; k++) {
       const t = terrasses[k];
+      if (t.nappe) {
+        if (res < 0.02 || res <= t.base || wx < t.x0 || wx > t.x1 || wz < t.z0 || wz > t.z1) continue;
+        let d2 = Infinity;
+        for (const p of t.pts) d2 = Math.min(d2, (wx - p[0]) ** 2 + (wz - p[1]) ** 2);
+        if (d2 >= t.r1 * t.r1) continue;
+        const f = 1 - smoothstep(t.r0, t.r1, Math.sqrt(d2));
+        res += (t.base + t.k * (res - t.base) - res) * f;
+        continue;
+      }
       if (t.sec && y < 0) continue; // une terrasse du village ne comble jamais l'eau (D-066)
       const r1 = t.r1 ?? 4.2;
       const dx = wx - t.wx;
@@ -1205,8 +1216,29 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const terrasses = decorsCalcules.phares.map((p) => (
       { wx: p.x * ECHELLE_MONDE, wz: p.z * ECHELLE_MONDE, y: Math.max(0.32, yBrut(p.x, p.z)) }
     ));
+    // nappes des lieux habités (D-069) : sous la ville et chaque hameau, le relief est écrasé vers la base du
+    // lieu (le quart le plus bas de ses bâtiments) ; puis les terrasses des maisons se posent sur la nappe
+    const groupes = new Map();
+    for (const m of village.maisons) {
+      if (!groupes.has(m.hameau)) groupes.set(m.hameau, []);
+      groupes.get(m.hameau).push(m);
+    }
+    const nappes = [];
+    for (const [j, ms] of groupes) {
+      const pts = [...ms, ...(j < 0 ? [village.chapelle, village.moulin, ...village.places].filter(Boolean) : [])];
+      const hs = pts.map((p) => yBrut(p.x, p.z)).sort((a, b) => a - b);
+      const W = pts.map((p) => [p.x * ECHELLE_MONDE, p.z * ECHELLE_MONDE]);
+      const r1 = 3.4;
+      nappes.push({
+        nappe: true, base: Math.max(0.14, hs[Math.floor(hs.length * 0.25)]), k: 0.42, pts: W, r0: 1.3, r1,
+        x0: Math.min(...W.map((p) => p[0])) - r1, x1: Math.max(...W.map((p) => p[0])) + r1,
+        z0: Math.min(...W.map((p) => p[1])) - r1, z1: Math.max(...W.map((p) => p[1])) + r1,
+      });
+    }
+    terrasses.push(...nappes);
+    const yNappe = (x, z) => appliquerTerrasses(x * ECHELLE_MONDE, z * ECHELLE_MONDE, yBrut(x, z), nappes);
     // terrasses du village : maisons (selon leur taille), chapelle, moulin, place
-    const terrasse = (x, z, r0, r1) => terrasses.push({ wx: x * ECHELLE_MONDE, wz: z * ECHELLE_MONDE, y: Math.max(0.12, yBrut(x, z)), r0, r1, sec: true });
+    const terrasse = (x, z, r0, r1) => terrasses.push({ wx: x * ECHELLE_MONDE, wz: z * ECHELLE_MONDE, y: Math.max(0.12, yNappe(x, z)), r0, r1, sec: true });
     const darses = darsesDu(village);
     for (const m of village.maisons) terrasse(m.x, m.z, m.modele === 2 ? 1.15 : 0.8, m.modele === 2 ? 2.2 : 1.75);
     if (village.chapelle) terrasse(village.chapelle.x, village.chapelle.z, 1.25, 2.4);

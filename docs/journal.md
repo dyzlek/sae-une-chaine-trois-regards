@@ -13,6 +13,15 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-12 · S50 · O3 : marche fluide, villes sur un replat (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Habitants : départ et arrêt en douceur, trajets arrondis aux coudes, orientation lissée, demi-tour en trois pas, « tenir sa droite » sans reculer dans les virages.
+- Sol : une nappe sous chaque lieu habité écrase le relief vers la base du lieu ; les terrasses des maisons s'y posent. La ville ne grimpe plus la colline.
+- Vérifié : `npm test` (309 réussis, 0 échec), dont un test de fluidité de tous les habitants image par image ; captures de la ville avant et après.
+- **Décisions :** `D-069`.
+
+---
+
 ### 2026-12-12 · S50 · O3 : plus rien ne se chevauche, bêtes redessinées, mouvements au pas (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - « Champ de cailloux » corrigé : nouveaux pieds de lavande, et le filtre qui laissait herbe et lupins dans les champs réparé (`filtreVegetation`).

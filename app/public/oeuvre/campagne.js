@@ -421,9 +421,12 @@ function passantsDuVillage(village, genants, place) {
     }
     if (!route || route.longueur < 0.35) continue;
     const u = (n) => hacher(m.x + k, m.z - k, 61 + n);
+    const points = arrondir(route.etapes.map((e) => e.p));
+    let longueur = 0;
+    for (let e = 1; e < points.length; e++) longueur += Math.hypot(points[e][0] - points[e - 1][0], points[e][1] - points[e - 1][1]);
     res.push({
-      points: route.etapes.map((e) => e.p),
-      longueur: route.longueur,
+      points,
+      longueur,
       vitesse: 0.06 + 0.03 * u(0), // u logiques par seconde (~0,2 à 0,3 dans le monde)
       phase: u(1) * route.longueur * 2,
       habit: Math.floor(u(2) * 8),
@@ -432,6 +435,34 @@ function passantsDuVillage(village, genants, place) {
       noctambule: u(5) < 0.3, // sort encore la nuit, sa lanterne à la main
     });
   }
+  return res;
+}
+
+/**
+ * Trajet arrondi à chaque coude (D-069) : un arc (courbe de Bézier) de 0,07 u au plus de part et d'autre du
+ * coude, au lieu d'un virage sec ; l'habitant tourne en marchant, comme on le fait.
+ */
+function arrondir(points, r = 0.07) {
+  if (points.length < 3) return points;
+  const res = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [ax, az] = points[i - 1];
+    const [bx, bz] = points[i];
+    const [cx, cz] = points[i + 1];
+    const l1 = Math.hypot(ax - bx, az - bz) || 1;
+    const l2 = Math.hypot(cx - bx, cz - bz) || 1;
+    const ra = Math.min(r, l1 * 0.45);
+    const rb = Math.min(r, l2 * 0.45);
+    const p0 = [bx + ((ax - bx) / l1) * ra, bz + ((az - bz) / l1) * ra];
+    const p2 = [bx + ((cx - bx) / l2) * rb, bz + ((cz - bz) / l2) * rb];
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const a = (1 - t) * (1 - t);
+      const b = 2 * t * (1 - t);
+      const c = t * t;
+      res.push([a * p0[0] + b * bx + c * p2[0], a * p0[1] + b * bz + c * p2[1]]);
+    }
+  }
+  res.push(points[points.length - 1]);
   return res;
 }
 

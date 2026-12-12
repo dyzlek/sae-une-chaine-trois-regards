@@ -244,6 +244,23 @@ test('Systèmes · cultures et faune posées, animées de jour et de nuit', asyn
   for (let k = 1; k < etats.length; k++) {
     assert.ok(Math.hypot(etats[k].x - etats[k - 1].x, etats[k].z - etats[k - 1].z) < p.vitesse * 0.1 + 0.006, 'saut de position');
   }
+  // fluide (D-069) : pour tous les habitants, ni à-coup de vitesse (démarrage et arrêt en douceur), ni
+  // virage brusque (coudes arrondis, demi-tour en piétinant), ni pas qui saute
+  const dt = 0.05;
+  for (const q of c.passants) {
+    let prec = etatPassant(q, 0, 1);
+    let vPrec = null;
+    for (let k = 1; k < 2400; k++) {
+      const e = etatPassant(q, k * dt, 1);
+      const v = Math.hypot(e.x - prec.x, e.z - prec.z) / dt;
+      if (vPrec !== null) assert.ok(Math.abs(v - vPrec) < q.vitesse * 0.12 + 0.012, `à-coup de vitesse : ${vPrec.toFixed(3)} → ${v.toFixed(3)}`);
+      const dc = Math.abs(((e.cap - prec.cap + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      assert.ok(dc < 0.3, `virage brusque : ${dc.toFixed(2)} rad en ${dt} s`);
+      assert.ok(Math.abs(e.marche - prec.marche) < 0.2, 'pas qui saute');
+      prec = e;
+      vPrec = v;
+    }
+  }
   // le chien trotte sur son arc, autour du troupeau, sans jamais passer dessus
   const ch = c.chiens[0];
   for (let t = 0; t < 60; t += 0.7) {

@@ -14,6 +14,31 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-069 · Marche fluide des habitants et sol aplani sous les villes (O3)
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan sur D-068 : « les mouvements des gens ne sont pas fluides » et « le terrain est trop élevé dans les villes ». Sur ses captures, les maisons montaient la colline une à une, chacune sur sa petite terrasse, avec des marches de terrain et des soubassements à nu. (Sa capture de la fontaine coiffée d'un toit datait d'avant la correction de D-068.)
+- **Décision :**
+  - **Marche** (`etatPassant`, faune.js) :
+    - l'habitant démarre et s'arrête en douceur : sa vitesse monte puis descend en 0,8 s, et ses pas suivent sa vitesse ;
+    - son trajet est arrondi à chaque coude (arc de 0,07 u au plus, `arrondir` dans campagne.js), au lieu de virages secs autour des coins de maisons ;
+    - son orientation est lissée sur 0,12 u ;
+    - au bout du trajet, il fait demi-tour en trois petits pas au lieu de pivoter sur place ;
+    - il tient toujours sa droite, mais selon sa direction générale (lissée sur 0,36 u), et moins dans les virages serrés : avant, ce décalage le faisait reculer à l'intérieur d'un virage.
+    - Un test parcourt tous les habitants image par image (toutes les 0,05 s pendant 2 minutes) : pas d'à-coup de vitesse, pas de virage de plus de 0,3 rad d'une image à l'autre, pas de pas qui saute.
+  - **Nappe sous chaque lieu habité** (scene.js) :
+    - autour des bâtiments de la ville et de chaque hameau (jusqu'à 3,4 u du monde, fondu dès 1,3 u), le relief au-dessus de la base du lieu est écrasé à 42 %, bosses comprises ;
+    - la base du lieu est le quart le plus bas de ses bâtiments ;
+    - les terrasses des maisons, de la chapelle, du moulin et de la place se posent ensuite sur cette nappe ;
+    - le relief sous la base (plage, quai) n'est pas touché, ni l'eau.
+    - La ville ne grimpe plus la colline maison par maison, et les soubassements ne restent à nu que sur une pente douce.
+- **Pourquoi :** une marche se lit comme humaine quand la vitesse, la direction et les pas changent progressivement. Un village se bâtit sur un replat, pas en escalier sur une pente.
+- **Écarté :**
+  - Ralentir dans les virages selon la courbure : il faudrait intégrer la vitesse le long du trajet, et l'horaire de chaque habitant ne serait plus une simple fonction du temps.
+  - Aplanir chaque maison plus largement : les terrasses voisines, à des hauteurs différentes, faisaient justement les marches.
+  - Abaisser le terrain sous la ville jusqu'au niveau du port : la ville se serait retrouvée au fond d'une cuvette.
+
+---
+
 ### D-068 · Plus rien ne se chevauche, bêtes redessinées, mouvements au pas (O3)
 - **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
 - **Contexte :** retour de Dylan sur D-067, captures à l'appui : « pourquoi il y a un champ de cailloux ? », « les animaux sont moches et les animations pas ouf », « des problèmes de superposition et des trucs pas logiques ». Ses captures montraient un champ de lavande rempli de touffes grises, d'herbe et de lupins, et un arbre planté contre un phare.

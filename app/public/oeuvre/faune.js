@@ -391,61 +391,109 @@ export function etatBete(b, t, E) {
   return { x: x * E, z: z * E, cap, marche, phase, tete, tourne, bond };
 }
 
+/** Avance sur un tronçon de longueur Ls à la vitesse v, avec un démarrage et un arrêt en douceur (`rampe` s). */
+function troncon(Ls, v, t, rampe = 0.8) {
+  const tr = Math.min(rampe, Ls / v);
+  const T = Ls / v + tr;
+  if (t <= 0) return { s: 0, vit: 0, T };
+  if (t < tr) return { s: (v * t * t) / (2 * tr), vit: (v * t) / tr, T };
+  if (t < T - tr) return { s: (v * tr) / 2 + v * (t - tr), vit: v, T };
+  if (t < T) {
+    const u = T - t;
+    return { s: Ls - (v * u * u) / (2 * tr), vit: (v * u) / tr, T };
+  }
+  return { s: Ls, vit: 0, T };
+}
+
 /**
- * Habitant qui fait l'aller-retour sur son trajet : il marche, fait une courte halte en chemin (il regarde
- * autour de lui), s'arrête au bout le temps de faire demi-tour, et repart. Il tient sa droite (deux passants
- * qui se croisent ne se rentrent pas dedans) et tourne en douceur aux coudes du chemin.
+ * Habitant qui fait l'aller-retour sur son trajet (arrondi aux coudes, campagne.js) : il démarre et s'arrête
+ * en douceur (sa vitesse monte et descend, ses pas avec elle), fait une halte en chemin en regardant autour
+ * de lui, puis au bout fait demi-tour en piétinant avant de repartir. Il tient sa droite (deux passants qui
+ * se croisent ne se rentrent pas dedans). La phase du pas suit la distance : les pieds ne glissent pas.
  */
 export function etatPassant(p, t, E) {
   const L = p.longueur;
   const v = p.vitesse;
-  const Tw = L / v;
-  const Tp = 2.5 + 3 * hacher(L, p.phase, 113);
+  const Tp = 3 + 3 * hacher(L, p.phase, 113);
   const fm = 0.35 + 0.3 * hacher(p.phase, L, 114);
-  const Th = L > 0.8 ? 1.5 + 2 * hacher(p.phase, p.vitesse, 115) : 0;
-  const jambe = Tw + Th + Tp;
+  const Th = L > 0.8 ? 1.5 + 2.5 * hacher(p.phase, p.vitesse, 115) : 0;
+  const troncons = Th ? [fm * L, (1 - fm) * L] : [L];
+  const durees = troncons.map((Ls) => troncon(Ls, v, 0).T);
+  const jambe = durees.reduce((a, b) => a + b, 0) + Th + Tp;
   const C = 2 * jambe;
   const tau = (((t + p.phase / v) % C) + C) % C;
   const retour = tau >= jambe;
-  const tj = retour ? tau - jambe : tau;
-  // distance parcourue sur la jambe en cours, et ce que fait l'habitant
-  let d;
-  let marche = 1;
-  let fin = 0; // 0 à 1 pendant le demi-tour du bout
-  if (tj < fm * Tw) d = tj * v;
-  else if (tj < fm * Tw + Th) {
-    d = fm * L;
-    marche = 0;
-  } else if (tj < Tw + Th) d = (tj - Th) * v;
-  else {
-    d = L;
-    marche = 0;
-    fin = (tj - Tw - Th) / Tp;
+  let tj = retour ? tau - jambe : tau;
+  // où en est-il sur cette jambe de l'aller-retour ?
+  let d = 0;
+  let vit = 0;
+  let halte = false;
+  let fin = -1; // 0 à 1 pendant la pause du bout
+  for (let k = 0; k < troncons.length; k++) {
+    if (tj < durees[k]) {
+      const e = troncon(troncons[k], v, tj);
+      d += e.s;
+      vit = e.vit;
+      tj = -1;
+      break;
+    }
+    tj -= durees[k];
+    d += troncons[k];
+    if (k === 0 && Th) {
+      if (tj < Th) {
+        halte = true;
+        tj = -1;
+        break;
+      }
+      tj -= Th;
+    }
   }
-  // il démarre et s'arrête en deux pas
-  const bords = [d, L - d];
-  if (Th) bords.push(Math.abs(d - fm * L));
-  if (marche) marche = 0.25 + 0.75 * Math.min(1, Math.min(...bords) / 0.04);
+  if (tj >= 0) fin = Math.min(1, tj / Tp);
+  d = Math.min(L, d);
   const s = retour ? L - d : d;
   const sens = retour ? -1 : 1;
-  const ici = pointSurTrajet(p.points, L, Math.min(L, Math.max(0, s)));
-  const avant = pointSurTrajet(p.points, L, Math.min(L, Math.max(0, s + 0.05 * sens)));
-  const arriere = pointSurTrajet(p.points, L, Math.min(L, Math.max(0, s - 0.05 * sens)));
+  const ici = pointSurTrajet(p.points, L, s);
+  const en = (ds) => pointSurTrajet(p.points, L, Math.min(L, Math.max(0, s + ds * sens)));
+  const avant = en(0.06);
+  const arriere = en(-0.06);
   let dx = avant.x - arriere.x;
   let dz = avant.z - arriere.z;
+  // dans un virage serré, il ne serre plus sa droite (sinon il reculerait à l'intérieur du virage)
+  const loinA = en(-0.18);
+  const loinB = en(0.18);
+  const ua = [ici.x - loinA.x, ici.z - loinA.z];
+  const ub = [loinB.x - ici.x, loinB.z - ici.z];
+  const la = Math.hypot(...ua);
+  const lb = Math.hypot(...ub);
+  const droit = la > 1e-6 && lb > 1e-6 ? lisse(((ua[0] * ub[0] + ua[1] * ub[1]) / (la * lb) + 0.2) / 1.15) : 1;
+  // côté de la droite : selon la direction générale (lissée sur 0,36 u), pas celle du pas en cours
+  let ox = loinB.x - loinA.x;
+  let oz = loinB.z - loinA.z;
+  if (Math.hypot(ox, oz) < 1e-6) {
+    ox = dx;
+    oz = dz;
+  }
   if (Math.hypot(dx, dz) < 1e-5) {
     dx = ici.dx * sens;
     dz = ici.dz * sens;
   }
   let cap = Math.atan2(dx, dz);
-  if (fin > 0) cap = versAngle(cap, cap + Math.PI, lisse((fin - 0.25) / 0.5));
+  let marche = vit / v;
+  let phase = ((d + (retour ? L : 0)) / ALLURES.habitant.foulee) * Math.PI * 2;
+  if (fin >= 0) {
+    // demi-tour au bout, en trois petits pas
+    const u = lisse((fin - 0.2) / 0.45);
+    cap = versAngle(cap, cap + Math.PI - 1e-3, u);
+    marche = 0.45 * Math.sin(Math.PI * u);
+    phase += u * Math.PI * 3;
+  }
   // il tient sa droite, sauf aux deux bouts (seuil de sa porte)
-  const l = Math.hypot(dx, dz) || 1;
-  const droite = 0.026 * Math.min(1, d / 0.1, (L - d) / 0.1);
-  const x = ici.x - (dz / l) * droite;
-  const z = ici.z + (dx / l) * droite;
-  const phase = ((d + (retour ? L : 0)) / ALLURES.habitant.foulee) * Math.PI * 2;
-  const tourne = marche ? 0 : 0.6 * Math.sin(t * 0.8 + p.phase * 3) * Math.sin(t * 0.31 + p.phase);
+  const l = Math.hypot(ox, oz) || 1;
+  const droite = 0.024 * droit * lisse(Math.min(d, L - d) / 0.2);
+  const x = ici.x - (oz / l) * droite;
+  const z = ici.z + (ox / l) * droite;
+  const regard = 0.6 * Math.sin(t * 0.8 + p.phase * 3) * Math.sin(t * 0.31 + p.phase);
+  const tourne = halte || (fin >= 0 && (fin < 0.2 || fin > 0.7)) ? regard : 0;
   const bond = ALLURES.habitant.bond * marche * (0.5 - 0.5 * Math.cos(phase * 2));
   return { x: x * E, z: z * E, cap, marche, phase, tourne, bond };
 }
