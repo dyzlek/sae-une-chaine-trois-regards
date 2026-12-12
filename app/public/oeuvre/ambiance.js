@@ -143,6 +143,9 @@ function tige(at, x, z, h, penche = 0) {
   at.tri([x, 0, z - 0.011], [x, 0, z + 0.011], [x + penche, h, z], TIGE);
 }
 
+/** Échelle des fleurs dans la scène (D-070) : leurs modèles font ~0,4 u, un habitant 0,385 u. */
+export const ECHELLE_FLEURS = 0.36;
+
 export function geometrieFleur(espece) {
   if (espece === 'marguerite') {
     const b = geometriesBouquet();
@@ -397,7 +400,8 @@ export function creerAmbiance() {
       if (v.filtre?.(h.x, h.z)) continue; // maisons, place et chemins du village
       dummy.position.set(h.x * echelleMonde, yTerrain(h.x, h.z) - 0.03, h.z * echelleMonde);
       dummy.rotation.set(0, h.rot, 0);
-      dummy.scale.set(h.echelle, h.echelle * (0.85 + h.chaleur * 0.35), h.echelle);
+      // D-070 : à l'échelle des habitants (0,385 u ≈ 1,75 m) : touffes de 20 à 40 cm, pas à hauteur d'homme
+      dummy.scale.set(h.echelle * 0.72, h.echelle * (0.85 + h.chaleur * 0.35) * 0.4, h.echelle * 0.72);
       dummy.updateMatrix();
       herbes.setMatrixAt(k, dummy.matrix);
       // couleur du sol (mousse froide → prairie chaude), un peu plus soutenue que lui pour ressortir
@@ -411,7 +415,7 @@ export function creerAmbiance() {
       if (nf[e] >= CAP_FLEURS) return;
       dummy.position.set(f.x * echelleMonde, yTerrain(f.x, f.z) - 0.02, f.z * echelleMonde);
       dummy.rotation.set(0, f.rot, 0);
-      dummy.scale.setScalar(f.echelle);
+      dummy.scale.setScalar(f.echelle * ECHELLE_FLEURS); // D-070 : de 40 à 80 cm, plus petites que les gens
       dummy.updateMatrix();
       m.setMatrixAt(nf[e], dummy.matrix);
       m.setColorAt(nf[e]++, couleursFleurs[e][f.couleur % 5]);

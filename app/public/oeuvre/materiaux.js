@@ -11,6 +11,9 @@
 //   droit), le sabot se lève quand la patte revient vers l'avant ; la queue chasse les mouches. Les
 //   habitants balancent les bras à l'inverse des jambes. La phase du pas suit la distance parcourue (calculée
 //   dans faune.js) : les pieds ne glissent pas sur le sol.
+// - genoux (D-070) : le bas de chaque membre (partie + 10) plie au genou quand la jambe revient vers l'avant,
+//   le pied passe ainsi au-dessus du sol au lieu de raser l'herbe ; chez l'habitant, le buste tourne à
+//   l'inverse des hanches (les épaules suivent les bras) et le corps se penche un peu en avant en marchant.
 // Tout est calculé dans le shader : aucun sommet réécrit, seulement 4 nombres par bête et par image.
 
 import * as THREE from 'three';
@@ -21,7 +24,7 @@ import { VENT } from './vent.js';
  * avant droite, arrière gauche, arrière droite ; jambes gauche et droite d'un habitant : 2 et 3), 6 queue,
  * 7 et 8 bras gauche et droit.
  */
-export const PARTIES = { tronc: 0, tete: 1, avantG: 2, avantD: 3, arriereG: 4, arriereD: 5, queue: 6, brasG: 7, brasD: 8, jambeG: 2, jambeD: 3 };
+export const PARTIES = { tronc: 0, tete: 1, avantG: 2, avantD: 3, arriereG: 4, arriereD: 5, queue: 6, brasG: 7, brasD: 8, jambeG: 2, jambeD: 3, bas: 10 };
 
 /**
  * @param uTemps      uniforme partagé du temps (secondes)
@@ -29,11 +32,13 @@ export const PARTIES = { tronc: 0, tete: 1, avantG: 2, avantD: 3, arriereG: 4, a
  * @param ondes       vagues dorées (blé)
  * @param teinte      couleur d'instance seulement sur les sommets aTeinte = 1
  * @param corps       membres animés (aPartie, aPivot) par aAnim = (tête baissée, marche, phase du pas, tête
- *                    tournée), angles en radians sauf la marche (0 à 1) ; { foulee } : amplitude des pattes
+ *                    tournée), angles en radians sauf la marche (0 à 1) ; { foulee } : amplitude des pattes,
+ *                    { genou } : hauteur du genou (part de celle de la hanche), { plie } : pli du genou (rad),
+ *                    { buste } : buste qui tourne et corps penché (habitants)
  */
 export function materiauVivant({ uTemps, vent = 0, ondes = false, teinte = false, corps = null, ...options } = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, ...options });
-  const cle = `vivant-${vent}-${ondes}-${teinte}-${corps ? corps.foulee ?? 0.5 : 0}`;
+  const cle = `vivant-${vent}-${ondes}-${teinte}-${corps ? `${corps.foulee ?? 0.5}-${corps.genou ?? 0.5}-${corps.plie ?? 0.8}-${!!corps.buste}` : 0}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTemps = uTemps;
     let entete = 'uniform float uTemps;\n';
@@ -56,15 +61,36 @@ export function materiauVivant({ uTemps, vent = 0, ondes = false, teinte = false
           }
           // pattes, jambes et bras : rotation autour de la hanche ou de l'épaule ; décalage de chaque membre
           // dans le cycle du pas ; le pied se lève quand il revient vers l'avant
-          if ((aPartie > 1.5 && aPartie < 5.5) || aPartie > 6.5) {
-            float decalage = aPartie < 2.5 ? 0.25 : aPartie < 3.5 ? 0.75 : aPartie < 4.5 ? 0.0 : aPartie < 5.5 ? 0.5 : aPartie < 7.5 ? 0.75 : 0.25;
+          float partie = aPartie > 9.5 ? aPartie - 10.0 : aPartie;
+          if ((partie > 1.5 && partie < 5.5) || partie > 6.5) {
+            float decalage = partie < 2.5 ? 0.25 : partie < 3.5 ? 0.75 : partie < 4.5 ? 0.0 : partie < 5.5 ? 0.5 : partie < 7.5 ? 0.75 : 0.25;
             float phi = aAnim.z - decalage * 6.2832;
             float a = sin(phi) * ${(corps.foulee ?? 0.5).toFixed(3)} * aAnim.y;
+            // le genou plie quand la jambe revient vers l'avant (au plus fort un peu après le milieu)
+            float leve = pow(max(0.0, -cos(phi - 0.35)), 1.4) * aAnim.y;
+            if (aPartie > 9.5) {
+              vec2 g = vec2(piv.x * ${(corps.genou ?? 0.5).toFixed(3)}, piv.y);
+              float k = leve * ${(corps.plie ?? 0.8).toFixed(3)};
+              vec2 p = transformed.yz - g;
+              transformed.yz = g + vec2(p.x * cos(k) - p.y * sin(k), p.x * sin(k) + p.y * cos(k));
+            }
             vec2 p = transformed.yz - piv;
             float bas = clamp(-p.x / max(piv.x, 0.001), 0.0, 1.0);
             transformed.yz = piv + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
-            if (aPartie < 6.5) transformed.y += max(0.0, -cos(phi)) * 0.16 * piv.x * aAnim.y * bas;
+            if (partie < 6.5) transformed.y += max(0.0, -cos(phi)) * 0.05 * piv.x * aAnim.y * bas;
+          }${corps.buste ? /* glsl */ `
+          // le buste tourne à l'inverse des hanches (l'épaule droite avance avec la jambe gauche), et le corps
+          // se penche un peu vers l'avant en marchant
+          if (!(partie > 1.5 && partie < 5.5)) {
+            float b = cos(aAnim.z) * 0.13 * aAnim.y * smoothstep(0.15, 0.3, transformed.y);
+            vec2 q = transformed.xz;
+            transformed.xz = vec2(q.x * cos(b) + q.y * sin(b), -q.x * sin(b) + q.y * cos(b));
           }
+          {
+            float a = 0.06 * aAnim.y;
+            vec2 p = transformed.yz;
+            transformed.yz = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
+          }` : ''}
           // queue : elle balance de temps en temps (chasse les mouches), autrement elle pend
           if (aPartie > 5.5 && aPartie < 6.5) {
             #ifdef USE_INSTANCING

@@ -26,7 +26,7 @@ import { ordreDeChaine } from './sculpture.js';
 
 export const CULTURES = ['ble', 'lavande', 'tournesol', 'pre', 'foin', 'labour'];
 export const ESPECES_ANIMAUX = ['mouton', 'vache', 'cheval'];
-export const PLAFONDS_CAMPAGNE = { champs: 18, troupeaux: 3, passants: 36, jardins: 96, bancs: 2 };
+export const PLAFONDS_CAMPAGNE = { champs: 18, troupeaux: 3, passants: 36, jardins: 96, bancs: 2, groupes: 8, rondes: 3, linges: 10 };
 export const SEUILS_CAMPAGNE = { troupeau: 30, parTroupeau: 90, dauphins: 25, secondBanc: 120, baleine: 40 };
 
 /**
@@ -36,7 +36,7 @@ export const SEUILS_CAMPAGNE = { troupeau: 30, parTroupeau: 90, dauphins: 25, se
  */
 export const RAYONS = {
   maison: 0.17, chapelle: 0.3, moulin: 0.26, phare: 0.3, tronc: 0.05, houppier: 0.2, rocher: 0.12,
-  fontaine: 0.1, puits: 0.08, etal: 0.1, habitant: 0.03, mouton: 0.055, vache: 0.085, cheval: 0.095, chien: 0.045,
+  fontaine: 0.1, puits: 0.08, etal: 0.1, habitant: 0.03, mouton: 0.034, vache: 0.062, cheval: 0.076, chien: 0.026, // bêtes à l'échelle des gens (D-070)
 };
 /** Facteur d'emprise de chaque modèle de maison (maisons.js : pêcheur, à étage, longère, à auvent). */
 const EMPRISE_MODELE = [1, 1.05, 1.3, 1.15];
@@ -127,10 +127,27 @@ export function filtreVegetation(village, campagne) {
   ];
   const obstacles = obstaclesPort(village);
   const cultives = (campagne?.champs ?? []).filter((c) => c.culture !== 'pre');
-  return (x, z) => batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r - 0.04)
+  const surRue = (x, z) => surUneRue(campagne, x, z, 0.075);
+  return (x, z) => surRue(x, z) || batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r - 0.04)
     || village.chemins.some((c) => distanceSegment(x, z, ...c.a, ...c.b) < c.largeur * 0.8)
     || obstacles.some((o) => distanceSegment(x, z, ...o.a, ...o.b) < 0.35)
     || cultives.some((c) => distanceChamp(c, x, z) <= 0.015);
+}
+
+/** Largeur des rues de terre battue (u logiques, ~0,34 dans le monde : deux passants s'y croisent). */
+export const LARGEUR_RUE = 0.1;
+
+/** Le point (x, z) est-il sur une rue (à `marge` de son axe) ? */
+export function surUneRue(campagne, x, z, marge = LARGEUR_RUE / 2) {
+  for (const r of campagne?.rues ?? []) {
+    for (let k = 1; k < r.length; k++) {
+      const [ax, az] = r[k - 1];
+      const [bx, bz] = r[k];
+      if (x < Math.min(ax, bx) - marge || x > Math.max(ax, bx) + marge || z < Math.min(az, bz) - marge || z > Math.max(az, bz) + marge) continue;
+      if (distanceSegment(x, z, ax, az, bx, bz) < marge) return true;
+    }
+  }
+  return false;
 }
 
 /** Taille d'un champ (u logiques ; ~3,2 × 2,1 dans le monde) et écart entre deux champs (haies, chemins). */
@@ -343,25 +360,37 @@ function coinsMaison(m, marge) {
 }
 
 /**
- * Habitants qui marchent : chacun sort par sa porte et va, par le plus court chemin, jusqu'à la place, au
- * port, à une tête de pont ou chez un voisin (but tiré par un hachage), puis revient sur ses pas : un
- * aller-retour sans fin, avec des haltes (rendu : faune.js). Le plus court chemin est cherché dans un graphe
- * « à vue » : les seuils, les coins des maisons, le tour de la place et des obstacles, reliés quand le pas
- * ne traverse aucune maison (rectangle de son plan au sol), la fontaine, un étal, le puits, un client ou un
- * tronc (`genants`). On contourne donc les maisons par leurs coins, comme dans une rue.
+ * Rues et habitants (D-070). Un graphe « à vue » relie les seuils, les coins des maisons, le tour de la place
+ * et des obstacles, les bouts de chemin (port, têtes de pont) : un lien ne traverse ni maison (rectangle de son
+ * plan au sol), ni champ, ni obstacle (`genants` : fontaine, étals, puits, clients, troncs, rochers).
+ * - Les rues : de chaque porte, le plus court chemin jusqu'à la place, au port ou à une tête de pont la plus
+ *   proche (un arbre de chemins partagés, comme de vraies rues), plus les liaisons d'origine du village (place
+ *   → port, tête de pont → maison). Elles sont arrondies aux coudes et tracées en terre battue (rues.js).
+ * - Les habitants : chacun sort par sa porte et va, par les rues seulement, jusqu'à un but (place, port, tête
+ *   de pont, porte d'un voisin) tiré par un hachage, puis revient : un aller-retour sans fin (faune.js).
  */
-function passantsDuVillage(village, genants, place) {
+function vieDesRues(village, genants, place, champs) {
   const M = MARGE_PASSANT;
   const M2 = M + 0.012;
   const { noeuds, cle } = grapheChemins(village.chemins);
   const maisonEn = new Map(village.maisons.map((m) => [cle([m.x, m.z]), m]));
   const dansUneMaison = (p) => village.maisons.some((m) => traverseMaison(m, p, p, M));
-  const dansUnObstacle = (p) => genants.some((o) => Math.hypot(o.x - p[0], o.z - p[1]) < o.r + M);
+  const dansUnObstacle = (p) => genants.some((o) => Math.hypot(o.x - p[0], o.z - p[1]) < o.r + M)
+    || champs.some((c) => distanceChamp(c, ...p) < 0.03);
   const etapes = village.maisons.map((m) => ({ p: seuil(m), maison: m, but: true }));
+  const etapeDuNoeud = new Map();
+  for (const e of etapes) etapeDuNoeud.set(cle([e.maison.x, e.maison.z]), e);
   const ajouter = (p, but = false) => {
-    if (!dansUneMaison(p) && !dansUnObstacle(p)) etapes.push({ p, but });
+    if (dansUneMaison(p) || dansUnObstacle(p)) return null;
+    const e = { p, but };
+    etapes.push(e);
+    return e;
   };
-  for (const n of noeuds.values()) if (!maisonEn.has(cle([n.x, n.z]))) ajouter(pousser([n.x, n.z], genants), true);
+  for (const n of noeuds.values()) {
+    if (maisonEn.has(cle([n.x, n.z]))) continue;
+    const e = ajouter(pousser([n.x, n.z], genants), true);
+    if (e) etapeDuNoeud.set(cle([n.x, n.z]), e);
+  }
   if (place) for (let k = 0; k < 8; k++) ajouter(pousser([place.x + Math.cos(k * 0.785 + 0.2) * 0.22, place.z + Math.sin(k * 0.785 + 0.2) * 0.22], genants), true);
   for (const m of village.maisons) for (const c of coinsMaison(m, M2)) ajouter(c);
   const pres = (o) => village.maisons.some((m) => Math.hypot(m.x - o.x, m.z - o.z) < 1.4);
@@ -369,7 +398,10 @@ function passantsDuVillage(village, genants, place) {
     if (!pres(o)) continue;
     for (let k = 0; k < 6; k++) ajouter([o.x + Math.cos(k * 1.047 + 0.5) * (o.r + M2) * 1.08, o.z + Math.sin(k * 1.047 + 0.5) * (o.r + M2) * 1.08]);
   }
-  for (const e of etapes) e.voisins = [];
+  etapes.forEach((e, i) => {
+    e.i = i;
+    e.voisins = [];
+  });
   for (let i = 0; i < etapes.length; i++) {
     for (let j = i + 1; j < etapes.length; j++) {
       const a = etapes[i].p;
@@ -378,64 +410,146 @@ function passantsDuVillage(village, genants, place) {
       if (d > 1.6 || d < 0.02) continue;
       if (village.maisons.some((m) => traverseMaison(m, a, b, M))) continue;
       if (genants.some((o) => distanceSegment(o.x, o.z, ...a, ...b) < o.r + M)) continue;
+      if (champs.some((c) => distanceChampSegment(c, a, b) < 0.03)) continue;
       etapes[i].voisins.push([etapes[j], d]);
       etapes[j].voisins.push([etapes[i], d]);
     }
   }
-  /** Plus court chemin (Dijkstra) de `de` à `vers`, ou null. */
-  const chemin = (de, vers) => {
-    const dist = new Map([[de, 0]]);
+  const arete = (a, b) => (a.i < b.i ? `${a.i}|${b.i}` : `${b.i}|${a.i}`);
+  /** Plus courts chemins (Dijkstra) depuis `sources`, par les liens permis ; arrêt à `vers` s'il est donné. */
+  const dijkstra = (sources, { vers = null, permis = null, limite = 4, cout = null } = {}) => {
+    const dist = new Map(sources.map((s) => [s, 0]));
     const avant = new Map();
-    const ouverts = new Set([de]);
+    const ouverts = new Set(sources);
     while (ouverts.size) {
       let ici = null;
       for (const n of ouverts) if (!ici || dist.get(n) < dist.get(ici)) ici = n;
       ouverts.delete(ici);
-      if (ici === vers) break;
+      if (ici === vers || (vers === true && ici.carrefour)) {
+        vers = ici;
+        break;
+      }
       for (const [v, d] of ici.voisins) {
-        const nd = dist.get(ici) + d;
-        if (nd < (dist.get(v) ?? Infinity) && nd < 4) {
+        if (permis && !permis.has(arete(ici, v))) continue;
+        const nd = dist.get(ici) + (cout ? cout(ici, v, d) : d);
+        if (nd < (dist.get(v) ?? Infinity) && nd < limite) {
           dist.set(v, nd);
           avant.set(v, ici);
           ouverts.add(v);
         }
       }
     }
-    if (!dist.has(vers)) return null;
-    const res = [vers];
-    while (res[0] !== de) res.unshift(avant.get(res[0]));
-    return { etapes: res, longueur: dist.get(vers) };
+    return { dist, avant, arrivee: vers };
   };
+  const remonter = (n, avant) => {
+    const res = [n];
+    while (avant.has(res[res.length - 1])) res.push(avant.get(res[res.length - 1]));
+    return res;
+  };
+  // ---- les rues ----
+  const aretes = new Set();
+  const rues = [];
+  const tracer = (liste) => {
+    if (liste.length < 2) return;
+    for (let k = 1; k < liste.length; k++) aretes.add(arete(liste[k - 1], liste[k]));
+    rues.push(arrondir(liste.map((e) => e.p)));
+  };
+  // de chaque porte, la rue la plus courte vers un carrefour (place, port, tête de pont) ; un bout de rue déjà
+  // tracé coûte 2,5 fois moins : les rues se rejoignent au lieu de courir côte à côte (un arbre, comme un vrai
+  // village). Les maisons les plus proches d'un carrefour d'abord : leurs rues sont le tronc des suivantes.
+  const carrefours = etapes.filter((e) => e.but && !e.maison);
+  for (const c of carrefours) c.carrefour = true;
+  if (carrefours.length) {
+    const proche = dijkstra(carrefours);
+    const portes = etapes.filter((e) => e.maison && proche.dist.has(e)).sort((a, b) => proche.dist.get(a) - proche.dist.get(b));
+    const cout = (a, b, d) => (aretes.has(arete(a, b)) ? d * 0.4 : d);
+    for (const e of portes) {
+      const r = dijkstra([e], { vers: true, cout, limite: 6 });
+      if (r.arrivee && r.arrivee !== true) tracer(remonter(r.arrivee, r.avant));
+    }
+  }
+  for (const c of village.chemins) {
+    const A = etapeDuNoeud.get(cle(c.a));
+    const B = etapeDuNoeud.get(cle(c.b));
+    if (!A || !B || A === B || (A.maison && B.maison)) continue;
+    const r = dijkstra([A], { vers: B, limite: 6 });
+    if (r.dist.has(B)) tracer(remonter(B, r.avant));
+  }
+  // ---- les habitants, par les rues seulement ----
+  const reseau = { rues };
+  const libre = (a, b) => {
+    if (village.maisons.some((m) => traverseMaison(m, a, b, M))) return false;
+    if (genants.some((o) => distanceSegment(o.x, o.z, ...a, ...b) < o.r + M)) return false;
+    const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.02));
+    for (let k = 1; k < n; k++) {
+      if (!surUneRue(reseau, a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, LARGEUR_RUE / 2 + 0.01)) return false;
+    }
+    return true;
+  };
+  /** « Tirer la corde » : d'une étape, droit à la plus lointaine encore joignable sur la chaussée (plus d'épingle à cheveux aux embranchements). */
+  const tirer = (pts) => {
+    const res = [pts[0]];
+    let i = 0;
+    while (i < pts.length - 1) {
+      let j = pts.length - 1;
+      while (j > i + 1 && !libre(pts[i], pts[j])) j--;
+      res.push(pts[j]);
+      i = j;
+    }
+    return res;
+  };
+  const epingle = (pts) => pts.some((q, i) => {
+    if (i === 0 || i === pts.length - 1) return false;
+    const [a, b] = [pts[i - 1], pts[i + 1]];
+    const ux = q[0] - a[0];
+    const uz = q[1] - a[1];
+    const vx = b[0] - q[0];
+    const vz = b[1] - q[1];
+    return (ux * vx + uz * vz) / (Math.hypot(ux, uz) * Math.hypot(vx, vz) || 1) < -0.5; // demi-tour de plus de 120°
+  });
   const buts = etapes.filter((e) => e.but);
   const nb = Math.min(PLAFONDS_CAMPAGNE.passants, Math.round(village.maisons.length * 0.75));
-  const res = [];
+  const passants = [];
   for (let k = 0; k < nb; k++) {
     const m = village.maisons[k % village.maisons.length];
     const depart = etapes.find((e) => e.maison === m);
     if (!depart?.voisins.length) continue;
-    // un but entre 0,6 et 3 u de chez soi, tiré au hasard (hachage)
+    // un but entre 0,6 et 3 u de chez soi, tiré au hasard (hachage), joignable par les rues
     const possibles = buts.filter((e) => e !== depart && Math.hypot(e.p[0] - depart.p[0], e.p[1] - depart.p[1]) > 0.6 && Math.hypot(e.p[0] - depart.p[0], e.p[1] - depart.p[1]) < 3);
-    let route = null;
-    for (let essai = 0; essai < 4 && !route && possibles.length; essai++) {
-      route = chemin(depart, possibles[Math.floor(hacher(k * 13 + essai, m.x + m.z, 60) * possibles.length)]);
+    let corde = null;
+    for (let essai = 0; essai < 8 && !corde && possibles.length; essai++) {
+      const but = possibles[Math.floor(hacher(k * 13 + essai, m.x + m.z, 60) * possibles.length)];
+      const r = dijkstra([depart], { vers: but, permis: aretes, limite: 4 });
+      if (!r.dist.has(but) || r.dist.get(but) < 0.35) continue;
+      const c = tirer(remonter(but, r.avant).reverse().map((e) => e.p));
+      if (!epingle(c)) corde = c;
     }
-    if (!route || route.longueur < 0.35) continue;
+    if (!corde) continue;
     const u = (n) => hacher(m.x + k, m.z - k, 61 + n);
-    const points = arrondir(route.etapes.map((e) => e.p));
+    const points = arrondir(corde);
     let longueur = 0;
     for (let e = 1; e < points.length; e++) longueur += Math.hypot(points[e][0] - points[e - 1][0], points[e][1] - points[e - 1][1]);
-    res.push({
+    passants.push({
       points,
       longueur,
-      vitesse: 0.06 + 0.03 * u(0), // u logiques par seconde (~0,2 à 0,3 dans le monde)
-      phase: u(1) * route.longueur * 2,
+      vitesse: 0.065 + 0.03 * u(0), // u logiques par seconde (~0,22 à 0,32 dans le monde)
+      phase: u(1) * longueur * 2,
       habit: Math.floor(u(2) * 8),
       taille: 0.9 + 0.2 * u(3),
       chapeau: u(4) < 0.35,
       noctambule: u(5) < 0.3, // sort encore la nuit, sa lanterne à la main
     });
   }
-  return res;
+  // les chemins d'origine qui ne sont pas devenus des rues (vers un pont, le port, un hameau) restent peints ;
+  // ceux de maison à maison, remplacés par les rues, disparaissent
+  const maisons = new Set(village.maisons.map((m) => cle([m.x, m.z])));
+  const horsRues = village.chemins.filter((c) => {
+    if (maisons.has(cle(c.a)) && maisons.has(cle(c.b))) return false;
+    let couvert = 0;
+    for (let t = 0.1; t < 0.95; t += 0.1) if (surUneRue(reseau, c.a[0] + (c.b[0] - c.a[0]) * t, c.a[1] + (c.b[1] - c.a[1]) * t, 0.15)) couvert++;
+    return couvert < 6;
+  });
+  return { passants, rues, horsRues };
 }
 
 /**
@@ -501,7 +615,8 @@ function vieMarine(etat, N) {
 
 const VIDE = () => ({
   champs: [], animaux: [], bergers: [], passants: [], pecheurs: [], jardins: [], lieux: [],
-  marche: { etals: [], badauds: [], fontaine: null, puits: null }, dauphins: [], baleine: null, chiens: [],
+  marche: { etals: [], badauds: [], fontaine: null, puits: null }, dauphins: [], baleine: null, chiens: [], rues: [],
+  cheminsHorsRues: [], vie: { marchands: [], groupes: [], rondes: [], linges: [] },
 });
 
 /** Distance d'un champ à un segment [a, b] (échantillonné tous les 0,04 u). */
@@ -607,7 +722,7 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
       }
     }
     cands.sort((p, q) => p.prio - q.prio);
-    const ERRANCE = 0.075;
+    const ERRANCE = 0.06;
     const corps = RAYONS.mouton;
     let k = 0;
     for (const c of cands) {
@@ -618,7 +733,7 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
       const rot = hacher(c.x, c.z, 58) * Math.PI * 2;
       const moutons = [];
       for (let i = 0; i < 24 && moutons.length < nb; i++) {
-        const r = 0.178 * Math.sqrt(i + 0.5);
+        const r = 0.15 * Math.sqrt(i + 0.5);
         const x = c.x + Math.cos(i * 2.39996 + rot) * r;
         const z = c.z + Math.sin(i * 2.39996 + rot) * r;
         if (!libre(x, z, ERRANCE + corps)) continue;
@@ -680,6 +795,12 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
         if (genantsPlace.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + RAYONS.habitant)) continue;
         res.marche.badauds.push({ x, z, cap: e.cap + Math.PI, habit: Math.floor(hacher(e.x + c, e.z, 66) * 8) });
       }
+      // le marchand derrière son étal, face à ses clients (D-070)
+      const x = e.x - Math.sin(e.cap) * 0.1;
+      const z = e.z - Math.cos(e.cap) * 0.1;
+      if (!batis.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + RAYONS.habitant) && !village.maisons.some((m) => traverseMaison(m, [x, z], [x, z], RAYONS.habitant))) {
+        res.vie.marchands.push({ x, z, cap: e.cap, habit: Math.floor(hacher(e.x, e.z + 1, 66) * 8) });
+      }
     }
   } else if (place) {
     res.marche.puits = { x: place.x, z: place.z }; // le puits du port, jusqu'à ce qu'il devienne une ville
@@ -698,9 +819,14 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
     ...(res.marche.puits ? [{ ...res.marche.puits, r: RAYONS.puits }] : []),
     ...res.marche.etals.map((e) => ({ x: e.x, z: e.z, r: RAYONS.etal })),
     ...res.marche.badauds.map((b) => ({ x: b.x, z: b.z, r: RAYONS.habitant })),
+    ...res.vie.marchands.map((b) => ({ x: b.x, z: b.z, r: RAYONS.habitant })),
     ...troncs,
+    ...rocs,
   ];
-  res.passants = passantsDuVillage(village, genants, place);
+  const vie = vieDesRues(village, genants, place, res.champs);
+  res.passants = vie.passants;
+  res.rues = vie.rues;
+  res.cheminsHorsRues = vie.horsRues;
   for (const m of village.maisons) {
     if (res.jardins.length >= PLAFONDS_CAMPAGNE.jardins) break;
     const fx = Math.sin(m.rot);
@@ -712,10 +838,103 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
       const z = m.z + fz * 0.2 * m.echelle - fx * 0.13 * cote * m.echelle;
       if (res.champs.some((c) => distanceChamp(c, x, z) < 0.03)) continue;
       if (village.chemins.some((c) => distanceSegment(x, z, ...c.a, ...c.b) < c.largeur * 0.5 + 0.02)) continue;
+      if (surUneRue(res, x, z, LARGEUR_RUE / 2 + 0.03)) continue;
       res.jardins.push({ x, z, rot: u * 6.283, espece: u < 0.6 ? 'tulipe' : u < 0.85 ? 'marguerite' : 'lavande', couleur: Math.floor(hacher(x, z, 69) * 5), echelle: 0.8 + 0.3 * u });
     }
   }
+  vieDesVilles(res, village, genants, libre);
   return res;
+}
+
+/**
+ * Vie des villes (D-070), hors des rues (les passants n'y passent jamais), des maisons, des champs, des
+ * jardins, des bêtes et du mobilier :
+ * - des voisins qui bavardent, à deux ou trois, au bord d'une rue ;
+ * - des enfants qui courent en rond dans l'herbe, près de chaque lieu d'au moins 5 maisons ;
+ * - du linge qui sèche sur une corde, derrière certaines maisons.
+ */
+function vieDesVilles(res, village, genants, libre) {
+  const pris = [];
+  const occupe = (x, z, r) => pris.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
+  const loinDeTout = (x, z, r, rue) => libre(x, z, r, 0.45)
+    && !genants.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r)
+    && !village.maisons.some((m) => traverseMaison(m, [x, z], [x, z], r))
+    && !surUneRue(res, x, z, rue)
+    && !res.jardins.some((j) => Math.hypot(j.x - x, j.z - z) < r + 0.03)
+    && !res.animaux.some((b) => Math.hypot(b.x - x, b.z - z) < r + b.errance + RAYONS[b.espece])
+    && !res.bergers.some((b) => Math.hypot(b.x - x, b.z - z) < r + RAYONS.habitant)
+    && !res.chiens.some((c) => Math.hypot(c.x - x, c.z - z) < r + c.r + 0.06)
+    && !occupe(x, z, r);
+  const pres = (x, z, d) => village.maisons.some((m) => Math.hypot(m.x - x, m.z - z) < d);
+  // le côté d'une rue : à 0,17 de son axe au moins (un passant qui s'écarte n'y touche personne)
+  const BORD = 0.17;
+  const candidats = [];
+  res.rues.forEach((r, k) => {
+    for (let i = 1; i < r.length - 1; i += 3) {
+      const [x, z] = r[i];
+      const dx = r[i + 1][0] - r[i - 1][0];
+      const dz = r[i + 1][1] - r[i - 1][1];
+      const l = Math.hypot(dx, dz) || 1;
+      for (const cote of [-1, 1]) candidats.push({ x: x - (dz / l) * (BORD + 0.03) * cote, z: z + (dx / l) * (BORD + 0.03) * cote, cap: Math.atan2(dx, dz), u: hacher(x * 3 + cote, z + k, 130) });
+    }
+  });
+  candidats.sort((a, b) => a.u - b.u);
+  // voisins qui bavardent
+  const nbGroupes = Math.min(PLAFONDS_CAMPAGNE.groupes, Math.round(village.maisons.length / 5));
+  for (const c of candidats) {
+    if (res.vie.groupes.length >= nbGroupes) break;
+    const R = 0.05;
+    if (!pres(c.x, c.z, 0.9) || !loinDeTout(c.x, c.z, R + RAYONS.habitant, BORD)) continue;
+    const n = c.u < 0.55 ? 2 : 3;
+    const membres = [];
+    for (let k = 0; k < n; k++) {
+      const a = c.cap + (k / n) * Math.PI * 2 + 0.4;
+      const x = c.x + Math.cos(a) * R;
+      const z = c.z + Math.sin(a) * R;
+      membres.push({ x, z, cap: Math.atan2(c.x - x, c.z - z), habit: Math.floor(hacher(x, z, 131) * 8), taille: 0.92 + 0.16 * hacher(x, z, 132), chapeau: hacher(x, z, 133) < 0.3 });
+    }
+    res.vie.groupes.push({ x: c.x, z: c.z, membres });
+    pris.push({ x: c.x, z: c.z, r: R + RAYONS.habitant + 0.05 });
+  }
+  // enfants qui jouent : une ronde par lieu d'au moins 5 maisons, dans l'herbe près des maisons
+  const lieux = new Map();
+  for (const m of village.maisons) {
+    const l = lieux.get(m.hameau) ?? { x: 0, z: 0, n: 0 };
+    l.x += m.x;
+    l.z += m.z;
+    l.n++;
+    lieux.set(m.hameau, l);
+  }
+  for (const [h, l] of [...lieux].sort((a, b) => b[1].n - a[1].n)) {
+    if (l.n < 5 || res.vie.rondes.length >= PLAFONDS_CAMPAGNE.rondes) continue;
+    const cx = l.x / l.n;
+    const cz = l.z / l.n;
+    const R = 0.075;
+    const proches = candidats
+      .filter((c) => Math.hypot(c.x - cx, c.z - cz) < 1.4)
+      .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
+    for (const c of proches) {
+      // un peu plus loin de la rue que les bavards : ils courent
+      const x = c.x + (c.x - cx) * 0;
+      if (!loinDeTout(x, c.z, R + 0.06, BORD + 0.03)) continue;
+      res.vie.rondes.push({ x, z: c.z, r: R, n: 3, phase: hacher(x, c.z, 134) * 10, hameau: h, habits: [0, 1, 2].map((k) => Math.floor(hacher(x + k, c.z, 135) * 8)) });
+      pris.push({ x, z: c.z, r: R + 0.06 });
+      break;
+    }
+  }
+  // linge qui sèche derrière certaines maisons (à l'opposé de la porte)
+  for (const m of village.maisons) {
+    if (res.vie.linges.length >= PLAFONDS_CAMPAGNE.linges) break;
+    if (hacher(m.x, m.z, 136) > 0.35) continue;
+    const fx = Math.sin(m.rot);
+    const fz = Math.cos(m.rot);
+    const d = rayonMaison(m) + 0.09;
+    const x = m.x - fx * d;
+    const z = m.z - fz * d;
+    if (!loinDeTout(x, z, 0.12, 0.1)) continue;
+    res.vie.linges.push({ x, z, rot: m.rot + Math.PI / 2, couleurs: hacher(x, z, 137) });
+    pris.push({ x, z, r: 0.12 });
+  }
 }
 
 /** Point d'un trajet (polyligne) à l'abscisse curviligne `s` (aller puis retour) : position et direction. */

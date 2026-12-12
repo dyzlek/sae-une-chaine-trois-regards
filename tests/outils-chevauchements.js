@@ -98,6 +98,19 @@ export function chevauchements({ village, campagne, libres }) {
       }
     }
   }
+  // rues (D-070) : jamais à travers une maison, un champ ou un obstacle ; les habitants ne marchent que dessus
+  for (const r of campagne.rues ?? []) {
+    for (let i = 1; i < r.length; i++) {
+      const [a, b] = [r[i - 1], r[i]];
+      if (village.maisons.some((m) => traverseMaison(m, a, b, 0.01))) { note('rue à travers une maison', ...a); break; }
+      if (champs.some((c) => [0, 0.5, 1].some((t) => distanceChamp(c, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) < 0.01))) { note('rue à travers un champ', ...a); break; }
+      if (autres.some((o) => distanceSegment(o.x, o.z, ...a, ...b) < o.r)) { note('rue à travers un obstacle', ...a); break; }
+    }
+  }
+  const surRue = (x, z) => (campagne.rues ?? []).some((r) => r.some((p, i) => i > 0 && distanceSegment(x, z, ...r[i - 1], ...p) < 0.05));
+  for (const p of campagne.passants) {
+    if (!p.points.every(([x, z]) => surRue(x, z))) note('habitant hors des rues', ...p.points[0]);
+  }
   // jardins
   for (const j of campagne.jardins) if (dansChamp(j.x, j.z, 0.02) || surChemin(j.x, j.z, 0)) note('fleurs de jardin dans un champ ou sur un chemin', j.x, j.z);
   return res;

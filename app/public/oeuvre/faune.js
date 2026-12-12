@@ -31,12 +31,18 @@ const SABOT = rgb(0x26211d);
 const ROSE = rgb(0xe0a49a);
 
 /** Patte, jambe ou bras : un tube qui tourne autour de son articulation (hanche, épaule) ; sabot au bout. */
+/** Patte (D-070) : cuisse puis canon, articulés au genou (à mi-hauteur, `GENOU_BETES`) ; le bas plie en marchant. */
 function membre(at, x, yHaut, z, yBas, r0, r1, couleur, partie, { sabot = null, dz = 0 } = {}) {
   const opts = { partie, pivot: [yHaut, z] };
+  const bas = { partie: partie + P.bas, pivot: [yHaut, z] };
   const yS = sabot ? yBas + 0.032 : yBas;
-  at.tube([x, yHaut, z], [x, yS, z + dz], r0, r1, 5, couleur, opts);
-  if (sabot) at.tube([x, yS, z + dz], [x, yBas, z + dz + 0.004], r1 * 1.12, r1 * 1.25, 5, sabot, opts);
+  const yG = yHaut * GENOU_BETES;
+  const rG = r0 + (r1 - r0) * ((yHaut - yG) / (yHaut - yS));
+  at.tube([x, yHaut, z], [x, yG, z + dz * 0.5], r0, rG, 5, couleur, opts);
+  at.tube([x, yG, z + dz * 0.5], [x, yS, z + dz], rG, r1, 5, couleur, bas);
+  if (sabot) at.tube([x, yS, z + dz], [x, yBas, z + dz + 0.004], r1 * 1.12, r1 * 1.25, 5, sabot, bas);
 }
+const GENOU_BETES = 0.5;
 
 /** Oreille : une feuille (deux triangles) qui part de la tête vers l'extérieur. */
 function oreille(at, c, base, bout, couleur, interieur, opts) {
@@ -156,8 +162,10 @@ export function geometrieCheval() {
   }
   for (const [x, z, partie] of [[0.058, 0.14, P.avantG], [-0.058, 0.14, P.avantD], [0.058, -0.17, P.arriereG], [-0.058, -0.17, P.arriereD]]) {
     const opts = { partie, pivot: [0.34, z] };
-    at.tube([x, 0.34, z], [x, 0.13, z], 0.026, 0.017, 5, [1, 1, 1], { ...opts, ...t });
-    at.tube([x, 0.13, z], [x, 0.032, z], 0.017, 0.016, 5, [0.62, 0.62, 0.62], { ...opts, ...t });
+    const bas = { partie: partie + P.bas, pivot: [0.34, z] };
+    at.tube([x, 0.34, z], [x, 0.17, z], 0.026, 0.019, 5, [1, 1, 1], { ...opts, ...t });
+    at.tube([x, 0.17, z], [x, 0.13, z], 0.019, 0.017, 5, [1, 1, 1], { ...bas, ...t });
+    at.tube([x, 0.13, z], [x, 0.032, z], 0.017, 0.016, 5, [0.62, 0.62, 0.62], { ...bas, ...t });
     at.tube([x, 0.032, z], [x, 0, z + 0.004], 0.019, 0.022, 5, SABOT, opts);
   }
   const queue = { partie: P.queue, pivot: [0.43, -0.25] };
@@ -193,6 +201,9 @@ export function geometrieChien() {
   return at.fin();
 }
 
+/** Corps d'un habitant : genou à 0,09 sur 0,165 de hanche, pli de 0,9 rad, buste qui tourne et se penche (D-070). */
+const CORPS_HABITANT = { foulee: 0.5, genou: 0.545, plie: 0.9, buste: true };
+
 /** Habitant (~0,37 u) : jambes, buste et bras de la couleur de l'habit, mains, tête, cheveux ou chapeau. */
 export function geometrieHabitant(chapeau = false) {
   const at = atelier();
@@ -201,8 +212,10 @@ export function geometrieHabitant(chapeau = false) {
   const SOULIER = rgb(0x2a211b);
   for (const [x, partie] of [[0.025, P.jambeG], [-0.025, P.jambeD]]) {
     const opts = { partie, pivot: [0.165, 0] };
-    at.tube([x, 0.165, 0], [x, 0.022, 0], 0.019, 0.015, 5, BAS, opts);
-    at.boite(x, 0.011, 0.012, 0.016, 0.011, 0.028, SOULIER, { ...opts, fond: true });
+    const bas = { partie: partie + P.bas, pivot: [0.165, 0] }; // tibia et soulier : ils plient au genou
+    at.tube([x, 0.165, 0], [x, 0.09, 0], 0.019, 0.017, 5, BAS, opts);
+    at.tube([x, 0.09, 0], [x, 0.022, 0], 0.017, 0.015, 5, BAS, bas);
+    at.boite(x, 0.011, 0.012, 0.016, 0.011, 0.028, SOULIER, { ...bas, fond: true });
   }
   at.prisme(0, 0.15, 0, 0.295, 0.055, 0.045, 7, [1, 1, 1], { teinte: 1 });
   at.prisme(0, 0.295, 0, 0.305, 0.045, 0.02, 7, [1, 1, 1], { teinte: 1 }); // épaules
@@ -313,12 +326,17 @@ const lisse = (u) => {
 /** Angle de a vers b par le plus court chemin, à la fraction f. */
 const versAngle = (a, b, f) => a + ((((b - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * f;
 
+/**
+ * Taille de chaque espèce dans la scène, à l'échelle des habitants (0,385 u ≈ 1,75 m, D-070) : mouton ~80 cm
+ * au dos, vache ~1,4 m au garrot, cheval ~1,6 m, chien ~55 cm.
+ */
+export const TAILLES = { mouton: 0.6, vache: 0.72, cheval: 0.8, chien: 0.55, habitant: 1 };
 /** Allure de chaque espèce : foulée (u logiques par cycle de pas), tête baissée pour brouter (rad), bond du dos (u du monde). */
 export const ALLURES = {
-  mouton: { foulee: 0.085, broute: 1.25, bond: 0.008 },
-  vache: { foulee: 0.13, broute: 1.2, bond: 0.01 },
-  cheval: { foulee: 0.15, broute: 1.5, bond: 0.012 },
-  chien: { foulee: 0.11, broute: 0.5, bond: 0.012 },
+  mouton: { foulee: 0.085 * TAILLES.mouton, broute: 1.25, bond: 0.008 * TAILLES.mouton },
+  vache: { foulee: 0.13 * TAILLES.vache, broute: 1.2, bond: 0.01 * TAILLES.vache },
+  cheval: { foulee: 0.15 * TAILLES.cheval, broute: 1.5, bond: 0.012 * TAILLES.cheval },
+  chien: { foulee: 0.11 * TAILLES.chien, broute: 0.5, bond: 0.012 * TAILLES.chien },
   habitant: { foulee: 0.09, broute: 0, bond: 0.008 },
 };
 
@@ -498,6 +516,190 @@ export function etatPassant(p, t, E) {
   return { x: x * E, z: z * E, cap, marche, phase, tourne, bond };
 }
 
+/** Écart voulu entre deux habitants (u logiques, centre à centre : ~0,26 dans le monde ; épaules à 0,045). */
+export const ESPACE_PERSONNEL = 0.075;
+
+/**
+ * Foule (D-070) : les habitants ne se touchent plus. Chacun garde son horaire (`etatPassant`), mais le suit
+ * avec sa propre horloge :
+ * - derrière quelqu'un qui va dans le même sens, il règle son pas sur lui (jusqu'à s'arrêter s'il le faut) ;
+ * - face à quelqu'un qui vient vers lui ou qui se tient sur son chemin, il s'écarte du côté libre (sa droite
+ *   quand on se croise) et ralentit un peu ;
+ * - deux habitants trop proches (au même but, par exemple) se décalent l'un de l'autre.
+ * Les cibles se calculent sur les positions de l'horaire (sans les écarts), puis allure et écarts les suivent
+ * en douceur : pas de va-et-vient, rien ne saute. Un retard pris ne se rattrape pas : l'horaire est cyclique.
+ */
+export function creerFoule(passants) {
+  const n = passants.length;
+  const horloge = new Float64Array(n);
+  const allure = new Float64Array(n).fill(1);
+  const ox = new Float64Array(n);
+  const oz = new Float64Array(n);
+  const cible = new Float64Array(n);
+  const patience = new Float64Array(n); // temps passé à attendre
+  let attend = new Int32Array(n).fill(-1); // qui chacun attend (image précédente)
+  let attendNouveau = new Int32Array(n).fill(-1);
+  const tx = new Float64Array(n);
+  const tz = new Float64Array(n);
+  const bx = new Float64Array(n);
+  const bz = new Float64Array(n);
+  const px = new Float64Array(n); // où l'horaire le mènera dans 1 s (on anticipe : les écarts se prennent en douceur)
+  const pz = new Float64Array(n);
+  const etats = new Array(n);
+  let avant = null;
+  const D = ESPACE_PERSONNEL;
+  const VUE = 0.3;
+  /** a réagit à b (dx, dz : de a vers b). */
+  const gener = (a, b, dx, dz) => {
+    const ea = etats[a];
+    const eb = etats[b];
+    if (ea.marche < 0.05) return;
+    const fx = Math.sin(ea.cap);
+    const fz = Math.cos(ea.cap);
+    const devant = dx * fx + dz * fz;
+    if (devant <= -0.06) return; // déjà dépassé
+    const enFace = devant > 0.005;
+    const cote = dx * -fz + dz * fx; // > 0 : b est à sa droite
+    if (Math.abs(cote) > D * 1.2) return;
+    const gx = Math.sin(eb.cap);
+    const gz = Math.cos(eb.cap);
+    const meme = fx * gx + fz * gz;
+    // deux qui s'attendent l'un l'autre depuis plus de 1,5 s : le premier des deux repart (et contourne l'autre)
+    const garde = (marge, dist = devant) => {
+      if (attend[b] === a && patience[a] > 1.5 && a < b) return 0.6;
+      const g = Math.min(1, Math.max(0, (dist - marge) / 0.1));
+      if (g < 0.3 && g < cible[a]) attendNouveau[a] = b;
+      return g;
+    };
+    if (meme > 0.3) {
+      // il suit quelqu'un : il garde ses distances (et s'arrête si l'autre s'arrête). Deux qui convergent se
+      // voient chacun « devant » : seul celui qui est derrière cède (sinon ils s'attendraient sans fin).
+      const devantAutre = -(dx * gx + dz * gz);
+      const derriere = eb.marche < 0.3 || devant > devantAutre + 1e-4 || (Math.abs(devant - devantAutre) <= 1e-4 && a < b);
+      if (enFace && derriere) cible[a] = Math.min(cible[a], garde(D * 1.15));
+      return;
+    }
+    if (!enFace) return;
+    const croise = fx * gz - fz * gx;
+    if (eb.marche >= 0.3 && meme > -0.6 && Math.abs(croise) > 0.3) {
+      // chemins qui se croisent (à un carrefour) : le plus loin du point de rencontre attend que l'autre passe
+      const sa = (dx * gz - dz * gx) / croise; // distance de a au point de rencontre
+      const sb = (dx * fz - dz * fx) / croise; // distance de b au point de rencontre
+      if (sa > 0 && sb > -D && (sa > sb + 1e-4 || (Math.abs(sa - sb) <= 1e-4 && a < b))) {
+        cible[a] = Math.min(cible[a], garde(D * 1.1, sa));
+        return;
+      }
+    }
+    if (eb.marche < 0.3) {
+      // quelqu'un se tient sur son chemin : il s'arrête avant lui, le temps qu'il reparte
+      cible[a] = Math.min(cible[a], garde(D * 1.1));
+    } else if (meme < -0.3) {
+      // de face : il ne passe que si l'écart de côté suffit ; sinon il attend le temps de s'écarter
+      const ok = Math.min(1, Math.max(0, (Math.abs(cote) - 0.035) / 0.02));
+      cible[a] = Math.min(cible[a], Math.max(ok * (0.55 + 0.45 * garde(D)), garde(D * 0.9)));
+    } else {
+      // il croise quelqu'un : il ralentit un peu
+      cible[a] = Math.min(cible[a], 0.55 + 0.45 * garde(D));
+    }
+  };
+  return {
+    etats,
+    /**
+     * Un pas de la foule au temps `temps` (s) ; `dehors(i)` dit si l'habitant i est sorti (la nuit, seuls les
+     * noctambules). Renvoie l'état de chacun (comme `etatPassant`, écarts et allure compris).
+     */
+    pas(temps, E, dehors = null) {
+      let dt = avant === null ? 0 : temps - avant;
+      if (avant === null || dt < 0 || dt > 1) {
+        // premier pas, ou retour d'un onglet resté caché : on recale les horloges sans rien éviter
+        for (let i = 0; i < n; i++) horloge[i] = avant === null ? temps : horloge[i] + Math.max(0, dt);
+        dt = 0;
+      }
+      avant = temps;
+      attendNouveau.fill(-1);
+      for (let i = 0; i < n; i++) {
+        etats[i] = etatPassant(passants[i], horloge[i], E);
+        bx[i] = etats[i].x / E;
+        bz[i] = etats[i].z / E;
+        const plus = etatPassant(passants[i], horloge[i] + 1, E); // où il veut aller, même s'il attend
+        px[i] = plus.x / E;
+        pz[i] = plus.z / E;
+        cible[i] = 1;
+        tx[i] = 0;
+        tz[i] = 0;
+      }
+      for (let i = 0; i < n; i++) {
+        if (dehors && !dehors(i)) continue;
+        for (let j = i + 1; j < n; j++) {
+          if (dehors && !dehors(j)) continue;
+          // Écart (D-070) : où les deux horaires passeront le plus près l'un de l'autre dans la seconde qui vient.
+          // Sa grandeur se lit sur les horaires ; sa direction sur les positions réelles (écarts compris),
+          // perpendiculaire au mouvement de l'un par rapport à l'autre : la même pour les deux (ils s'écartent
+          // chacun de son côté), et qui ne se retourne pas quand ils se dépassent.
+          const rx = bx[j] - bx[i];
+          const rz = bz[j] - bz[i];
+          const wx = px[j] - bx[j] - (px[i] - bx[i]);
+          const wz = pz[j] - bz[j] - (pz[i] - bz[i]);
+          const w2 = wx * wx + wz * wz;
+          // l'un derrière l'autre dans le même sens : seul compte l'écart présent (celui de derrière ralentit)
+          const memeSens = Math.sin(etats[i].cap) * Math.sin(etats[j].cap) + Math.cos(etats[i].cap) * Math.cos(etats[j].cap) > 0.3;
+          const tc = w2 > 1e-8 && !memeSens ? Math.min(1, Math.max(0, -(rx * wx + rz * wz) / w2)) : 0;
+          const proche = Math.min(Math.hypot(rx, rz), Math.hypot(rx + wx * tc, rz + wz * tc));
+          const dx = bx[j] + ox[j] - bx[i] - ox[i];
+          const dz = bz[j] + oz[j] - bz[i] - oz[i];
+          if (Math.min(proche, Math.hypot(dx, dz)) > VUE) continue;
+          if (proche < D * 1.5) {
+            let ux = dx + wx * tc;
+            let uz = dz + wz * tc;
+            let r = Math.hypot(ux, uz);
+            if (r < 1e-4) {
+              if (w2 > 1e-8) {
+                ux = -wz;
+                uz = wx;
+              } else {
+                const a = hacher(i, j, 117) * Math.PI * 2;
+                ux = Math.cos(a);
+                uz = Math.sin(a);
+              }
+              r = Math.hypot(ux, uz);
+            }
+            ux /= r;
+            uz /= r;
+            const k = (D - proche * (2 / 3)) * 0.55 * lisse((D * 1.5 - proche) / (D * 0.5)) * (1 - 0.5 * tc);
+            tx[i] -= ux * k;
+            tz[i] -= uz * k;
+            tx[j] += ux * k;
+            tz[j] += uz * k;
+          }
+          gener(i, j, dx, dz);
+          gener(j, i, -dx, -dz);
+        }
+      }
+      [attend, attendNouveau] = [attendNouveau, attend];
+      for (let i = 0; i < n; i++) {
+        const l = Math.hypot(tx[i], tz[i]);
+        if (l > 0.05) {
+          tx[i] *= 0.05 / l;
+          tz[i] *= 0.05 / l;
+        }
+        // on freine plus vite qu'on ne repart ; un écart se prend et se rend en ~0,5 s
+        const ka = 1 - Math.exp(-dt * (cible[i] < allure[i] ? 4 : 1.5));
+        const ko = 1 - Math.exp(-dt * 3);
+        allure[i] += (cible[i] - allure[i]) * ka;
+        patience[i] = attendNouveau[i] >= 0 && attendNouveau[i] === attend[i] ? patience[i] + dt : 0;
+        ox[i] += (tx[i] - ox[i]) * ko;
+        oz[i] += (tz[i] - oz[i]) * ko;
+        horloge[i] += dt * allure[i];
+        const e = etats[i];
+        e.x += ox[i] * E;
+        e.z += oz[i] * E;
+        e.marche *= allure[i];
+      }
+      return etats;
+    },
+  };
+}
+
 /**
  * Chien de berger : il trotte en arc autour du troupeau, d'un bout à l'autre de son arc, s'arrête un moment
  * le nez vers les moutons, puis repart dans l'autre sens.
@@ -505,7 +707,7 @@ export function etatPassant(p, t, E) {
 export function etatChien(c, t, E) {
   const al = ALLURES.chien;
   const longueur = c.r * c.arc;
-  const v = 0.16;
+  const v = 0.12;
   const Tw = longueur / v;
   const Tp = 4 + 3 * hacher(c.x, c.z, 116);
   const C = 2 * (Tw + Tp);
@@ -551,14 +753,14 @@ export function creerSystemeFaune() {
   const groupe = new THREE.Group();
   const uTemps = { value: 0 };
   const sortes = {
-    moutons: { geo: geometrieMouton(), corps: { foulee: 0.5 }, cap: PLAFONDS_FAUNE.moutons, ombre: 0.14, espece: 'mouton' },
-    vaches: { geo: geometrieVache(false), corps: { foulee: 0.42 }, cap: PLAFONDS_FAUNE.vaches, ombre: 0.24, espece: 'vache' },
-    vachesPie: { geo: geometrieVache(true), corps: { foulee: 0.42 }, cap: PLAFONDS_FAUNE.vaches, ombre: 0.24, espece: 'vache' },
-    chevaux: { geo: geometrieCheval(), corps: { foulee: 0.45 }, cap: PLAFONDS_FAUNE.chevaux, ombre: 0.24, espece: 'cheval' },
-    chiens: { geo: geometrieChien(), corps: { foulee: 0.65 }, cap: PLAFONDS_FAUNE.chiens, ombre: 0.1, espece: 'chien' },
-    passants: { geo: geometrieHabitant(false), corps: { foulee: 0.5 }, cap: PLAFONDS_FAUNE.passants, ombre: 0.07 },
-    passantsChapeau: { geo: geometrieHabitant(true), corps: { foulee: 0.5 }, cap: PLAFONDS_FAUNE.passants, ombre: 0.07 },
-    figurants: { geo: geometrieHabitant(false), corps: { foulee: 0.5 }, cap: PLAFONDS_FAUNE.figurants, ombre: 0.07 },
+    moutons: { geo: geometrieMouton(), corps: { foulee: 0.5, genou: GENOU_BETES, plie: 0.7 }, cap: PLAFONDS_FAUNE.moutons, ombre: 0.14, espece: 'mouton' },
+    vaches: { geo: geometrieVache(false), corps: { foulee: 0.42, genou: GENOU_BETES, plie: 0.6 }, cap: PLAFONDS_FAUNE.vaches, ombre: 0.24, espece: 'vache' },
+    vachesPie: { geo: geometrieVache(true), corps: { foulee: 0.42, genou: GENOU_BETES, plie: 0.6 }, cap: PLAFONDS_FAUNE.vaches, ombre: 0.24, espece: 'vache' },
+    chevaux: { geo: geometrieCheval(), corps: { foulee: 0.45, genou: 0.5, plie: 0.75 }, cap: PLAFONDS_FAUNE.chevaux, ombre: 0.24, espece: 'cheval' },
+    chiens: { geo: geometrieChien(), corps: { foulee: 0.65, genou: GENOU_BETES, plie: 0.8 }, cap: PLAFONDS_FAUNE.chiens, ombre: 0.1, espece: 'chien' },
+    passants: { geo: geometrieHabitant(false), corps: CORPS_HABITANT, cap: PLAFONDS_FAUNE.passants, ombre: 0.07 },
+    passantsChapeau: { geo: geometrieHabitant(true), corps: CORPS_HABITANT, cap: PLAFONDS_FAUNE.passants, ombre: 0.07 },
+    figurants: { geo: geometrieHabitant(false), corps: CORPS_HABITANT, cap: PLAFONDS_FAUNE.figurants, ombre: 0.07 },
   };
   const BETES = ['moutons', 'vaches', 'vachesPie', 'chevaux'];
   const meshes = {};
@@ -627,6 +829,9 @@ export function creerSystemeFaune() {
       const liste = etat.passants[p.chapeau ? 1 : 0];
       if (liste.length < PLAFONDS_FAUNE.passants) liste.push(p);
     }
+    etat.tousPassants = [...etat.passants[0], ...etat.passants[1]];
+    etat.rang = new Map(etat.tousPassants.map((p, i) => [p, i]));
+    etat.foule = creerFoule(etat.tousPassants);
     for (const nom of [...BETES, 'chiens']) {
       const liste = etat.betes[nom];
       const m = meshes[nom];
@@ -704,11 +909,11 @@ export function creerSystemeFaune() {
         const y = yTerrain(s.x / E, s.z / E) - 0.015;
         dummy.position.set(s.x, y + s.bond, s.z);
         dummy.rotation.set(0, s.cap, 0);
-        dummy.scale.setScalar(nom === 'moutons' ? 0.94 + 0.14 * hacher(b.x, b.z, 116) : 0.96 + 0.08 * hacher(b.x, b.z, 116));
+        dummy.scale.setScalar(TAILLES[b.espece] * (nom === 'moutons' ? 0.94 + 0.14 * hacher(b.x, b.z, 116) : 0.96 + 0.08 * hacher(b.x, b.z, 116)));
         dummy.updateMatrix();
         m.setMatrixAt(i, dummy.matrix);
         anim.setXYZW(i, s.tete, s.marche, s.phase, s.tourne);
-        ombre(s.x, y, s.z, sortes[nom].ombre, s.cap);
+        ombre(s.x, y, s.z, sortes[nom].ombre * TAILLES[b.espece], s.cap);
       });
       if (m.count) {
         m.instanceMatrix.needsUpdate = true;
@@ -717,11 +922,12 @@ export function creerSystemeFaune() {
     }
     // habitants : la nuit, seuls les noctambules sortent, avec leur lanterne
     let nLanternes = 0;
+    const foule = etat.foule.pas(temps, E, (i) => nuit < 0.45 || etat.tousPassants[i].noctambule);
     ['passants', 'passantsChapeau'].forEach((nom, j) => {
       const m = meshes[nom];
       const anim = sortes[nom].anim;
       etat.passants[j].forEach((p, i) => {
-        const s = etatPassant(p, temps, E);
+        const s = foule[etat.rang.get(p)];
         const y = yTerrain(s.x / E, s.z / E) - 0.015;
         const dehors = nuit < 0.45 || p.noctambule;
         dummy.position.set(s.x, y + s.bond, s.z);

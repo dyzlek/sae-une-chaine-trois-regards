@@ -13,6 +13,15 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-12 · S50 · O3 : échelle, rues, foule sans contact, genoux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Fleurs, herbe, blé et bêtes remis à l'échelle des habitants ; vraies rues de terre battue ; habitants qui ne se traversent plus ; genoux et buste.
+- Vérifié : `tests/campagne.test.js` (dont foule et genoux), « rien ne se chevauche » de 60 à 300 messages, captures des rues.
+- **Blocage :** limite d'usage atteinte ; la vie des villes (bavards, marchands, enfants, linge) n'est pas encore affichée, `npm test` complet pas relancé.
+- **Décisions :** `D-070`.
+
+---
+
 ### 2026-12-12 · S50 · O3 : marche fluide, villes sur un replat (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Habitants : départ et arrêt en douceur, trajets arrondis aux coudes, orientation lissée, demi-tour en trois pas, « tenir sa droite » sans reculer dans les virages.

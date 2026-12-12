@@ -14,6 +14,19 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-070 · Gens et bêtes à l'échelle, vraies rues, foule sans contact, genoux (O3, en cours)
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan : les gens se touchent, les mouvements ne sont pas réalistes, il n'y a pas vraiment de chemins, les fleurs sont plus grandes que les gens.
+- **Décision :**
+  - Échelle : herbe (×0,4 en hauteur), fleurs (×0,36), blé (~1 m), lavande et tournesols réduits ; bêtes à l'échelle d'un habitant de 1,75 m (`TAILLES` : mouton 0,6, vache 0,72, cheval 0,8, chien 0,55), foulées et emprises au sol réduites d'autant.
+  - Rues (`vieDesRues`, `rues.js`) : de chaque porte, le plus court chemin vers la place, le port ou une tête de pont, une rue déjà tracée coûtant 2,5 fois moins (les rues se rejoignent en arbre) ; ruban de terre battue posé sur le sol réellement dessiné (`hauteurMaillage`). Les habitants ne marchent que sur les rues, trajets « tirés » sans épingle à cheveux.
+  - Foule (`creerFoule`) : chacun suit son horaire avec sa propre horloge, ralentit derrière quelqu'un, cède le passage au carrefour, attend face à quelqu'un d'arrêté, et s'écarte avant de croiser (écart prévu sur la seconde à venir, perpendiculaire au mouvement relatif). Testé : jamais moins de 0,035 u entre deux habitants.
+  - Genoux (bas de membre = partie + 10) pour les gens et les bêtes, buste qui tourne et corps penché chez l'habitant.
+- **Écarté :** pas de côté choisi par chacun selon sa propre direction (les deux s'écartaient du même côté en biais) ; écart calculé sur les seuls horaires (il se retourne quand deux horaires se dépassent) ; patience qui laissait passer au travers.
+- **Reste à faire :** affichage de la vie des villes (bavards calculés dans `vieDesVilles`, marchands, rondes d'enfants, linge : calcul à finir).
+
+---
+
 ### D-069 · Marche fluide des habitants et sol aplani sous les villes (O3)
 - **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
 - **Contexte :** retour de Dylan sur D-068 : « les mouvements des gens ne sont pas fluides » et « le terrain est trop élevé dans les villes ». Sur ses captures, les maisons montaient la colline une à une, chacune sur sa petite terrasse, avec des marches de terrain et des soubassements à nu. (Sa capture de la fontaine coiffée d'un toit datait d'avant la correction de D-068.)

@@ -27,9 +27,10 @@ import { creerSystemePort } from './port.js';
 import { creerSystemePonts } from './ponts.js';
 import { creerFumeeDouce } from './fumee.js';
 import { VENT } from './vent.js';
-import { calculerCampagne, dansChamp, filtrerDecors, filtreVegetation } from './campagne.js';
+import { calculerCampagne, dansChamp, filtrerDecors, filtreVegetation, surUneRue } from './campagne.js';
 import { creerSystemeCultures } from './cultures.js';
 import { creerSystemeFaune } from './faune.js';
+import { creerRues } from './rues.js';
 import { creerEtiquettes } from './etiquettes.js';
 import { Y_PONTON } from './port.js';
 
@@ -460,6 +461,9 @@ function creerDecorsO3() {
   groupe.add(cultures.groupe);
   const faune = creerSystemeFaune();
   groupe.add(faune.groupe);
+  // 11. Rues de terre battue (D-070) : de chaque porte à la place, au port ou à une tête de pont
+  const rues = creerRues();
+  groupe.add(rues.mesh);
 
   const tous = [
     fumee, baliseA, baliseB, baliseC, poteaux,
@@ -478,6 +482,7 @@ function creerDecorsO3() {
     port,
     ponts,
     cultures,
+    rues,
     faune,
   };
 }
@@ -790,6 +795,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   marquer([decors.maisons.groupe, decors.port.groupe, decors.ponts.groupe], 'Village et port');
   marquer([decors.cultures.groupe], 'Champs et place');
   marquer([decors.faune.groupe], 'Bêtes, habitants, vie marine');
+  marquer([decors.rues.mesh], 'Rues');
   const perf = { triangles: 0, appels: 0, fps: 0, msImage: 0, images: 0, depuis: performance.now(), ombresImage: 0, ombresParSeconde: 0 };
 
   // ---------- Dessiner un état du terrain + transition douce T4 (1,5 s) ----------
@@ -979,7 +985,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   function marqueVillage(village, lx, lz) {
     let chemin = 0;
     let place = 0;
-    for (const s of village.chemins) {
+    for (const s of village.cheminsPeints ?? village.chemins) {
       const l = s.largeur;
       if (lx < Math.min(s.a[0], s.b[0]) - l || lx > Math.max(s.a[0], s.b[0]) + l) continue;
       if (lz < Math.min(s.a[1], s.b[1]) - l || lz > Math.max(s.a[1], s.b[1]) + l) continue;
@@ -1015,6 +1021,49 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     return null;
   }
 
+  /**
+   * Hauteur exacte du maillage affiché du terrain (D-070) au point logique (lx, lz), avec les hauteurs finales
+   * `ys` de ses sommets : on retrouve le triangle (grille déformée de 256 × 256) et on interpole. Les facettes
+   * du rendu s'écartent de la hauteur lisse : les rues et les pieds des gens et des bêtes suivent le vrai sol.
+   */
+  function hauteurMaillage(ys) {
+    const p = sol.geometry.attributes.position.array;
+    const N = SEGMENTS_TERRAIN;
+    const W = N + 1;
+    const pas = TAILLE_MONDE / N;
+    const demi = TAILLE_MONDE / 2;
+    return (lx, lz) => {
+      const wx = lx * ECHELLE_MONDE;
+      const wz = lz * ECHELLE_MONDE;
+      const cx = Math.floor((wx + demi) / pas);
+      const cz = Math.floor((wz + demi) / pas);
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ix = cx + dx;
+          const iy = cz + dz;
+          if (ix < 0 || iy < 0 || ix >= N || iy >= N) continue;
+          const a = ix + W * iy;
+          const b = ix + W * (iy + 1);
+          const c = ix + 1 + W * (iy + 1);
+          const d = ix + 1 + W * iy;
+          for (const [i, j, k] of [[a, b, d], [b, c, d]]) {
+            const x1 = p[3 * i]; const z1 = p[3 * i + 2];
+            const x2 = p[3 * j]; const z2 = p[3 * j + 2];
+            const x3 = p[3 * k]; const z3 = p[3 * k + 2];
+            const det = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3);
+            if (Math.abs(det) < 1e-12) continue;
+            const u = ((z2 - z3) * (wx - x3) + (x3 - x2) * (wz - z3)) / det;
+            const v = ((z3 - z1) * (wx - x3) + (x1 - x3) * (wz - z3)) / det;
+            const w = 1 - u - v;
+            if (u >= -1e-6 && v >= -1e-6 && w >= -1e-6) return u * ys[i] + v * ys[j] + w * ys[k];
+          }
+        }
+      }
+      return null;
+    };
+  }
+  let hauteurSol = null;
+
   function placerDecorsO3(etat, d, terrasses, messages = [], village = null, darses = [], campagne = null) {
     const foyer = etat.foyerVolcan ?? null;
     if (foyer && foyer.eruptions >= 1) {
@@ -1040,6 +1089,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const yBrut = hauteurLowPoly(lx, lz, s, foyer, pl);
       return creuserDarses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, appliquerTerrasses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, yBrut, terrasses), darses);
     };
+    // le sol tel qu'il est dessiné (facettes comprises), pour les rues et les pieds des gens et des bêtes
+    const ySol = (lx, lz) => hauteurSol?.(lx, lz) ?? yTerrain(lx, lz);
 
     // 1. Balises de nœuds (séparées par forme : A pyramide Cyan, B cube Ambre, C losange Violet)
     balisesActives = { a: [], b: [], c: [] };
@@ -1106,8 +1157,9 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
     // 7. Campagne (D-067) : cultures et place, bêtes et habitants, vie marine ; noms des lieux
     const cp = campagne ?? calculerCampagne(etat, null, messages);
-    decors.cultures.poser(cp, ECHELLE_MONDE, yTerrain, (x, z) => surChemin(x, z, 0.03) || surBati(x, z, 0.04));
-    decors.faune.poser(cp, ECHELLE_MONDE, yTerrain, { yPonton: Y_PONTON, amplitude: () => uniformes.uAmplitude.value });
+    decors.cultures.poser(cp, ECHELLE_MONDE, yTerrain, (x, z) => surChemin(x, z, 0.03) || surBati(x, z, 0.04) || surUneRue(cp, x, z, 0.07));
+    decors.rues.poser(cp.rues, ECHELLE_MONDE, ySol);
+    decors.faune.poser(cp, ECHELLE_MONDE, ySol, { yPonton: Y_PONTON, amplitude: () => uniformes.uAmplitude.value });
     etiquettes.poser(v.lieux ?? [], ECHELLE_MONDE, yTerrain);
 
     animerO3(mouvementReduit ? 0.35 : uniformes.uTemps.value);
@@ -1207,6 +1259,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const decorsCalcules = calculerDecors(etat, messages);
     const village = calculerVillage(etat, messages, decorsCalcules);
     const campagne = calculerCampagne(etat, village, messages, decorsCalcules);
+    village.cheminsPeints = campagne.cheminsHorsRues; // les liens de maison à maison sont devenus des rues (D-070)
     const yBrut = (x, z) => {
       const s = echantillonnerLogique(etat, x, z);
       const pe = s.h > -0.45 ? penteLogique(etat, x, z) : 0;
@@ -1304,6 +1357,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       poser(1);
     }
 
+    hauteurSol = hauteurMaillage(versY.slice());
     placerDecorsO3(etat, decorsCalcules, terrasses, messages, village, darses, campagne);
     demanderOmbre();
   }

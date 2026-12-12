@@ -343,16 +343,17 @@ export function creerSystemeCultures() {
 
     for (const c of campagne.champs) {
       if (c.culture === 'ble') {
-        planter(c, 0.19, (x, z, i, j, u) => ajouter('epis', x * E, yTerrain(x, z) - 0.02, z * E, u * 6.283, 0.85 + 0.3 * u));
+        // D-070 : blé à hauteur de hanche (~1 m), pas à hauteur d'homme ; les touffes gardent leur largeur
+        planter(c, 0.19, (x, z, i, j, u) => ajouter('epis', x * E, yTerrain(x, z) - 0.02, z * E, u * 6.283, [0.9 + 0.2 * u, 0.42 + 0.1 * u, 0.9 + 0.2 * u]));
         if (c.graine < 0.6) {
           const [x, z] = pointDuChamp(c, c.long * 0.12, -c.large * 0.08);
           ajouter('epouvantails', x * E, yTerrain(x, z) - 0.03, z * E, c.graine * 6.283, 1, CHEMISES[Math.floor(c.graine * 10) % CHEMISES.length]);
         }
       } else if (c.culture === 'lavande') {
         const W = c.large * E;
-        const nbRangs = Math.max(1, Math.floor(W / 0.36));
+        const nbRangs = Math.max(1, Math.floor(W / 0.3));
         const L = c.long * E;
-        const nbPieds = Math.max(1, Math.floor(L / 0.26));
+        const nbPieds = Math.max(1, Math.floor(L / 0.2));
         for (let j = 0; j < nbRangs; j++) {
           for (let i = 0; i < nbPieds; i++) {
             const a = (-L / 2 + (i + 0.5) * (L / nbPieds)) / E;
@@ -360,12 +361,12 @@ export function creerSystemeCultures() {
             const [x, z] = pointDuChamp(c, a, b);
             if (filtre(x, z)) continue;
             const u = hacher(x, z, 94);
-            ajouter('lavandes', x * E, yTerrain(x, z) - 0.03, z * E, u * 6.283, [0.9 + 0.25 * u, 0.85 + 0.3 * hacher(x, z, 95), 0.9 + 0.25 * u]);
+            ajouter('lavandes', x * E, yTerrain(x, z) - 0.03, z * E, u * 6.283, [0.72 + 0.15 * u, 0.55 + 0.15 * hacher(x, z, 95), 0.72 + 0.15 * u]);
           }
         }
       } else if (c.culture === 'tournesol') {
         const cap = Math.atan2(SOLEIL[0], SOLEIL[1]);
-        planter(c, 0.25, (x, z, i, j, u) => ajouter('tournesols', x * E, yTerrain(x, z) - 0.02, z * E, cap + (u - 0.5) * 0.5, 0.85 + 0.3 * u));
+        planter(c, 0.22, (x, z, i, j, u) => ajouter('tournesols', x * E, yTerrain(x, z) - 0.02, z * E, cap + (u - 0.5) * 0.5, 0.62 + 0.18 * u)); // ~1,8 m
       } else if (c.culture === 'labour') {
         rangs(c, 0.2, SOL_SILLON.labour);
       } else if (c.culture === 'foin') {

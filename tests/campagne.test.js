@@ -160,7 +160,7 @@ test('Géométries · légères, avec leurs attributs de teinte et de corps', as
   const cultures = await import('../app/public/oeuvre/cultures.js');
   const { geometrieFleur } = await import('../app/public/oeuvre/ambiance.js');
   const tri = (g) => g.attributes.position.count / 3;
-  for (const [nom, max] of [['Mouton', 200], ['Vache', 280], ['Cheval', 280], ['Chien', 200], ['Habitant', 270], ['Pecheur', 140], ['Berger', 140], ['Dauphin', 90], ['Baleine', 160]]) {
+  for (const [nom, max] of [['Mouton', 240], ['Vache', 330], ['Cheval', 330], ['Chien', 240], ['Habitant', 290], ['Pecheur', 140], ['Berger', 140], ['Dauphin', 90], ['Baleine', 160]]) {
     const g = faune[`geometrie${nom}`]();
     assert.ok(tri(g) <= max, `${nom} : ${tri(g)} triangles`);
     assert.ok(g.attributes.aTeinte && g.attributes.aPartie && g.attributes.color, nom);
@@ -169,8 +169,11 @@ test('Géométries · légères, avec leurs attributs de teinte et de corps', as
   for (const g of [faune.geometrieMouton(), faune.geometrieVache(true), faune.geometrieCheval(), faune.geometrieChien()]) {
     const parties = new Set(g.attributes.aPartie.array);
     for (const p of [0, 1, 2, 3, 4, 5, 6]) assert.ok(parties.has(p), `partie ${p}`);
+    for (const p of [12, 13, 14, 15]) assert.ok(parties.has(p), `bas de la patte ${p - 10} (genou, D-070)`);
     assert.ok(g.attributes.aPivot.array.some((v) => v > 0.1), 'articulations');
   }
+  const jambes = new Set(faune.geometrieHabitant(true).attributes.aPartie.array);
+  assert.ok(jambes.has(12) && jambes.has(13), 'tibias de l’habitant (genoux)');
   const pie = faune.geometrieVache(true).attributes.aTeinte.array;
   assert.ok(pie.some((t) => t === 0) && pie.some((t) => t === 1), 'vache pie : taches de la couleur de l’instance sur fond blanc');
   for (const [nom, max] of [['Ble', 30], ['Lavande', 100], ['Tournesol', 24], ['Etal', 160], ['Fontaine', 200], ['Puits', 100]]) {
@@ -186,19 +189,21 @@ test('Géométries · légères, avec leurs attributs de teinte et de corps', as
 test('Matériau vivant · shader complété aux bons endroits (vColor est un vec4 dans Three.js)', () => {
   const vs = THREE.ShaderLib.standard.vertexShader;
   assert.ok(vs.includes('#include <begin_vertex>') && vs.includes('#include <color_vertex>'));
-  const mat = materiauVivant({ uTemps: { value: 0 }, vent: 1, ondes: true, teinte: true, corps: { foulee: 0.5 } });
+  const mat = materiauVivant({ uTemps: { value: 0 }, vent: 1, ondes: true, teinte: true, corps: { foulee: 0.5, genou: 0.545, plie: 0.9, buste: true } });
   const shader = { uniforms: {}, vertexShader: vs, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
   mat.onBeforeCompile(shader);
   assert.match(shader.vertexShader, /vColor = vec4\(1\.0\)/);
   assert.match(shader.vertexShader, /attribute vec4 aAnim/);
   assert.match(shader.vertexShader, /attribute vec2 aPivot/);
   assert.match(shader.fragmentShader, /vOnde/);
+  assert.match(shader.vertexShader, /aPartie > 9\.5/, 'genoux (D-070)');
+  assert.match(shader.vertexShader, /le buste tourne/, 'buste (D-070)');
   assert.ok(!shader.vertexShader.includes('#include <color_vertex>'));
 });
 
 test('Systèmes · cultures et faune posées, animées de jour et de nuit', async () => {
   const { creerSystemeCultures } = await import('../app/public/oeuvre/cultures.js');
-  const { creerSystemeFaune, etatBete, etatPassant, etatChien, ALLURES } = await import('../app/public/oeuvre/faune.js');
+  const { creerSystemeFaune, etatBete, etatPassant, etatChien, ALLURES, creerFoule } = await import('../app/public/oeuvre/faune.js');
   const { campagne: c } = monde(300);
   const cu = creerSystemeCultures();
   cu.poser(c, 3.4, () => 0.5);
@@ -260,6 +265,23 @@ test('Systèmes · cultures et faune posées, animées de jour et de nuit', asyn
       prec = e;
       vPrec = v;
     }
+  }
+  // la foule (D-070) : deux habitants ne se traversent jamais (épaules à 0,045 ; corps à ~0,03), et les
+  // écarts pour s'éviter restent des pas, pas des glissades
+  for (const n of [120, 300]) {
+    const { campagne } = mondeComplet(ordreDeChaine(genererBase(n)));
+    const foule = creerFoule(campagne.passants);
+    let min = Infinity;
+    let prec = null;
+    for (let k = 0; k < 2400; k++) {
+      const e = foule.pas(k * 0.05, 1);
+      for (let i = 0; i < e.length; i++) {
+        for (let j = i + 1; j < e.length; j++) if (k > 20) min = Math.min(min, Math.hypot(e[i].x - e[j].x, e[i].z - e[j].z));
+        if (prec) assert.ok(Math.hypot(e[i].x - prec[i][0], e[i].z - prec[i][1]) / 0.05 < 0.2, 'un habitant glisse');
+      }
+      prec = e.map((s) => [s.x, s.z]);
+    }
+    assert.ok(min > 0.035, `${n} messages : deux habitants se traversent (${min.toFixed(3)})`);
   }
   // le chien trotte sur son arc, autour du troupeau, sans jamais passer dessus
   const ch = c.chiens[0];
