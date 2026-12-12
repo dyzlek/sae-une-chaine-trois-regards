@@ -16,15 +16,19 @@
 //   est refondé sur le site de l'étape suivante (36e, 60e… message) encore valable. Le village ne saute
 //   donc pas d'une île à l'autre à chaque message.
 // - Des chemins de terre relient les maisons à la place du port (arbre couvrant de poids minimal).
+// - Des ponts relient les îles : le 1er au 50e message, puis un tous les 60 (4 au plus), sur les détroits
+//   les plus courts (pierre à arches pour le 1er, le 3e et ceux près du village, bois sur chevalets sinon). Chacun est choisi sur
+//   l'île de son apparition et gardé tant qu'il enjambe toujours l'eau entre deux îles.
 // Aucun tirage : les variations (modèle, teinte, lumière) viennent d'un hachage de la position.
 
 import { smoothstep } from './alea.js';
 import { COTE, TAILLE, etatInitial } from './terrain.js';
 import { echantillonner, pente, facteurPlage } from './decors.js';
 import { ordreDeChaine, sculpter } from './sculpture.js';
+import { CAP_FACE_AU_VENT } from './vent.js';
 
-export const PLAFONDS_VILLAGE = { maisons: 36, village: 20, hameau: 4, hameaux: 4, barques: 6 };
-export const SEUILS_VILLAGE = { port: 12, parMaison: 8, digue: 40, moulin: 60, chapelle: 90 };
+export const PLAFONDS_VILLAGE = { maisons: 36, village: 20, hameau: 4, hameaux: 4, barques: 6, ponts: 4 };
+export const SEUILS_VILLAGE = { port: 12, parMaison: 8, digue: 40, moulin: 60, chapelle: 90, pont: 50, parPont: 60 };
 
 /** Modèles de maisons (maisons.js) : 0 maison de pêcheur, 1 maison à étage, 2 longère, 3 maison à toit en croupe. */
 export const MODELES_MAISONS = ['pecheur', 'etage', 'longere', 'croupe'];
@@ -311,8 +315,24 @@ function ouvrages(etat, s, { digue, hameau }) {
     longueur = d;
   }
   const decalage = hameau ? 0 : cote * 0.42;
-  const finPonton = hameau ? 0.75 : 0.15 + longueur * 0.65;
-  const ponton = { a: lat(decalage, -0.05), b: lat(decalage, finPonton), decalage, debut: -0.05, fin: finPonton };
+  // ponton : il part du bord de l'eau (pas du milieu de la plage) et va jusqu'à une eau assez profonde
+  // pour que les barques flottent à son bout
+  const sous = (d) => hauteur(etat, ...lat(decalage, d));
+  let debut = -0.2;
+  for (let d = -0.3; d <= 0.7; d += 0.05) {
+    if (sous(d) < 0.03) {
+      debut = d - 0.1;
+      break;
+    }
+  }
+  const finMin = hameau ? debut + 0.6 : 0.15 + longueur * 0.65;
+  const finMax = hameau ? debut + 1.4 : longueur - 0.1;
+  let fin = finMin;
+  for (let d = finMin; d <= finMax; d += 0.05) {
+    fin = d;
+    if (sous(d) < -0.26) break;
+  }
+  const ponton = { a: lat(decalage, debut), b: lat(decalage, fin), decalage, debut, fin };
   return {
     x, z, dx, dz, cote,
     digue: digue ? { a: lat(0, -0.3), b: lat(0, longueur), longueur } : null,
@@ -321,13 +341,14 @@ function ouvrages(etat, s, { digue, hameau }) {
   };
 }
 
-/** Segments à éviter par les voiliers (navigation.js) : digue et ponton, avec leur marge. */
+/** Segments à éviter par les voiliers (navigation.js) : digues, pontons et ponts, avec leur marge. */
 export function obstaclesPort(village) {
   const obs = [];
   for (const p of village?.ports ?? []) {
     if (p.digue) obs.push({ a: p.digue.a, b: p.digue.b, r: 0.32 });
     obs.push({ a: p.ponton.a, b: p.ponton.b, r: 0.42 });
   }
+  for (const p of village?.ponts ?? []) obs.push({ a: p.a, b: p.b, r: 0.34 });
   return obs;
 }
 
@@ -404,21 +425,100 @@ function chemins(points) {
 function barques(etat, p, nb) {
   const res = [];
   const cap = Math.atan2(p.dx, p.dz);
+  // du bout du ponton (l'eau la plus profonde) vers la plage
   for (let k = 0; k < 10 && res.length < nb; k++) {
-    const d = p.ponton.debut + 0.3 + Math.floor(k / 2) * 0.3;
-    if (d > p.ponton.fin + 0.05) break;
+    const d = p.ponton.fin - 0.12 - Math.floor(k / 2) * 0.3;
+    if (d < p.ponton.debut + 0.2) break;
     const c = p.ponton.decalage + (k % 2 === 0 ? 1 : -1) * 0.17;
     if (!p.digue && Math.abs(c) < 0.01) continue;
     if (p.digue && Math.abs(c) < 0.24) continue; // pas collée à la digue
     const x = p.x + p.dx * d - p.dz * c;
     const z = p.z + p.dz * d + p.dx * c;
-    if (hauteur(etat, x, z) > -0.06) continue; // une barque cale peu : un peu d'eau suffit
+    if (hauteur(etat, x, z) > -0.12) continue; // à flot, jamais posée sur le sable
     res.push({ x, z, cap: cap + (hacher(x, z, 5) - 0.5) * 0.3, phase: hacher(x, z, 6) * Math.PI * 2 });
   }
   return res;
 }
 
-const VIDE = { ports: [], maisons: [], chapelle: null, moulin: null, barques: [], chemins: [], places: [] };
+// ==================== ponts ====================
+
+const LONGUEUR_PONT_MAX = 4.4; // u logiques (~15 u monde) : au-delà, ce serait une digue, plus un pont
+
+/** L'intérieur du segment [A ; B] passe au-dessus de l'eau (pas de terre au milieu). */
+function enjambeEau(etat, ax, az, bx, bz) {
+  let eau = 0;
+  let n = 0;
+  for (let t = 0.12; t <= 0.885; t += 0.045) {
+    const h = hauteur(etat, ax + (bx - ax) * t, az + (bz - az) * t);
+    if (h > 0.04) return false;
+    n++;
+    if (h < -0.05) eau++;
+  }
+  return eau >= 0.6 * n;
+}
+
+/** Meilleur pont pour chaque couple d'îles : le plus court entre deux appuis bas et doux, au bord de l'eau. */
+export function candidatsPonts(etat, iles = etiqueterIles(etat)) {
+  const foyer = etat.foyerVolcan ?? null;
+  const appuis = [];
+  for (let z = -16; z <= 16; z += 0.3) {
+    for (let x = -16; x <= 16; x += 0.3) {
+      const s = echantillonner(etat, x, z);
+      if (s.h < 0.12 || s.h > 0.7 || s.volc > 0.15) continue;
+      if (foyer && Math.hypot(x - foyer.x, z - foyer.z) < 4.5) continue;
+      let bord = false;
+      for (let k = 0; k < 8 && !bord; k++) {
+        const a = (k * Math.PI) / 4;
+        if (hauteur(etat, x + Math.cos(a) * 0.6, z + Math.sin(a) * 0.6) < -0.05) bord = true;
+      }
+      if (!bord) continue;
+      const p = pente(etat, x, z);
+      if (p > 0.55 && facteurPlage(x, z, p) < 0.2) continue;
+      const ile = ileEn(iles, x, z);
+      if (ile >= 0) appuis.push({ x, z, h: s.h, ile });
+    }
+  }
+  const meilleurs = new Map();
+  for (let i = 0; i < appuis.length; i++) {
+    const A = appuis[i];
+    for (let j = i + 1; j < appuis.length; j++) {
+      const B = appuis[j];
+      if (A.ile === B.ile) continue;
+      const d = Math.hypot(A.x - B.x, A.z - B.z);
+      if (d < 0.9 || d > LONGUEUR_PONT_MAX) continue;
+      const note = d + 1.5 * Math.abs(A.h - B.h);
+      const cle = A.ile < B.ile ? `${A.ile}-${B.ile}` : `${B.ile}-${A.ile}`;
+      if (meilleurs.has(cle) && meilleurs.get(cle).note <= note) continue;
+      if (!enjambeEau(etat, A.x, A.z, B.x, B.z)) continue;
+      meilleurs.set(cle, { a: [A.x, A.z], b: [B.x, B.z], note, longueur: d });
+    }
+  }
+  return [...meilleurs.values()].sort((p, q) => p.note - q.note || p.a[0] - q.a[0]);
+}
+
+/** Ponts possibles sur l'île telle qu'elle était après `n` messages (mis en cache, comme les fondations). */
+function pontsDeFondation(ordonnes, n) {
+  const cle = `ponts|${ordonnes.slice(0, n).map((m) => `${m.id}:${m.values?.emotion}:${m.values?.energie}:${m.values?.chaleur}:${m.values?.densite}:${m.values?.masquer}`).join('|')}`;
+  if (fondations.has(cle)) return fondations.get(cle);
+  const e = etatInitial();
+  sculpter(e, ordonnes.slice(0, n));
+  const res = candidatsPonts(e, etiqueterIles(e));
+  if (fondations.size > 64) fondations.clear();
+  fondations.set(cle, res);
+  return res;
+}
+
+/** Un pont fondé tient toujours : ses deux appuis sur deux îles différentes, l'eau toujours dessous. */
+function pontTient(etat, iles, c) {
+  const ha = hauteur(etat, ...c.a);
+  const hb = hauteur(etat, ...c.b);
+  if (ha < 0.05 || hb < 0.05 || ha > 1.0 || hb > 1.0) return false;
+  const ia = ileEn(iles, ...c.a);
+  const ib = ileEn(iles, ...c.b);
+  return ia >= 0 && ib >= 0 && ia !== ib && enjambeEau(etat, ...c.a, ...c.b);
+}
+
+const VIDE = { ports: [], maisons: [], chapelle: null, moulin: null, barques: [], chemins: [], places: [], ponts: [] };
 
 /**
  * Village, port et hameaux de l'état `etat`, pour les `messages` de la chaîne.
@@ -490,13 +590,43 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     if (spotMoulin) break;
   }
 
+  // ---- ponts : le 1er au 50e message, puis un tous les 60 ; chacun fondé sur l'île de son apparition ----
+  const nbPonts = N >= SEUILS_VILLAGE.pont
+    ? Math.min(PLAFONDS_VILLAGE.ponts, 1 + Math.floor((N - SEUILS_VILLAGE.pont) / SEUILS_VILLAGE.parPont)) : 0;
+  const ponts = [];
+  const ouvragesPort = obstaclesPort({ ports: [port] });
+  const genants = [...phares, ...(spotChapelle ? [spotChapelle] : []), ...(spotMoulin ? [spotMoulin] : []), place];
+  const iles2 = (c) => {
+    const a = ileEn(iles, ...c.a);
+    const b = ileEn(iles, ...c.b);
+    return a < b ? `${a}-${b}` : `${b}-${a}`;
+  };
+  for (let k = 0; k < nbPonts; k++) {
+    for (const c of pontsDeFondation(ordonnes, SEUILS_VILLAGE.pont + k * SEUILS_VILLAGE.parPont)) {
+      if (!pontTient(etat, iles, c)) continue;
+      if (ponts.some((p) => iles2(p) === iles2(c) || Math.hypot(p.a[0] - c.a[0], p.a[1] - c.a[1]) < 3)) continue;
+      if (genants.some((f) => distanceSegment(f.x, f.z, ...c.a, ...c.b) < 0.75)) continue;
+      if (ouvragesPort.some((o) => [o.a, o.b, c.a, c.b].some((q, i) => (i < 2
+        ? distanceSegment(...q, ...c.a, ...c.b)
+        : distanceSegment(...q, ...o.a, ...o.b)) < 0.8))) continue;
+      // le 1er et le 3e pont sont de pierre (ouvrages du bourg), les autres de bois ; près du village, pierre
+      const pierre = k % 2 === 0 || distanceSegment(place.x, place.z, ...c.a, ...c.b) < 6;
+      ponts.push({ a: c.a, b: c.b, longueur: c.longueur, type: pierre ? 'pierre' : 'bois' });
+      break;
+    }
+  }
+
   const reserves = [
     { x: place.x, z: place.z, r: place.r + 0.12 },
     ...phares.map((p) => ({ x: p.x, z: p.z, r: 0.7 })),
+    ...ponts.flatMap((p) => [{ x: p.a[0], z: p.a[1], r: 0.5 }, { x: p.b[0], z: p.b[1], r: 0.5 }]),
   ];
   if (spotChapelle) reserves.push({ x: spotChapelle.x, z: spotChapelle.z, r: 0.62 });
   if (spotMoulin) reserves.push({ x: spotMoulin.x, z: spotMoulin.z, r: 0.6 });
-  const segsPort = [{ a: [centre.x, centre.z], b: [fondation.x + fondation.dx * 0.3, fondation.z + fondation.dz * 0.3], r: 0.3 }];
+  const segsPort = [
+    { a: [centre.x, centre.z], b: [fondation.x + fondation.dx * 0.3, fondation.z + fondation.dz * 0.3], r: 0.3 },
+    ...ponts.map((p) => ({ a: p.a, b: p.b, r: 0.3 })),
+  ];
   const spotsVillage = emplacements(etat, iles, centre, [fondation.dx, fondation.dz], principal.ile, 3.4, {
     reserves, eviterSegments: segsPort, sep: 0.5, nbMax: PLAFONDS_VILLAGE.village, versEau: versEauPrincipal,
   });
@@ -514,8 +644,11 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     const centreH = { x: f.x - f.dx * 0.75, z: f.z - f.dz * 0.75 };
     centreH.h = hauteur(etat, centreH.x, centreH.z);
     const spots = emplacements(etat, iles, centreH, [f.dx, f.dz], s.ile, 1.4, {
-      reserves: phares.map((f) => ({ x: f.x, z: f.z, r: 0.7 })),
-      eviterSegments: [{ a: [s.x - s.dx * 0.5, s.z - s.dz * 0.5], b: [s.x + s.dx * 0.2, s.z + s.dz * 0.2], r: 0.22 }],
+      reserves: reserves.slice(1),
+      eviterSegments: [
+        { a: [s.x - s.dx * 0.5, s.z - s.dz * 0.5], b: [s.x + s.dx * 0.2, s.z + s.dz * 0.2], r: 0.22 },
+        ...ponts.map((p) => ({ a: p.a, b: p.b, r: 0.3 })),
+      ],
       sep: 0.56,
       nbMax: PLAFONDS_VILLAGE.hameau,
       versEau: (c) => versEau(etat, c, [s.x + s.dx * 0.4, s.z + s.dz * 0.4], 0.25),
@@ -564,7 +697,8 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
       noeud: m?.node in { 'noeud-a': 1, 'noeud-b': 1, 'noeud-c': 1 } ? m.node : 'noeud-c',
       lumiere: hacher(spot.x, spot.z, 8) < 0.75 ? 0.65 + 0.35 * hacher(spot.x, spot.z, 9) : 0,
       echelle: 0.92 + 0.16 * hacher(spot.x, spot.z, 10),
-      cheminee: hacher(spot.x, spot.z, 11) < 0.7,
+      // le feu ne brûle pas partout : plus de cheminées qui fument au nord (froid) qu'au sud
+      fume: hacher(spot.x, spot.z, 11) < [0.45, 0.33, 0.2][spot.warm > 0.62 ? 2 : spot.warm < 0.42 ? 0 : 1],
       hameau: lieu,
     });
   }
@@ -574,7 +708,7 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     ? { ...spotChapelle, rot: Math.atan2(...versEauPrincipal(spotChapelle)), style: 1 }
     : null;
   const moulin = N >= SEUILS_VILLAGE.moulin && spotMoulin
-    ? { ...spotMoulin, rot: Math.atan2(VISEE[0], VISEE[1]) + hacher(spotMoulin.x, spotMoulin.z, 2) * 0.8 - 0.4 }
+    ? { ...spotMoulin, rot: CAP_FACE_AU_VENT + (hacher(spotMoulin.x, spotMoulin.z, 2) - 0.5) * 0.2 } // ailes face au vent
     : null;
 
   const ports = [port];
@@ -594,6 +728,24 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     const racine = { x: h.port.x - h.port.dx * 0.15, z: h.port.z - h.port.dz * 0.15, h: 0.1 };
     lesChemins.push(...chemins([racine, ...leurs]).map((s) => ({ ...s, largeur: 0.11 })));
   });
+  // chaque bout de pont se prolonge par un chemin, jusqu'à la maison la plus proche s'il y en a une
+  for (const p of ponts) {
+    for (const [e, o] of [[p.a, p.b], [p.b, p.a]]) {
+      const l = Math.hypot(e[0] - o[0], e[1] - o[1]);
+      const tete = [e[0] + ((e[0] - o[0]) / l) * 0.35, e[1] + ((e[1] - o[1]) / l) * 0.35];
+      lesChemins.push({ a: e, b: tete, largeur: 0.12 });
+      let proche = null;
+      let dMin = 2.6;
+      for (const m of [...maisons, place]) {
+        const d = Math.hypot(m.x - tete[0], m.z - tete[1]);
+        if (d < dMin) {
+          dMin = d;
+          proche = m;
+        }
+      }
+      if (proche) lesChemins.push({ a: tete, b: [proche.x, proche.z], largeur: 0.11 });
+    }
+  }
 
   return {
     ports,
@@ -603,6 +755,7 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     barques: lesBarques,
     chemins: lesChemins,
     places: [{ x: place.x, z: place.z, r: place.r }],
+    ponts,
   };
 }
 

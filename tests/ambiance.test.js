@@ -53,6 +53,6 @@ test('Ambiance · géométries légères (herbe, fleurs, nuage, mouette)', () =>
   const b = geometriesBouquet();
   assert.ok(tri(b.tiges) + tri(b.corolles) <= 60);
   assert.ok(tri(geometrieNuage()) <= 400);
-  assert.ok(tri(geometrieMouette()) <= 12);
+  assert.ok(tri(geometrieMouette()) <= 24); // corps fuselé, bec, queue, ailes en « M » (D-066)
   for (const g of [touffe, b.tiges, b.corolles, geometrieNuage(), geometrieMouette()]) assert.ok(g.attributes.color);
 });

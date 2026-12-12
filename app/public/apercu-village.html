@@ -31,12 +31,14 @@
   <div class="lignes"><div id="l0">LOD0</div><div id="l1">LOD1</div><div id="l2">LOD2</div></div>
 </div>
 <script type="module">
-// Aperçu des bâtiments de app/public/oeuvre/maisons.js et des barques de port.js (outil de travail, pas une page de l'œuvre).
+// Aperçu des bâtiments de app/public/oeuvre/maisons.js, des barques de port.js et des mouettes d'ambiance.js
+// (outil de travail, pas une page de l'œuvre).
 // 6 modèles (colonnes) × 3 niveaux de LOD (lignes). ?style=0|1|2 : nord (ardoise), entre-deux, sud (tuiles) ;
 // ?noeud=noeud-a|noeud-b|noeud-c : couleur des volets ; ?nuit=1 : fenêtres allumées.
 import * as THREE from 'three';
 import { construireMaison, couleursMaison, materiauMaisons, attributsMaison, ecrireMaison, construireAilesMoulin, MOYEU_MOULIN } from '/oeuvre/maisons.js';
 import { geometrieBarque } from '/oeuvre/port.js';
+import { geometrieMouette } from '/oeuvre/ambiance.js';
 
 const params = new URLSearchParams(location.search);
 const style = Number(params.get('style') ?? 1);
@@ -105,6 +107,14 @@ for (let n = 0; n < 3; n++) {
     m.rotation.y = 0.6;
     scene.add(m);
   }
+});
+// mouettes (ambiance.js), agrandies : vue de dessus, de dessous, de trois quarts
+[[0.9, 0.3, 0], [-0.9, -0.5, 0.35], [0.35, 2.4, -0.4]].forEach(([rx, ry, rz], i) => {
+  const m = new THREE.Mesh(geometrieMouette(), matSimple);
+  m.position.set(-3 + i * 3, 5.9, 0);
+  m.rotation.set(rx, ry, rz, 'YXZ');
+  m.scale.setScalar(2.6);
+  scene.add(m);
 });
 camera.position.set(0.3, 1.2, 25);
 camera.lookAt(0.3, 1.0, 0);

@@ -1,5 +1,6 @@
 // O3 · Ambiance vivante (enrichissement bible §6.5, « en plus ») : herbe et fleurs qui ondulent au vent,
-// nuages low-poly qui dérivent, mouettes qui tournent au-dessus des phares et des bateaux.
+// nuages low-poly qui dérivent, mouettes qui planent au-dessus des phares, des bateaux et du port.
+// Herbe, fleurs et nuages suivent le vent commun de la scène (vent.js), celui de la houle.
 // Tout est instancié (1 InstancedMesh par sorte) ; le vent et le battement d'ailes sont calculés dans le
 // shader (aucune matrice réécrite pour l'herbe). Rien ne projette d'ombre : la carte d'ombre n'est pas
 // recalculée pour le vent (D-058), et l'herbe la reçoit.
@@ -9,14 +10,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from './alea.js';
 import { COULEURS } from './terrain.js';
 import { PLAFONDS_VEGETATION, COULEURS_FLEURS } from './vegetation.js';
+import { VENT } from './vent.js';
 
 export const PLAFONDS_AMBIANCE = { nuages: 14, mouettes: 12 };
+const LONGUEUR_COULOIR = 120; // demi-longueur des couloirs de nuages, le long du vent
 
 // ==================== vent (shader) ====================
 
 /**
  * Ajoute le vent à un matériau instancié : chaque sommet est poussé selon le carré de sa hauteur locale
- * (le pied reste planté), par deux rafales qui traversent l'île (même direction pour toutes les touffes).
+ * (le pied reste planté), par deux rafales qui traversent l'île dans le sens du vent commun (vent.js).
  */
 function ajouterVent(mat, uTemps, amplitude) {
   mat.onBeforeCompile = (shader) => {
@@ -29,7 +32,7 @@ function ajouterVent(mat, uTemps, amplitude) {
         float hVent = max(position.y, 0.0);
         float rafale = 0.6 * sin(uTemps * 1.6 + baseVent.x * 0.32 + baseVent.z * 0.21)
                      + 0.4 * sin(uTemps * 2.7 + baseVent.x * 0.85 - baseVent.z * 0.64) + 0.35;
-        vec3 poussee = vec3(0.85, 0.0, 0.5) * rafale * ${amplitude.toFixed(3)} * hVent * hVent;
+        vec3 poussee = vec3(${VENT.x.toFixed(4)}, 0.0, ${VENT.z.toFixed(4)}) * rafale * ${amplitude.toFixed(3)} * hVent * hVent;
         poussee.y = -0.25 * length(poussee.xz); // la tige plie, elle ne s'allonge pas
         mat3 mVent = mat3(instanceMatrix);
         transformed += transpose(mVent) * poussee / dot(mVent[0], mVent[0]);
@@ -149,20 +152,61 @@ export function geometrieNuage() {
 
 // ==================== mouettes ====================
 
-/** Mouette : corps en losange, deux ailes coudées (le battement est fait dans le shader selon |x|). */
+/**
+ * Mouette (envergure ~1 u, tête vers +z) : corps fuselé blanc, bec jaune, queue en éventail ; ailes en
+ * « M » (bras relevé, main abaissée et rejetée en arrière), dessus gris perle et bouts noirs.
+ */
 export function geometrieMouette() {
   const pts = [];
-  // corps (le long de z, tête vers +z)
-  pts.push(0, 0.04, 0.32, -0.05, 0, 0, 0.05, 0, 0, 0, 0.04, 0.32, 0.05, 0, 0, 0, -0.03, 0);
-  pts.push(-0.05, 0, 0, 0, 0.03, -0.3, 0.05, 0, 0, 0, 0.04, 0.32, 0, -0.03, 0, -0.05, 0, 0);
-  // ailes : épaule → coude → pointe, de chaque côté
-  for (const c of [-1, 1]) {
-    pts.push(c * 0.04, 0.01, 0.1, c * 0.42, 0.04, 0.02, c * 0.04, 0.01, -0.08);
-    pts.push(c * 0.42, 0.04, 0.02, c * 0.8, -0.04, -0.14, c * 0.4, 0.04, -0.1);
+  const cols = [];
+  const tri = (a, b, c, col) => {
+    pts.push(...a, ...b, ...c);
+    cols.push(...col, ...col, ...col);
+  };
+  const BLANC = [0.97, 0.97, 0.96];
+  const OMBRE = [0.82, 0.84, 0.86];
+  const GRIS = [0.62, 0.66, 0.71];
+  const NOIR = [0.12, 0.12, 0.14];
+  const BEC = [0.95, 0.72, 0.18];
+  // corps : fuseau à 6 faces entre le bec et la queue
+  const nez = [0, 0.012, 0.2];
+  const cul = [0, 0.015, -0.17];
+  const anneau = [[0, 0.05, 0.03], [0.045, 0.008, 0.03], [0, -0.035, 0.03], [-0.045, 0.008, 0.03]];
+  for (let k = 0; k < 4; k++) {
+    const p = anneau[k];
+    const q = anneau[(k + 1) % 4];
+    const dessous = p[1] < 0 || q[1] < 0;
+    tri(nez, q, p, dessous ? OMBRE : BLANC);
+    tri(cul, p, q, dessous ? OMBRE : BLANC);
   }
-  return colorier(geometrie(pts), (x) => (Math.abs(x) > 0.6 ? [0.25, 0.27, 0.3] : [0.96, 0.96, 0.95]));
+  tri([0, 0.006, 0.195], [0.008, 0.0, 0.2], [0, -0.004, 0.26], BEC);
+  tri([0, 0.006, 0.195], [0, -0.004, 0.26], [-0.008, 0.0, 0.2], BEC);
+  // queue en éventail
+  tri([0, 0.016, -0.13], [0.06, 0.012, -0.24], [-0.06, 0.012, -0.24], BLANC);
+  // ailes : bras (épaule → poignet, relevé) puis main (poignet → pointe, abaissée, rejetée en arrière)
+  for (const c of [-1, 1]) {
+    const e1 = [c * 0.035, 0.02, 0.07];
+    const e2 = [c * 0.035, 0.02, -0.06];
+    const p1 = [c * 0.25, 0.075, 0.05];
+    const p2 = [c * 0.23, 0.07, -0.07];
+    const m1 = [c * 0.38, 0.05, 0.0];
+    const pointe = [c * 0.52, 0.0, -0.12];
+    const m2 = [c * 0.36, 0.05, -0.1];
+    tri(e1, p1, e2, GRIS);
+    tri(e2, p1, p2, GRIS);
+    tri(p1, m1, p2, GRIS);
+    tri(p2, m1, m2, GRIS);
+    tri(m1, pointe, m2, NOIR);
+  }
+  const g = geometrie(pts);
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  return g;
 }
 
+/**
+ * Vol des mouettes (dans le shader) : elles planent la plupart du temps, ailes à peine fléchies, et battent
+ * des ailes par courtes reprises ; le bout de l'aile bouge plus que le bras.
+ */
 function ajouterBattement(mat, uTemps) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTemps = uTemps;
@@ -171,12 +215,16 @@ function ajouterBattement(mat, uTemps) {
       /* glsl */ `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 baseVol = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        float battement = sin(uTemps * 7.0 + baseVol.x * 1.7 + baseVol.z * 1.3);
-        transformed.y += battement * abs(position.x) * 0.55;
+        float ph = baseVol.x * 0.37 + baseVol.z * 0.29;
+        float reprise = smoothstep(0.55, 0.9, sin(uTemps * 0.42 + ph * 3.1));
+        float battement = sin(uTemps * 8.5 + ph * 5.0) * reprise;
+        float flexion = 0.05 * sin(uTemps * 1.3 + ph * 2.0);
+        float ax = abs(position.x);
+        transformed.y += (battement * 0.75 + flexion) * ax * (0.45 + 0.9 * smoothstep(0.22, 0.5, ax));
       #endif`,
     );
   };
-  mat.customProgramCacheKey = () => 'battement';
+  mat.customProgramCacheKey = () => 'battement-planeur';
   return mat;
 }
 
@@ -279,17 +327,18 @@ export function creerAmbiance() {
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
 
-    // nuages : une couronne au-dessus de la mer autour de l'archipel, plus nombreux si les messages sont tristes
+    // nuages : ils avancent dans le vent, en deux couloirs de part et d'autre de l'archipel (jamais entre
+    // la caméra et les îles) ; plus nombreux si les messages sont tristes
     const tirer = mulberry32(0x6e7a6e);
     const nb = v.nbMessages > 0 ? Math.min(PLAFONDS_AMBIANCE.nuages, 6 + Math.round((v.tristesse ?? 0) * 16)) : 0;
     listeNuages = [];
     for (let i = 0; i < PLAFONDS_AMBIANCE.nuages; i++) {
-      const a = tirer() * Math.PI * 2;
-      const r = 48 + tirer() * 42;
+      const u = (tirer() - 0.5) * 2 * LONGUEUR_COULOIR;
+      const w = (i % 2 === 0 ? 1 : -1) * (50 + tirer() * 38);
       const y = 20 + tirer() * 9;
       const e = 1.1 + tirer() * 1.1;
-      const rot = tirer() * Math.PI;
-      if (i < nb) listeNuages.push({ a, r, y, e, rot, vitesse: 0.004 + tirer() * 0.004 });
+      const rot = (tirer() - 0.5) * 0.5;
+      if (i < nb) listeNuages.push({ u, w, y, e, rot, vitesse: 0.9 + tirer() * 0.7 });
     }
     nuages.count = listeNuages.length;
 
@@ -303,9 +352,9 @@ export function creerAmbiance() {
         listeMouettes.push({
           cx: p.x * echelleMonde,
           cz: p.z * echelleMonde,
-          y: sol + 7 + tirer() * 4,
-          r: 2.6 + tirer() * 2.6,
-          vitesse: (0.35 + tirer() * 0.2) * (tirer() < 0.5 ? -1 : 1),
+          y: sol + 6 + tirer() * 4,
+          r: 3 + tirer() * 3,
+          vitesse: (0.28 + tirer() * 0.14) * (tirer() < 0.5 ? -1 : 1),
           phase: tirer() * Math.PI * 2,
         });
       }
@@ -317,12 +366,16 @@ export function creerAmbiance() {
   /** Vent, dérive des nuages et vol des mouettes. */
   function animer(temps) {
     uTemps.value = temps;
+    const capVent = Math.atan2(VENT.x, VENT.z);
     for (let i = 0; i < listeNuages.length; i++) {
       const n = listeNuages[i];
-      const a = n.a + temps * n.vitesse;
-      dummy.position.set(Math.cos(a) * n.r, n.y + Math.sin(temps * 0.2 + i) * 0.4, Math.sin(a) * n.r);
-      dummy.rotation.set(0, n.rot - a, 0);
-      dummy.scale.setScalar(n.e);
+      // position le long du vent, qui reboucle ; le nuage naît et se dissout aux deux bouts du couloir
+      const L = LONGUEUR_COULOIR;
+      const u = ((((n.u + temps * n.vitesse) + L) % (2 * L)) + 2 * L) % (2 * L) - L;
+      const fondu = Math.min(1, (L - Math.abs(u)) / 25);
+      dummy.position.set(VENT.x * u - VENT.z * n.w, n.y + Math.sin(temps * 0.2 + i) * 0.4, VENT.z * u + VENT.x * n.w);
+      dummy.rotation.set(0, capVent + Math.PI / 2 + n.rot, 0);
+      dummy.scale.setScalar(Math.max(0.001, n.e * fondu));
       dummy.updateMatrix();
       nuages.setMatrixAt(i, dummy.matrix);
     }
@@ -331,10 +384,19 @@ export function creerAmbiance() {
       const m = listeMouettes[i];
       const a = m.phase + temps * m.vitesse;
       const s = Math.sign(m.vitesse);
-      dummy.position.set(m.cx + Math.cos(a) * m.r, m.y + Math.sin(temps * 0.7 + m.phase) * 0.5, m.cz + Math.sin(a) * m.r);
-      // tête dans le sens du vol, penchée vers l'intérieur du cercle
-      dummy.rotation.set(0, Math.atan2(-Math.sin(a) * s, Math.cos(a) * s), -0.35 * s, 'YXZ');
-      dummy.scale.setScalar(1.25);
+      // le cercle s'élargit et se resserre lentement, la mouette monte et descend dans les ascendances,
+      // et poussée par le vent son cercle dérive un peu
+      const r = m.r * (1 + 0.28 * Math.sin(temps * 0.11 + m.phase));
+      const derive = 1.2 * Math.sin(temps * 0.05 + m.phase);
+      dummy.position.set(
+        m.cx + Math.cos(a) * r + VENT.x * derive,
+        m.y + Math.sin(temps * 0.23 + m.phase) * 0.9,
+        m.cz + Math.sin(a) * r + VENT.z * derive,
+      );
+      // tête dans le sens du vol, inclinée vers l'intérieur du virage (plus le cercle est serré, plus elle penche)
+      const inclinaison = Math.min(0.6, 1.4 / r);
+      dummy.rotation.set(-0.04 * Math.cos(temps * 0.23 + m.phase), Math.atan2(-Math.sin(a) * s, Math.cos(a) * s), -inclinaison * s, 'YXZ');
+      dummy.scale.setScalar(1.05);
       dummy.updateMatrix();
       mouettes.setMatrixAt(i, dummy.matrix);
     }

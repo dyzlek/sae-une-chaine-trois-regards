@@ -13,6 +13,18 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-12 · S50 · O3 : une DA cohérente, des ponts entre les îles (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Un vent commun (`vent.js`) pour l'herbe, la fumée, le volcan, les nuages, les bateaux au mouillage et le moulin.
+- 8 phares au plus, un par cap ; balises des nœuds en perches à voyant (forme et couleur du nœud) au lieu de gemmes volantes.
+- Mouettes refaites, qui planent ; fumée douce (`fumee.js`) pour les cheminées et le volcan ; seule une maison sur trois environ fume.
+- Ponts (`ponts.js`) : pierre ou bois, le 1er au 50e message puis un tous les 60 ; chemins jusqu'au village.
+- Port : ponton du bord de l'eau à l'eau profonde, pieux jusqu'au tablier, barques à flot, darse creusée sous la digue.
+- Vérifié : `npm test` (297 réussis, 0 échec), captures du port, des ponts de jour et de nuit, de la fumée, des mouettes (planche `/apercu-village.html`) et vue d'ensemble à 300 messages.
+- **Décisions :** `D-066`.
+
+---
+
 ### 2026-12-12 · S50 · O3 : un village, son port et ses hameaux (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - `village.js` : un port au 12e message sur la meilleure anse à plage, puis une maison tous les 8 messages (36 au plus), un moulin au 60e message, une chapelle au 90e et des hameaux sur d'autres îles ; volets à la couleur du nœud du message qui a bâti la maison ; chemins de terre et place pavée.

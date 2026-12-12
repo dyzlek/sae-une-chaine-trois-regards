@@ -16,6 +16,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOEUDS_VISUEL } from './decors.js';
 import { PLAFONDS_VILLAGE } from './village.js';
 import { niveauxVisibles, niveauDominant, materiauFondu } from './fondu-lod.js';
+import { VENT } from './vent.js';
+import { creerFumeeDouce } from './fumee.js';
 
 /** Bandes de fondu (distance caméra, u) : LOD0 ↔ LOD1 puis LOD1 ↔ LOD2 (fondu-lod.js). */
 export const BANDES_MAISONS = { bande1: [36, 50], bande2: [84, 106] };
@@ -539,14 +541,12 @@ export function creerSystemeMaisons() {
   ailes.visible = false;
   groupe.add(ailes);
 
-  // fumée des cheminées : 6 bouffées par cheminée, qui se chevauchent en un panache
-  const PAR_CHEMINEE = 6;
-  const capFumee = PLAFONDS_VILLAGE.maisons * 2 * PAR_CHEMINEE;
-  const fumee = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1, 1),
-    new THREE.MeshStandardMaterial({ color: 0xf2f1ee, transparent: true, opacity: 0.26, roughness: 1, depthWrite: false }),
-    capFumee,
-  );
+  // fumée des cheminées (une partie des maisons seulement, village.js) : 12 bouffées par cheminée, des
+  // particules douces toujours face à la caméra (bord en dégradé, contour un peu bosselé) qui se fondent en un
+  // panache continu couché par le vent ; opacité par bouffée (aOpacite), plus sombre la nuit (uLumiere)
+  const PAR_CHEMINEE = 12;
+  const capFumee = PLAFONDS_VILLAGE.maisons * PAR_CHEMINEE;
+  const { mesh: fumee, opacites, uLumiere: uLumiereFumee } = creerFumeeDouce(capFumee, 0xdedbd5);
   fumee.count = 0;
   fumee.renderOrder = 3;
   fumee.frustumCulled = false;
@@ -599,22 +599,22 @@ export function creerSystemeMaisons() {
       const dist = cameraPos ? Math.hypot(cameraPos.x - x, cameraPos.y - y, cameraPos.z - z) : 100;
       return {
         x, y, z, rot: m.rot, modele: m.modele, echelle: m.echelle ?? 1, lumiere: m.lumiere ?? 0, couleurs: m.couleurs,
-        cheminee: m.cheminee !== false, niveau: niveauDominant(dist, BANDES_MAISONS), niveaux: niveauxVisibles(dist, BANDES_MAISONS),
+        fume: Boolean(m.fume), niveau: niveauDominant(dist, BANDES_MAISONS), niveaux: niveauxVisibles(dist, BANDES_MAISONS),
       };
     });
     // sorties de fumée (modèle LOD0, dans le monde)
     sources = [];
     const v = new THREE.Vector3();
     for (const a of instances) {
-      if (!a.cheminee || a.modele >= 4) continue;
+      if (!a.fume || a.modele >= 4) continue;
       dummy.position.set(a.x, a.y, a.z);
       dummy.rotation.set(0, a.rot, 0);
       dummy.scale.setScalar(a.echelle);
       dummy.updateMatrix();
-      for (const s of sortiesModele[a.modele]) {
-        v.set(...s).applyMatrix4(dummy.matrix);
-        sources.push({ x: v.x, y: v.y, z: v.z, phase: (a.x * 0.37 + a.z * 0.61) % 1 });
-      }
+      // un seul feu par maison : la première cheminée
+      v.set(...sortiesModele[a.modele][0]).applyMatrix4(dummy.matrix);
+      const graine = Math.abs(a.x * 0.37 + a.z * 0.61);
+      sources.push({ x: v.x, y: v.y, z: v.z, phase: graine % 1, force: 0.7 + 0.3 * ((graine * 7.3) % 1) });
     }
     sources = sources.slice(0, capFumee / PAR_CHEMINEE);
     fumee.count = sources.length * PAR_CHEMINEE;
@@ -625,26 +625,35 @@ export function creerSystemeMaisons() {
     if (cameraPos) derniereCam.copy(cameraPos);
   }
 
-  const VENT = new THREE.Vector3(0.75, 0, -0.35).normalize();
-
-  /** Fumée qui monte et se dissipe, ailes du moulin qui tournent. */
+  /**
+   * Fumée : chaque bouffée sort étroite et assez dense, monte en ralentissant, se couche dans le vent commun
+   * (plus fort en hauteur), gonfle et s'efface ; un peu de turbulence. Ailes du moulin qui tournent.
+   */
   function animer(temps) {
+    const DUREE = 8; // secondes de vie d'une bouffée
     for (let i = 0; i < sources.length; i++) {
       const s = sources[i];
       for (let k = 0; k < PAR_CHEMINEE; k++) {
-        const p = (((temps * 0.11 + k / PAR_CHEMINEE + s.phase) % 1) + 1) % 1;
-        // monte vite puis ralentit, se couche dans le vent, gonfle et se dissipe
-        const monte = 0.95 * (1 - (1 - p) * (1 - p));
-        const derive = p * 0.75;
-        dummy.position.set(s.x + VENT.x * derive + Math.sin(p * 5 + i) * 0.03, s.y + monte, s.z + VENT.z * derive);
-        dummy.rotation.set(p * 2 + i, p * 3 + k, 0);
-        const taille = Math.max(0.001, (0.06 + 0.17 * p) * (1 - smooth(0.55, 1, p)) * smooth(0, 0.1, p));
-        dummy.scale.set(taille * 1.25, taille * 0.9, taille * 1.25);
+        const p = (((temps / DUREE + k / PAR_CHEMINEE + s.phase) % 1) + 1) % 1;
+        const monte = 1.35 * (1 - (1 - p) ** 2.2);
+        const derive = 1.5 * p ** 1.6;
+        const remous = 0.07 * p;
+        dummy.position.set(
+          s.x + VENT.x * derive + Math.sin(temps * 0.9 + k * 1.7 + i) * remous,
+          s.y + monte,
+          s.z + VENT.z * derive + Math.cos(temps * 0.7 + k * 2.3 + i) * remous,
+        );
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(0.2 + 0.95 * p ** 0.75); // diamètre de la particule (son cœur est plus petit)
         dummy.updateMatrix();
         fumee.setMatrixAt(i * PAR_CHEMINEE + k, dummy.matrix);
+        opacites.setX(i * PAR_CHEMINEE + k, 0.62 * s.force * smooth(0, 0.05, p) * (1 - p) ** 1.5);
       }
     }
-    if (sources.length) fumee.instanceMatrix.needsUpdate = true;
+    if (sources.length) {
+      fumee.instanceMatrix.needsUpdate = true;
+      opacites.needsUpdate = true;
+    }
     if (moulinMonde) {
       const a = moulinMonde;
       const e = a.echelle;
@@ -677,6 +686,7 @@ export function creerSystemeMaisons() {
   /** Part de fenêtres allumées : 0 en plein jour, 1 la nuit. */
   function reglerNuit(v) {
     uNuit.value = v;
+    uLumiereFumee.value = 1 - 0.62 * v; // la nuit, la fumée est grise, pas blanche
   }
 
   function statsLOD() {

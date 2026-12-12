@@ -156,7 +156,7 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     if (scene.statsVillage) {
       const v = scene.statsVillage();
       elStatLod.textContent += v.total
-        ? ` · Village : ${v.maisons} maisons${v.chapelle ? ', chapelle' : ''}${v.moulin ? ', moulin' : ''}, ${v.barques} barques (LOD0 ${v.lod0} · LOD1 ${v.lod1} · LOD2 ${v.lod2})`
+        ? ` · Village : ${v.maisons} maisons${v.chapelle ? ', chapelle' : ''}${v.moulin ? ', moulin' : ''}, ${v.barques} barques, ${v.ponts ?? 0} pont${(v.ponts ?? 0) > 1 ? 's' : ''} (LOD0 ${v.lod0} · LOD1 ${v.lod1} · LOD2 ${v.lod2})`
         : ' · Village : pas encore (12 messages)';
     }
   }

@@ -8,6 +8,7 @@
 // Tout est déterministe (aucun tirage) : même chaîne, mêmes trajets, mêmes positions à un instant donné.
 
 import { echantillonner } from './decors.js';
+import { CAP_FACE_AU_VENT } from './vent.js';
 
 /** Distance d'un point au segment [A ; B] (même calcul que village.js, sans l'importer : pas de cycle). */
 function distanceSegment(px, pz, ax, az, bx, bz) {
@@ -179,7 +180,23 @@ export function trajetVoilier(etat, voiliers, i, obstacles = []) {
   }
   const r2 = (x) => Math.round(x * 1000) / 1000;
   const f = meilleur?.f;
-  const trajet = !f ? { forme: 'ancre', cx: v.x, cz: v.z, sens, depart: v.cap } : { forme: 'boucle', cx: r2(f.cx), cz: r2(f.cz), a: r2(f.a), b: r2(f.b), piste: f.piste ? r2(f.piste) : 0, phi: f.phi, ondule: f.ondule, phaseOndule: f.phaseOndule, sens, depart: v.cap };
+  // à l'ancre : jamais sous un pont ni contre une digue ; on mouille au point d'eau libre le plus proche
+  let ancre = [v.x, v.z];
+  if (!f && obstacles.some((o) => distanceSegment(v.x, v.z, o.a[0], o.a[1], o.b[0], o.b[1]) < o.r + 0.15)) {
+    let dMin = Infinity;
+    for (let iz = 0; iz < n; iz++) {
+      for (let ix = 0; ix < n; ix++) {
+        const x = v.x - R + ix * PAS;
+        const z = v.z - R + iz * PAS;
+        const d = Math.hypot(x - v.x, z - v.z);
+        if (eau[iz * n + ix] !== 1 || d >= dMin) continue;
+        if (obstacles.some((o) => distanceSegment(x, z, o.a[0], o.a[1], o.b[0], o.b[1]) < o.r + 0.15)) continue;
+        dMin = d;
+        ancre = [r2(x), r2(z)];
+      }
+    }
+  }
+  const trajet = !f ? { forme: 'ancre', cx: ancre[0], cz: ancre[1], sens, depart: v.cap } : { forme: 'boucle', cx: r2(f.cx), cz: r2(f.cz), a: r2(f.a), b: r2(f.b), piste: f.piste ? r2(f.piste) : 0, phi: f.phi, ondule: f.ondule, phaseOndule: f.phaseOndule, sens, depart: v.cap };
   if (dejaTrouves.size > 200) dejaTrouves.clear();
   dejaTrouves.set(cle, trajet);
   return trajet;
@@ -237,7 +254,9 @@ function table(trajet) {
  */
 export function positionSurTrajet(trajet, t) {
   if (!trajet || trajet.forme !== 'boucle') {
-    const cap = (trajet?.depart ?? 0) + 0.35 * Math.sin(t * 0.09 + (trajet?.depart ?? 0)) + 0.12 * Math.sin(t * 0.23);
+    // tous les bateaux au mouillage pointent vers le vent commun (vent.js), chacun avec son petit balancement
+    const d0 = trajet?.depart ?? 0;
+    const cap = CAP_FACE_AU_VENT + 0.25 * Math.sin(t * 0.09 + d0) + 0.1 * Math.sin(t * 0.23 + d0 * 2);
     const dx = Math.sin(cap);
     const dz = Math.cos(cap);
     // l'étrave face au vent, l'ancre devant : le bateau recule un peu quand il évite

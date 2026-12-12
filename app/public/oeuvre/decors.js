@@ -4,7 +4,8 @@
 // Plafonds stricts (bible §6.4) :
 // - Balises de nœuds : 60 max (les 60 messages les plus récents, double encodage forme + couleur WCAG AAA)
 // - Arbres low-poly  : 80 max (messages `joie`, sur herbe douce < 28°, hors volcan)
-// - Phares côtiers   : 20 max (messages `calme`, sur rivages et caps dégagés, couleur du nœud)
+// - Phares côtiers   : 8 max (messages `calme`, sur rivages et caps dégagés, couleur du nœud), à 6 u l'un de l'autre :
+//   un phare par cap, pas une forêt de phares (D-066)
 // - Voiliers         : 12 max (messages `joie` si tirage ③ < 0,33, sur l'eau des bras de mer, fanion du nœud)
 // - Rochers côtiers  : 44 max (enrichissement visuel sur côtes rocheuses hors plages, tirés après les règles de base)
 
@@ -15,7 +16,7 @@ import { pointImpact, ordreDeChaine } from './sculpture.js';
 export const PLAFONDS = {
   balises: 60,
   arbres: 80,
-  phares: 20,
+  phares: 8, // D-066 : 20 au départ, trop nombreux (2 phares côte à côte sur certains caps)
   voiliers: 12,
   rochers: 44, // côtes et crêtes (jamais sur le volcan)
 };
@@ -161,7 +162,7 @@ export function calculerDecors(etat, messages) {
         const s = echantillonner(etat, x, z);
         if (s.h < 0.22 || s.h > 1.45 || s.volc >= 0.35) continue;
         if (pente(etat, x, z) >= 0.55) continue;
-        if (!loinDe(phares, x, z, 3.6)) continue;
+        if (!loinDe(phares, x, z, 6.0)) continue;
         phares.push({ x, z, h: s.h, noeud, rot: essaiPhare.rot });
         break;
       }

@@ -26,7 +26,7 @@ function villagePour(n, messages = base300.slice(0, n)) {
 }
 
 test('Village · sans Math.random()', () => {
-  for (const f of ['village.js', 'maisons.js', 'port.js']) {
+  for (const f of ['village.js', 'maisons.js', 'port.js', 'ponts.js', 'vent.js']) {
     const code = readFileSync(fileURLToPath(new URL(`../app/public/oeuvre/${f}`, import.meta.url)), 'utf8')
       .replace(/\/\/.*$/gm, '');
     assert.doesNotMatch(code, /Math\.random/, f);
@@ -100,7 +100,12 @@ test('Village · port au rivage, digue et barques dans l’eau', () => {
   const h = echantillonner(etat, p.x, p.z).h;
   assert.ok(h >= 0.02 && h <= 0.22, `rivage du port : h ${h}`);
   assert.ok(echantillonner(etat, ...p.digue.b).h < -0.25, 'bout de la digue dans l’eau');
-  for (const b of v.barques) assert.ok(echantillonner(etat, b.x, b.z).h < -0.05, `barque échouée en (${b.x}, ${b.z})`);
+  for (const b of v.barques) assert.ok(echantillonner(etat, b.x, b.z).h < -0.12, `barque échouée en (${b.x}, ${b.z})`);
+  // le ponton part du bord de l'eau et finit en eau assez profonde pour les barques
+  for (const q of v.ports) {
+    assert.ok(echantillonner(etat, ...q.ponton.a).h < 0.2, 'pied du ponton au bord de l’eau');
+    assert.ok(echantillonner(etat, ...q.ponton.b).h < -0.15, 'bout du ponton dans l’eau');
+  }
   assert.ok(v.barques.length >= 2 && v.barques.length <= PLAFONDS_VILLAGE.barques + PLAFONDS_VILLAGE.hameaux);
 });
 
@@ -144,4 +149,46 @@ test('Village · 6 modèles × 3 niveaux : parts de couleur, moins de triangles 
     assert.ok(t[0] <= 900, `${MODELES[m]} LOD0 : ${t[0]} triangles`);
     assert.ok(t[2] <= 120, `${MODELES[m]} LOD2 : ${t[2]} triangles`);
   }
+});
+
+test('Village · une partie seulement des cheminées fument (entre 15 et 60 %)', () => {
+  const { village: v } = villagePour(300);
+  const part = v.maisons.filter((m) => m.fume).length / v.maisons.length;
+  assert.ok(part >= 0.15 && part <= 0.6, `part des cheminées qui fument : ${part}`);
+});
+
+test('Village · ponts : aucun avant le 50e message, puis entre deux îles, au-dessus de l’eau, stables', () => {
+  assert.equal(villagePour(SEUILS_VILLAGE.pont - 1).village.ponts.length, 0);
+  const { etat, village: v } = villagePour(300);
+  assert.ok(v.ponts.length >= 2 && v.ponts.length <= PLAFONDS_VILLAGE.ponts, `${v.ponts.length} ponts`);
+  for (const p of v.ponts) {
+    assert.ok(['pierre', 'bois'].includes(p.type));
+    assert.ok(echantillonner(etat, ...p.a).h > 0.05 && echantillonner(etat, ...p.b).h > 0.05, 'têtes du pont à terre');
+    const milieu = echantillonner(etat, (p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2).h;
+    assert.ok(milieu < -0.05, `milieu du pont au-dessus de l’eau : h ${milieu}`);
+    // les voiliers ne le traversent pas
+    assert.ok(obstaclesPort(v).some((o) => o.a === p.a && o.b === p.b));
+  }
+  // un pont posé reste en place quand la chaîne grandit (au plus deux changements de 150 à 300 messages)
+  let avant = null;
+  let changements = 0;
+  for (let n = 150; n <= 300; n += 10) {
+    const cle = JSON.stringify(villagePour(n).village.ponts.map((p) => [p.a, p.b]));
+    if (avant !== null && !cle.startsWith(avant.slice(0, -1))) changements++;
+    avant = cle;
+  }
+  assert.ok(changements <= 2, `${changements} changements de ponts`);
+});
+
+test('Ponts · géométries de pierre et de bois construites et légères', async () => {
+  const { creerSystemePonts } = await import('../app/public/oeuvre/ponts.js');
+  const sys = creerSystemePonts();
+  const village = { ponts: [
+    { a: [0, 0], b: [3, 0], longueur: 3, type: 'pierre' },
+    { a: [0, 5], b: [0, 8], longueur: 3, type: 'bois' },
+  ] };
+  sys.poser(village, 3.4, () => 0.4);
+  const st = sys.stats();
+  assert.equal(st.ponts, 2);
+  assert.ok(st.trianglesPonts > 200 && st.trianglesPonts < 6000, `${st.trianglesPonts} triangles`);
 });

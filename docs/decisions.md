@@ -14,6 +14,26 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-066 · Cohérence de la DA O3 : un vent pour toute la scène, moins de phares, vraies balises, fumée douce, mouettes, ponts et darse du port
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan sur le village : « trop de phares », « les oiseaux sont bizarres », une fumée de cheminée plus réaliste et pas sur toutes les maisons, des ponts entre les îles, et « que toute la DA soit cohérente ». Sa capture montrait aussi un ponton qui semblait posé sur le sable, un pieu seul dans l'eau.
+- **Décision :**
+  - **Un seul vent (`vent.js`)**, celui de la houle du shader de la mer. L'herbe et les fleurs se couchent dans ce sens, la fumée des cheminées et le panache du volcan dérivent avec lui, les nuages avancent dans le vent (deux couloirs de part et d'autre de l'archipel, au lieu d'une ronde), les bateaux au mouillage pointent leur étrave vers lui et le moulin lui fait face. Avant, chaque élément avait sa direction.
+  - **Phares : 8 au plus** (20 avant), à 6 u l'un de l'autre (3,6 avant) : un phare par cap.
+  - **Balises de nœuds** : de vraies balises maritimes, une perche plantée à terre ou lestée dans l'eau (elle suit la houle), coiffée d'un voyant à la forme et à la couleur du nœud (pyramide, cube, losange), au lieu de gemmes lumineuses qui flottaient à 1,45 u du sol. Le double encodage forme + couleur de la bible §3.2 est gardé ; la balise devient discrète, comme le veut la bible §1.
+  - **Mouettes** refaites : corps fuselé, bec jaune, queue, ailes en « M » (bras relevé, main abaissée), dessus gris perle et bouts noirs. Elles planent et ne battent des ailes que par courtes reprises (avant : battement continu, comme un insecte). Leurs cercles s'élargissent, se resserrent et dérivent avec le vent ; elles penchent dans les virages.
+  - **Fumée douce (`fumee.js`)**, commune aux cheminées et au volcan : particules toujours face à la caméra, au bord en dégradé et au contour en trois lobes, qui se fondent en un panache continu (avant : des sphères éclairées qui se lisaient comme des bulles, et des blocs gris au volcan). Un seul feu par maison, et **une maison sur trois environ** fume : 45 % au nord, 33 % entre les deux, 20 % au sud. La fumée est grise la nuit.
+  - **Ponts entre les îles** : le 1er au 50e message, puis un tous les 60 (4 au plus), sur le détroit le plus court entre deux îles (0,9 à 4,4 u, deux appuis bas au bord de l'eau, de l'eau tout du long dessous). Chaque pont est fondé sur l'île de son apparition (mis en cache) et gardé tant qu'il enjambe toujours l'eau entre deux îles. Le 1er et le 3e sont **en pierre** : tablier en dos d'âne, arches surbaissées, avant-becs, parapets, lanternes aux têtes. Les autres sont **en bois** : planches, longerons, chevalets en croix, garde-corps, une lanterne. Les pierres sont celles de la digue et les bois ceux du ponton (une seule palette). Un chemin prolonge chaque tête jusqu'à la maison la plus proche. Les voiliers ne les traversent pas et aucun ne mouille dessous.
+  - **Port** : le ponton part du bord de l'eau et va jusqu'à une eau assez profonde ; ses pieux montent jusqu'au tablier, avec des traverses ; les barques sont amarrées depuis le bout du ponton (`h < −0,12`), jamais échouées. Une **darse** est creusée dans le rendu sous la digue et le ponton (jusqu'à −0,85 u monde) : la plage très plate donnait un haut-fond si clair qu'il passait pour du sable. Les terrasses du village ne comblent plus l'eau.
+  - **Coût** à 300 messages : 267 000 triangles et 53 appels de dessin (264 000 et 53 avant), dont 7 500 triangles pour 4 ponts.
+- **Pourquoi :** une scène cohérente raconte un seul temps qu'il fait et un seul monde. Les phares redeviennent des repères ; les balises appartiennent au monde marin au lieu de le survoler ; les ponts relient l'archipel que la chaîne a fait naître.
+- **Écart avec la bible (rendu S48) :** plafond de 8 phares au lieu de 20 (§6.4) ; balise sur perche, voyant à 1,25 u, au lieu d'une forme flottant à 0,6 u (§6.3). Ces écarts touchent la mise en scène, pas le sens : même forme et même couleur par nœud, mêmes 60 messages récents.
+- **Écarté :**
+  - Garder 20 phares en les espaçant seulement : la place manquait, ils se seraient serrés sur les mêmes caps.
+  - Fumée en sprites texturés (image chargée) : un shader suffit, sans fichier en plus.
+  - Ponts partout dès qu'un détroit existe : l'archipel serait devenu un réseau ; il fallait qu'ils arrivent avec la chaîne, comme le village.
+  - Relever le fond de la mer autour du port : ç'aurait déplacé le rivage et fait sauter le site du port.
+
 ### D-065 · Village, port et hameaux (O3) : ils grandissent avec la chaîne et restent en place
 - **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
 - **Contexte :** Dylan veut « un petit port, des maisons… réaliste et joli ». L'île est vivante (arbres, herbe, bateaux), mais personne n'y habite.

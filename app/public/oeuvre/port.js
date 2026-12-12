@@ -9,15 +9,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLAFONDS_VILLAGE, hacher } from './village.js';
 import { hauteurMer } from './navigation.js';
 
-const PIERRES = [0x9a958c, 0x8f8a82, 0xa39d92, 0x878279, 0x948e84];
-const DALLE = 0xb1a999;
-const BOIS = [0x9a7552, 0x8c6a49, 0xa47c57, 0x93714f];
-const BOIS_SOMBRE = 0x4a3423;
+export const PIERRES = [0x9a958c, 0x8f8a82, 0xa39d92, 0x878279, 0x948e84];
+export const DALLE = 0xb1a999;
+export const BOIS = [0x9a7552, 0x8c6a49, 0xa47c57, 0x93714f];
+export const BOIS_SOMBRE = 0x4a3423;
 const FER = 0x2b2d30;
 const COQUES = [0xf2efe8, 0x2f6fa8, 0xc0432f, 0x2f7d5a, 0xe2b53c, 0x3b4a5e];
 
 /** Pièce de couleur unie (légère variation par face), prête à fusionner. */
-function piece(geo, hex, varie = 0, graine = 0) {
+export function piece(geo, hex, varie = 0, graine = 0) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   if (g.attributes.uv) g.deleteAttribute('uv');
   if (g.attributes.normal) g.deleteAttribute('normal');
@@ -225,12 +225,17 @@ function ponton(p, R, E, pieces) {
     pieces.push(boiteAxe(R, 0.11, larg, 0.03, d + 0.055, c, Y_PONTON, BOIS[k % BOIS.length], 0.03, k));
   }
   for (const s of [-1, 1]) pieces.push(boiteAxe(R, d1 - d0, 0.06, 0.07, (d0 + d1) / 2, c + s * (larg / 2 - 0.06), Y_PONTON - 0.05, BOIS_SOMBRE));
-  for (let d = d0 + 0.2; d <= d1 + 0.01; d += 0.75) {
+  // pieux du fond jusqu'au-dessus du tablier (ils le tiennent), le long des deux bords
+  const bas = -2.0;
+  const haut = Y_PONTON + 0.14;
+  for (let d = d0 + 0.15; d <= d1 + 0.01; d += 0.7) {
     for (const s of [-1, 1]) {
-      const [x, z] = R.at(Math.min(d, d1 - 0.04), c + s * (larg / 2 + 0.01));
-      pieces.push(cylindreEn(0.045, 0.05, 1.9, 6, x, -0.92, z, BOIS_SOMBRE));
+      const [x, z] = R.at(Math.min(d, d1 - 0.05), c + s * (larg / 2 + 0.02));
+      pieces.push(cylindreEn(0.045, 0.05, haut - bas, 6, x, (haut + bas) / 2, z, BOIS_SOMBRE));
     }
   }
+  // traverses sous le tablier, d'un pieu à l'autre
+  for (let d = d0 + 0.15; d <= d1 + 0.01; d += 0.7) pieces.push(boiteAxe(R, 0.07, larg + 0.08, 0.06, Math.min(d, d1 - 0.05), c, Y_PONTON - 0.07, BOIS_SOMBRE));
 }
 
 /** Abords du port : puits sur la place ; caisses, tonneaux, casiers et filets près de la racine de la digue. */

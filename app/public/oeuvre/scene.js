@@ -10,10 +10,11 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
 import { PLAFONDS, NOEUDS_VISUEL, calculerDecors } from './decors.js';
-import { trajetVoilier } from './navigation.js';
+import { trajetVoilier, hauteurMer } from './navigation.js';
 import { calculerVegetation } from './vegetation.js';
 import { creerAmbiance } from './ambiance.js';
 import { creerSystemeRochers } from './rochers.js';
@@ -23,6 +24,9 @@ import { creerSystemeArbres } from './arbres.js';
 import { calculerVillage, obstaclesPort, distanceSegment } from './village.js';
 import { creerSystemeMaisons } from './maisons.js';
 import { creerSystemePort } from './port.js';
+import { creerSystemePonts } from './ponts.js';
+import { creerFumeeDouce } from './fumee.js';
+import { VENT } from './vent.js';
 
 const ECHELLE_MONDE = 3.4;
 const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
@@ -35,7 +39,7 @@ const TAILLE_TEX_PROFONDEUR = 256;
 const GRAINE_MAILLAGE = 0x1337;
 const RAYON_MER = 1050;
 const RAYON_CIEL = 1200;
-const NB_FUMEE = 14;
+const NB_FUMEE = 22;
 
 /** Amplitude des vagues : 0,08 + 0,45 × energie_moy_5 (bible §6.3). */
 export function amplitudeVagues(energieMoyenne5 = 0) {
@@ -345,6 +349,30 @@ function creerTerrain() {
 
 // ==================== 4. LAVE VOLCANIQUE (O2) & ÉLÉMENTS 3D INSTANCIÉS (O3) ====================
 
+const HAUT_POTEAU_BALISE = 1.25;
+
+/**
+ * Poteau de balise (D-066) : perche de bois sombre, bande blanche sous le voyant, pied lesté (une pierre à
+ * terre, un flotteur dans l'eau : la même petite masse). Couleurs par sommet, un seul InstancedMesh.
+ */
+function geometriePoteauBalise() {
+  const parts = [
+    [new THREE.CylinderGeometry(0.11, 0.15, 0.16, 6).translate(0, 0.02, 0), 0x55504a],
+    [new THREE.CylinderGeometry(0.035, 0.045, HAUT_POTEAU_BALISE, 5).translate(0, HAUT_POTEAU_BALISE / 2, 0), 0x3d3128],
+    [new THREE.CylinderGeometry(0.05, 0.05, 0.16, 5).translate(0, HAUT_POTEAU_BALISE - 0.2, 0), 0xf1eee6],
+  ].map(([g, hex]) => {
+    const n = g.toNonIndexed();
+    n.deleteAttribute('uv');
+    const c = new THREE.Color(hex);
+    const col = new Float32Array(n.attributes.position.count * 3);
+    for (let k = 0; k < col.length; k += 3) col.set([c.r, c.g, c.b], k);
+    n.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return n;
+  });
+  const g = mergeGeometries(parts);
+  g.computeVertexNormals();
+  return g;
+}
 function creerDecorsO3() {
   const groupe = new THREE.Group();
 
@@ -363,61 +391,36 @@ function creerDecorsO3() {
   disqueLave.visible = false;
   groupe.add(disqueLave);
 
-  // 2. Panache de fumée low-poly au-dessus du volcan
-  const fumee = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1.05, 0),
-    new THREE.MeshStandardMaterial({
-      color: 0x5c6773,
-      flatShading: true,
-      transparent: true,
-      opacity: 0.7,
-      roughness: 0.95,
-      depthWrite: false,
-    }),
-    NB_FUMEE,
-  );
-  fumee.renderOrder = 3;
-  fumee.count = 0;
+  // 2. Panache au-dessus du volcan : même fumée douce que les cheminées (fumee.js, D-066), en gris de cendre,
+  // au lieu de blocs anguleux qui juraient avec elle
+  const { mesh: fumee, opacites: opacitesFumee, uLumiere: lumiereFumee } = creerFumeeDouce(NB_FUMEE, 0x5f6670);
+  fumee.userData.opacites = opacitesFumee;
+  fumee.userData.lumiere = lumiereFumee;
   groupe.add(fumee);
 
-  // 3. Balises de nœuds (double encodage forme + couleur WCAG AAA, bible §3.2 & §6.3)
-  const baliseA = new THREE.InstancedMesh(
-    new THREE.TetrahedronGeometry(0.44, 0),
+  // 3. Balises de nœuds (double encodage forme + couleur WCAG AAA, bible §3.2 & §6.3) : de vraies balises
+  // maritimes (D-066), un poteau planté à terre ou lesté dans l'eau, coiffé d'un voyant à la forme et à la
+  // couleur du nœud (pyramide A, cube B, losange C), au lieu de gemmes lumineuses qui flottaient en l'air
+  const voyant = (geo, noeud) => new THREE.InstancedMesh(
+    geo,
     new THREE.MeshStandardMaterial({
-      color: NOEUDS_VISUEL['noeud-a'].couleur,
-      emissive: NOEUDS_VISUEL['noeud-a'].couleur,
-      emissiveIntensity: 0.45,
+      color: NOEUDS_VISUEL[noeud].couleur,
+      emissive: NOEUDS_VISUEL[noeud].couleur,
+      emissiveIntensity: 0.28,
       flatShading: true,
-      roughness: 0.35,
+      roughness: 0.45,
     }),
     PLAFONDS.balises,
   );
-  const baliseB = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.52, 0.52, 0.52),
-    new THREE.MeshStandardMaterial({
-      color: NOEUDS_VISUEL['noeud-b'].couleur,
-      emissive: NOEUDS_VISUEL['noeud-b'].couleur,
-      emissiveIntensity: 0.45,
-      flatShading: true,
-      roughness: 0.35,
-    }),
-    PLAFONDS.balises,
-  );
-  const baliseC = new THREE.InstancedMesh(
-    new THREE.OctahedronGeometry(0.42, 0),
-    new THREE.MeshStandardMaterial({
-      color: NOEUDS_VISUEL['noeud-c'].couleur,
-      emissive: NOEUDS_VISUEL['noeud-c'].couleur,
-      emissiveIntensity: 0.45,
-      flatShading: true,
-      roughness: 0.35,
-    }),
-    PLAFONDS.balises,
-  );
-  baliseA.count = 0;
-  baliseB.count = 0;
-  baliseC.count = 0;
-  groupe.add(baliseA, baliseB, baliseC);
+  const baliseA = voyant(new THREE.ConeGeometry(0.2, 0.34, 3), 'noeud-a');
+  const baliseB = voyant(new THREE.BoxGeometry(0.27, 0.27, 0.27), 'noeud-b');
+  const baliseC = voyant(new THREE.OctahedronGeometry(0.2, 0).scale(0.85, 1.15, 0.85), 'noeud-c');
+  const poteaux = new THREE.InstancedMesh(geometriePoteauBalise(), new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }), PLAFONDS.balises);
+  for (const m of [baliseA, baliseB, baliseC, poteaux]) {
+    m.count = 0;
+    m.castShadow = true;
+  }
+  groupe.add(baliseA, baliseB, baliseC, poteaux);
 
   // 4. Quatre essences d'arbres (sapin, feuillu, bouleau, pin maritime) avec système LOD à 3 niveaux
   const arbres = creerSystemeArbres();
@@ -444,15 +447,18 @@ function creerDecorsO3() {
   groupe.add(maisons.groupe);
   const port = creerSystemePort();
   groupe.add(port.groupe);
+  // 9. Ponts entre les îles (pierre à arches ou bois sur chevalets), lanternes la nuit
+  const ponts = creerSystemePonts();
+  groupe.add(ponts.groupe);
 
   const tous = [
-    fumee, baliseA, baliseB, baliseC,
+    fumee, baliseA, baliseB, baliseC, poteaux,
   ];
   for (const m of tous) m.frustumCulled = false;
 
   return {
     groupe, disqueLave, fumee,
-    baliseA, baliseB, baliseC,
+    baliseA, baliseB, baliseC, poteaux,
     arbres,
     phares,
     bateaux,
@@ -460,6 +466,7 @@ function creerDecorsO3() {
     rochers,
     maisons,
     port,
+    ponts,
   };
 }
 
@@ -760,13 +767,13 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   marquer([fond], 'Fond marin');
   marquer([decors.disqueLave], 'Lave');
   marquer([decors.fumee], 'Fumée');
-  marquer([decors.baliseA, decors.baliseB, decors.baliseC], 'Balises');
+  marquer([decors.baliseA, decors.baliseB, decors.baliseC, decors.poteaux], 'Balises');
   marquer([decors.arbres.groupe], 'Arbres');
   marquer([decors.rochers.groupe], 'Rochers');
   marquer([decors.phares.groupe], 'Phares');
   marquer([decors.bateaux.groupe], 'Bateaux');
   marquer([decors.ambiance.groupe], 'Herbe, fleurs, nuages, mouettes');
-  marquer([decors.maisons.groupe, decors.port.groupe], 'Village et port');
+  marquer([decors.maisons.groupe, decors.port.groupe, decors.ponts.groupe], 'Village et port');
   const perf = { triangles: 0, appels: 0, fps: 0, msImage: 0, images: 0, depuis: performance.now(), ombresImage: 0, ombresParSeconde: 0 };
 
   // ---------- Dessiner un état du terrain + transition douce T4 (1,5 s) ----------
@@ -900,6 +907,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     let res = y;
     for (let k = 0; k < terrasses.length; k++) {
       const t = terrasses[k];
+      if (t.sec && y < 0) continue; // une terrasse du village ne comble jamais l'eau (D-066)
       const r1 = t.r1 ?? 4.2;
       const dx = wx - t.wx;
       const dz = wz - t.wz;
@@ -908,6 +916,34 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       if (dist >= r1) continue;
       const f = 1 - smoothstep(t.r0 ?? 1.75, r1, dist);
       res += (t.y - res) * f;
+    }
+    return res;
+  }
+
+  /**
+   * Darse du port (D-066) : sous la digue et le ponton, le fond est creusé (−0,85 u monde au plus près) pour
+   * que l'eau s'y voie comme de l'eau et que les barques flottent, au lieu d'un haut-fond qui passe pour du
+   * sable. Seuls les points déjà sous l'eau sont creusés : la plage et le trait de côte ne bougent pas.
+   */
+  function creuserDarses(wx, wz, y, darses) {
+    if (y >= 0 || !darses.length) return y;
+    let res = y;
+    for (const d of darses) {
+      const dist = distanceSegment(wx, wz, d.ax, d.az, d.bx, d.bz);
+      if (dist >= d.r1) continue;
+      const f = 1 - smoothstep(d.r0, d.r1, dist);
+      res = Math.min(res, y + (d.prof - y) * f * smoothstep(0, -0.03, y)); // bord du quai franc
+    }
+    return res;
+  }
+
+  function darsesDu(village) {
+    const E = ECHELLE_MONDE;
+    const seg = (a, b, r0, r1, prof) => ({ ax: a[0] * E, az: a[1] * E, bx: b[0] * E, bz: b[1] * E, r0, r1, prof });
+    const res = [];
+    for (const p of village?.ports ?? []) {
+      res.push(seg(p.ponton.a, p.ponton.b, 0.7, 2.0, -0.85));
+      if (p.digue) res.push(seg(p.digue.a, p.digue.b, 0.9, 2.4, -0.7));
     }
     return res;
   }
@@ -930,7 +966,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     return { chemin, place };
   }
 
-  function placerDecorsO3(etat, d, terrasses, messages = [], village = null) {
+  function placerDecorsO3(etat, d, terrasses, messages = [], village = null, darses = []) {
     const foyer = etat.foyerVolcan ?? null;
     if (foyer && foyer.eruptions >= 1) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
@@ -953,14 +989,14 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const p = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
       const pl = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, p) : 0;
       const yBrut = hauteurLowPoly(lx, lz, s, foyer, pl);
-      return appliquerTerrasses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, yBrut, terrasses);
+      return creuserDarses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, appliquerTerrasses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, yBrut, terrasses), darses);
     };
 
     // 1. Balises de nœuds (séparées par forme : A pyramide Cyan, B cube Ambre, C losange Violet)
     balisesActives = { a: [], b: [], c: [] };
     for (const b of d.balises) {
-      const wy = Math.max(0.15, yTerrain(b.x, b.z)) + 1.45;
-      const item = { x: b.x * ECHELLE_MONDE, y: wy, z: b.z * ECHELLE_MONDE, phase: b.phase };
+      const sol = yTerrain(b.x, b.z);
+      const item = { x: b.x * ECHELLE_MONDE, y: Math.max(0, sol), z: b.z * ECHELLE_MONDE, phase: b.phase, eau: sol < 0.02 };
       if (b.noeud === 'noeud-a') balisesActives.a.push(item);
       else if (b.noeud === 'noeud-b') balisesActives.b.push(item);
       else balisesActives.c.push(item);
@@ -968,6 +1004,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.baliseA.count = balisesActives.a.length;
     decors.baliseB.count = balisesActives.b.length;
     decors.baliseC.count = balisesActives.c.length;
+    decors.poteaux.count = balisesActives.a.length + balisesActives.b.length + balisesActives.c.length;
 
     // Village : on dégage les arbres, rochers, herbes et fleurs sous les maisons, sur la place et les chemins
     const batis = village ? [
@@ -979,7 +1016,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const surBati = (x, z, marge = 0) => batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + marge);
     const surChemin = (x, z, marge = 0) => village?.chemins.some((s) => distanceSegment(x, z, s.a[0], s.a[1], s.b[0], s.b[1]) < s.largeur * 0.8 + marge);
     const surPort = (x, z, marge = 0) => obstaclesPort(village).some((o) => distanceSegment(x, z, o.a[0], o.a[1], o.b[0], o.b[1]) < 0.3 + marge);
-    const arbresLibres = village ? d.arbres.filter((a) => !surBati(a.x, a.z, 0.06) && !surChemin(a.x, a.z, 0.05)) : d.arbres;
+    const arbresLibres = village ? d.arbres.filter((a) => !surBati(a.x, a.z, 0.06) && !surChemin(a.x, a.z, 0.05) && !surPort(a.x, a.z, 0.1)) : d.arbres;
 
     // 2. Arbres : essence selon l'altitude, LOD selon la distance à la caméra
     decors.arbres.poser(arbresLibres, ECHELLE_MONDE, yTerrain, camera.position);
@@ -1000,7 +1037,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.ambiance.poser({
       ...vegetation,
       eviter: d.phares,
-      filtre: village ? (x, z) => surBati(x, z, -0.04) || surChemin(x, z) : null,
+      filtre: village ? (x, z) => surBati(x, z, -0.04) || surChemin(x, z) || surPort(x, z, 0.05) : null,
       reperes: [...d.phares, ...d.voiliers, ...(village?.ports.slice(0, 1).map((p) => ({ x: p.x + p.dx * 0.8, z: p.z + p.dz * 0.8 })) ?? [])],
       tristesse: avecValeurs.length ? avecValeurs.filter((m) => m.values.emotion === 'tristesse').length / avecValeurs.length : 0,
       nbMessages: messages.length,
@@ -1010,9 +1047,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.rochers.poser(village ? d.rochers.filter((r) => !surBati(r.x, r.z, 0.15) && !surChemin(r.x, r.z, 0.05) && !surPort(r.x, r.z)) : d.rochers, ECHELLE_MONDE, yTerrain);
 
     // 6. Village : maisons, chapelle, moulin (terrasses déjà creusées dans le sol), ports et barques
-    const v = village ?? { maisons: [], chapelle: null, moulin: null, ports: [], barques: [], chemins: [], places: [] };
+    const v = village ?? { maisons: [], chapelle: null, moulin: null, ports: [], barques: [], chemins: [], places: [], ponts: [] };
     decors.maisons.poser(v, ECHELLE_MONDE, yTerrain, camera.position);
     decors.port.poser(v, ECHELLE_MONDE, yTerrain);
+    decors.ponts.poser(v, ECHELLE_MONDE, yTerrain);
 
     animerO3(mouvementReduit ? 0.35 : uniformes.uTemps.value);
   }
@@ -1023,26 +1061,41 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       for (let i = 0; i < NB_FUMEE; i++) {
         const phase = ((temps * 0.16 + i / NB_FUMEE) % 1 + 1) % 1;
         const altitude = phase * 6.4;
-        const deriveX = phase * 2.8 + Math.sin(phase * 5.0 + i * 1.7) * 0.42;
-        const deriveZ = -phase * 1.2 + Math.cos(phase * 4.2 + i * 2.3) * 0.36;
-        const taille = Math.sin(phase * Math.PI) * (0.68 + phase * 1.05);
+        // le panache se couche dans le vent commun (vent.js), comme la fumée des cheminées
+        const deriveX = VENT.x * phase * 3.0 + Math.sin(phase * 5.0 + i * 1.7) * 0.42;
+        const deriveZ = VENT.z * phase * 3.0 + Math.cos(phase * 4.2 + i * 2.3) * 0.36;
         dummy.position.set(volcanActif.x + deriveX, volcanActif.y + altitude, volcanActif.z + deriveZ);
-        dummy.rotation.set(phase * 1.4 + i, phase * 1.8 + i * 0.7, i * 0.5);
-        dummy.scale.setScalar(Math.max(0.01, taille));
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1.6 + phase * 4.2); // diamètre : le panache s'élargit en montant
         dummy.updateMatrix();
         decors.fumee.setMatrixAt(i, dummy.matrix);
+        decors.fumee.userData.opacites.setX(i, 0.78 * smoothstep(0, 0.08, phase) * (1 - phase) ** 1.3);
       }
       decors.fumee.instanceMatrix.needsUpdate = true;
+      decors.fumee.userData.opacites.needsUpdate = true;
     }
 
+    // balises : à terre, immobiles ; dans l'eau, le poteau lesté suit la houle et penche un peu
+    let iPoteau = 0;
     const animerGroupeBalises = (mesh, liste) => {
       if (!liste.length) return;
       for (let i = 0; i < liste.length; i++) {
         const b = liste[i];
-        const flottage = Math.sin(temps * 1.6 + b.phase) * 0.16;
-        dummy.position.set(b.x, b.y + flottage, b.z);
-        dummy.rotation.set(0.35, temps * 0.7 + b.phase, 0.25);
+        let y = b.y;
+        let rx = 0;
+        let rz = 0;
+        if (b.eau) {
+          y = hauteurMer(b.x, b.z, temps, uniformes.uAmplitude.value) - 0.15;
+          rx = Math.sin(temps * 0.9 + b.phase) * 0.07;
+          rz = Math.cos(temps * 0.75 + b.phase * 1.3) * 0.07;
+        }
+        dummy.position.set(b.x, y, b.z);
+        dummy.rotation.set(rx, b.phase, rz);
         dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        decors.poteaux.setMatrixAt(iPoteau++, dummy.matrix);
+        // voyant au sommet du poteau (1,25 u), dans le même repère penché
+        dummy.translateY(HAUT_POTEAU_BALISE + 0.17);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }
@@ -1051,6 +1104,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     animerGroupeBalises(decors.baliseA, balisesActives.a);
     animerGroupeBalises(decors.baliseB, balisesActives.b);
     animerGroupeBalises(decors.baliseC, balisesActives.c);
+    if (iPoteau) decors.poteaux.instanceMatrix.needsUpdate = true;
 
     decors.phares.animerFaisceaux(temps);
 
@@ -1102,7 +1156,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       { wx: p.x * ECHELLE_MONDE, wz: p.z * ECHELLE_MONDE, y: Math.max(0.32, yBrut(p.x, p.z)) }
     ));
     // terrasses du village : maisons (selon leur taille), chapelle, moulin, place
-    const terrasse = (x, z, r0, r1) => terrasses.push({ wx: x * ECHELLE_MONDE, wz: z * ECHELLE_MONDE, y: Math.max(0.12, yBrut(x, z)), r0, r1 });
+    const terrasse = (x, z, r0, r1) => terrasses.push({ wx: x * ECHELLE_MONDE, wz: z * ECHELLE_MONDE, y: Math.max(0.12, yBrut(x, z)), r0, r1, sec: true });
+    const darses = darsesDu(village);
     for (const m of village.maisons) terrasse(m.x, m.z, m.modele === 2 ? 1.15 : 0.8, m.modele === 2 ? 2.2 : 1.75);
     if (village.chapelle) terrasse(village.chapelle.x, village.chapelle.z, 1.25, 2.4);
     if (village.moulin) terrasse(village.moulin.x, village.moulin.z, 0.75, 1.7);
@@ -1125,7 +1180,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const s = echantillonnerLogique(etat, lx, lz);
       const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
       const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente, P.expo[i]) : 0;
-      versY[i] = appliquerTerrasses(wx, wz, hauteurLowPoly(lx, lz, s, foyer, plage, P.facettes[i]), terrasses);
+      versY[i] = creuserDarses(wx, wz, appliquerTerrasses(wx, wz, hauteurLowPoly(lx, lz, s, foyer, plage, P.facettes[i]), terrasses), darses);
       const { rgb, er, eg, eb } = couleurEtLave(s.h, s.warm, s.volc, s.river, pente, plage);
       if (village.chemins.length && s.h > -0.05) {
         const mv = marqueVillage(village, lx, lz);
@@ -1147,7 +1202,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const s = echantillonnerLogique(etat, lx, lz);
       const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
       const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente, Q.expo[i]) : 0;
-      const y = hauteurLowPoly(lx, lz, s, foyer, plage, Q.facettes[i]);
+      const y = creuserDarses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, hauteurLowPoly(lx, lz, s, foyer, plage, Q.facettes[i]), darses);
       const p = i * 4;
       donneesProf[p] = Math.round(clamp((y + 3.2) / 5.0, 0, 1) * 255);
       donneesProf[p + 1] = Math.round(clamp(s.volc, 0, 1) * 255);
@@ -1163,7 +1218,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       poser(1);
     }
 
-    placerDecorsO3(etat, decorsCalcules, terrasses, messages, village);
+    placerDecorsO3(etat, decorsCalcules, terrasses, messages, village, darses);
     demanderOmbre();
   }
 
@@ -1273,7 +1328,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     statsLODBateaux: () => decors.bateaux.statsLOD(),
     statsLODArbres: () => decors.arbres.statsLOD(),
     statsAmbiance: () => decors.ambiance.stats(),
-    statsVillage: () => ({ ...decors.maisons.statsLOD(), ...decors.port.stats() }),
+    statsVillage: () => ({ ...decors.maisons.statsLOD(), ...decors.port.stats(), ...decors.ponts.stats() }),
     statsRendu,
     /**
      * Banc d'essai pour /admin : dessine `n` images d'affilée puis attend la fin du travail de la
@@ -1345,6 +1400,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const nuit = 1 - smoothstep(0.18, 0.62, Math.min(1, Math.max(0, Number(chaleur) || 0)));
       decors.maisons.reglerNuit(nuit);
       decors.port.reglerNuit(nuit);
+      decors.ponts.reglerNuit(nuit);
+      decors.fumee.userData.lumiere.value = 1 - 0.55 * nuit;
     },
     arreter() {
       renderer.setAnimationLoop(null);
@@ -1356,5 +1413,6 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     },
     scene,
     camera,
+    controles, // pour les captures et le débogage (window.oeuvre.scene.controles)
   };
 }
