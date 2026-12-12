@@ -8,7 +8,7 @@ import { etatInitial } from '../app/public/oeuvre/terrain.js';
 import { genererBase } from '../app/public/oeuvre/bases-test.js';
 import { sculpter, ordreDeChaine } from '../app/public/oeuvre/sculpture.js';
 import { calculerDecors, echantillonner } from '../app/public/oeuvre/decors.js';
-import { calculerVegetation, PLAFONDS_VEGETATION, COULEURS_FLEURS } from '../app/public/oeuvre/vegetation.js';
+import { calculerVegetation, PLAFONDS_VEGETATION, COULEURS_FLEURS, ESPECES_FLEURS, especeFleur } from '../app/public/oeuvre/vegetation.js';
 import { geometrieTouffe, geometriesBouquet, geometrieNuage, geometrieMouette } from '../app/public/oeuvre/ambiance.js';
 
 function base(n) {
@@ -55,4 +55,15 @@ test('Ambiance · géométries légères (herbe, fleurs, nuage, mouette)', () =>
   assert.ok(tri(geometrieNuage()) <= 400);
   assert.ok(tri(geometrieMouette()) <= 24); // corps fuselé, bec, queue, ailes en « M » (D-066)
   for (const g of [touffe, b.tiges, b.corolles, geometrieNuage(), geometrieMouette()]) assert.ok(g.attributes.color);
+});
+
+test('Fleurs · six espèces par grandes taches (D-067), chacune avec 5 couleurs', () => {
+  const { etat } = base(300);
+  const v = calculerVegetation(etat);
+  const especes = new Set(v.fleurs.map((f) => f.espece));
+  for (const e of especes) assert.ok(e in ESPECES_FLEURS, e);
+  assert.ok(especes.size >= 4, [...especes].join(', '));
+  for (const l of Object.values(ESPECES_FLEURS)) assert.equal(l.length, 5);
+  assert.equal(especeFleur(3.2, -1.4, 0.9), especeFleur(3.2, -1.4, 0.9));
+  assert.ok(['lupin', 'campanule'].includes(especeFleur(0, 0, 1.4)), 'lupins et campanules en altitude');
 });

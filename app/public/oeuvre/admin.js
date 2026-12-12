@@ -159,6 +159,12 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
         ? ` · Village : ${v.maisons} maisons${v.chapelle ? ', chapelle' : ''}${v.moulin ? ', moulin' : ''}, ${v.barques} barques, ${v.ponts ?? 0} pont${(v.ponts ?? 0) > 1 ? 's' : ''} (LOD0 ${v.lod0} · LOD1 ${v.lod1} · LOD2 ${v.lod2})`
         : ' · Village : pas encore (12 messages)';
     }
+    if (scene.statsCampagne) {
+      // D-067 : lieux nommés, champs, bêtes, habitants et vie marine
+      const c = scene.statsCampagne();
+      const betes = (c.moutons ?? 0) + (c.vaches ?? 0) + (c.chevaux ?? 0);
+      elStatLod.textContent += ` · Lieux : ${c.lieux.length ? c.lieux.join(', ') : 'aucun'} · Campagne : ${c.champs} champs, ${betes} bêtes, ${(c.passants ?? 0) + (c.passantsChapeau ?? 0)} habitants, ${c.dauphins ?? 0} dauphins${c.baleines ? ', une baleine' : ''}`;
+    }
   }
   setInterval(majStatLOD, 250);
 

@@ -4,14 +4,16 @@
 // - Au 12e message, un port s'ouvre sur le meilleur abri de l'archipel : une anse (terre autour d'une
 //   eau profonde), avec du terrain doux derrière pour bâtir, loin du volcan. Un ponton de bois d'abord,
 //   une digue de pierre avec son feu à partir du 40e message.
-// - Puis une maison tous les 8 messages (36 au plus) : d'abord sur le front de mer, puis en remontant
-//   la pente ; à partir de la 9e, une sur trois va dans un hameau d'une autre île (4 maisons au plus,
+// - Puis une maison tous les 6 messages (48 au plus, D-067) : d'abord sur le front de mer, puis en remontant
+//   la pente ; à partir de la 7e, une sur trois va dans un hameau d'une autre île (6 maisons au plus,
 //   avec son ponton et sa barque). Les volets de chaque maison prennent la couleur du nœud du message
-//   qui l'a « bâtie » (le 12e, le 20e, le 28e… de la chaîne).
+//   qui l'a « bâtie » (le 12e, le 18e, le 24e… de la chaîne).
+// - Chaque lieu habité a un nom (toponymes.js) et un rang : le port devient une ville à 14 maisons, un
+//   hameau devient un village à 4.
 // - Un moulin sur la colline au 60e message, une chapelle au 90e ; leurs places sont réservées dès le
 //   début pour que les maisons déjà bâties ne bougent jamais quand ils arrivent.
 // - Stabilité : le site du port est choisi sur l'île telle qu'elle était au 12e message (sa fondation),
-//   celui des hameaux sur l'île du 92e (la 1re maison de hameau) ; ensuite chaque port reste à moins de
+//   celui des hameaux sur l'île du 60e (la 1re maison de hameau) ; ensuite chaque port reste à moins de
 //   1,6 u de sa fondation tant qu'il y trouve un abri valable (il suit le rivage qui avance). Sinon il
 //   est refondé sur le site de l'étape suivante (36e, 60e… message) encore valable. Le village ne saute
 //   donc pas d'une île à l'autre à chaque message.
@@ -26,9 +28,14 @@ import { COTE, TAILLE, etatInitial } from './terrain.js';
 import { echantillonner, pente, facteurPlage } from './decors.js';
 import { ordreDeChaine, sculpter } from './sculpture.js';
 import { CAP_FACE_AU_VENT } from './vent.js';
+import { humeurDuSite, nommer, rangDuLieu } from './toponymes.js';
 
-export const PLAFONDS_VILLAGE = { maisons: 36, village: 20, hameau: 4, hameaux: 4, barques: 6, ponts: 4 };
-export const SEUILS_VILLAGE = { port: 12, parMaison: 8, digue: 40, moulin: 60, chapelle: 90, pont: 50, parPont: 60 };
+export const PLAFONDS_VILLAGE = { maisons: 48, village: 28, hameau: 6, hameaux: 4, barques: 6, ponts: 4 };
+export const SEUILS_VILLAGE = { port: 12, parMaison: 6, digue: 40, moulin: 60, chapelle: 90, pont: 50, parPont: 60 };
+/** Maisons bâties au village avant que les hameaux commencent (puis une sur trois va dans un hameau). */
+const MAISONS_AVANT_HAMEAUX = 6;
+/** Rayons (u logiques) où se bâtissent les maisons autour du centre ; les champs viennent au-delà (campagne.js). */
+export const RAYONS_BATIS = { ville: 3.4, hameau: 1.6 };
 
 /** Modèles de maisons (maisons.js) : 0 maison de pêcheur, 1 maison à étage, 2 longère, 3 maison à toit en croupe. */
 export const MODELES_MAISONS = ['pecheur', 'etage', 'longere', 'croupe'];
@@ -52,7 +59,7 @@ export function hacher(x, z, k = 0) {
 
 const hauteur = (etat, x, z) => echantillonner(etat, x, z).h;
 
-function riviere(etat, x, z) {
+export function riviere(etat, x, z) {
   const f = (v) => Math.round(((v + TAILLE / 2) / TAILLE) * (COTE - 1));
   const ix = Math.min(COTE - 1, Math.max(0, f(x)));
   const iz = Math.min(COTE - 1, Math.max(0, f(z)));
@@ -60,7 +67,7 @@ function riviere(etat, x, z) {
 }
 
 /** Îles = composantes connexes de la terre (h > 0,05) sur la grille 48 × 48. */
-function etiqueterIles(etat) {
+export function etiqueterIles(etat) {
   const lab = new Int16Array(COTE * COTE).fill(-1);
   const aires = [];
   const pile = [];
@@ -92,7 +99,7 @@ function etiqueterIles(etat) {
 }
 
 /** Île d'un point : la cellule de terre la plus proche (le point lui-même peut être sur le rivage). */
-function ileEn(iles, x, z) {
+export function ileEn(iles, x, z) {
   const fx = ((x + TAILLE / 2) / TAILLE) * (COTE - 1);
   const fz = ((z + TAILLE / 2) / TAILLE) * (COTE - 1);
   let meilleure = -1;
@@ -232,7 +239,14 @@ function noterSite(etat, g, phares, x, z, ile, souple = false, ponton = false) {
   const face = Math.max(0, dx * VISEE[0] + dz * VISEE[1]);
   const central = 1 - Math.min(1, Math.hypot(x, z) / 17);
   const note = 2 * notePlat + 1.2 * noteAbri + 0.5 * plage + 0.3 * phare + 0.3 * face + 0.2 * central;
-  return { x, z, dx, dz, ile, note, plat: notePlat, abri };
+  // humeur de la terre à bâtir (pour le nom du lieu, toponymes.js), relevée au moment de la fondation
+  const foyer = etat.foyerVolcan ?? null;
+  const humeur = humeurDuSite({
+    warm: echantillonner(etat, x - dx * 1.2, z - dz * 1.2).warm,
+    plage,
+    volcan: foyer ? Math.hypot(x - foyer.x, z - foyer.z) : Infinity,
+  });
+  return { x, z, dx, dz, ile, note, plat: notePlat, abri, humeur };
 }
 
 /** Meilleur site de port de chaque île (les îles sans site convenable n'en ont pas). */
@@ -518,12 +532,12 @@ function pontTient(etat, iles, c) {
   return ia >= 0 && ib >= 0 && ia !== ib && enjambeEau(etat, ...c.a, ...c.b);
 }
 
-const VIDE = { ports: [], maisons: [], chapelle: null, moulin: null, barques: [], chemins: [], places: [], ponts: [] };
+const VIDE = { ports: [], maisons: [], chapelle: null, moulin: null, barques: [], chemins: [], places: [], ponts: [], lieux: [], reserves: [], terrainsABatir: [] };
 
 /**
  * Village, port et hameaux de l'état `etat`, pour les `messages` de la chaîne.
  * @param decors  sortie de calculerDecors (phares, pour l'abri et pour ne pas bâtir dessus)
- * @returns {{ ports, maisons, chapelle, moulin, barques, chemins, places }} coordonnées logiques
+ * @returns {{ ports, maisons, chapelle, moulin, barques, chemins, places, ponts, lieux }} coordonnées logiques
  */
 export function calculerVillage(etat, messages, decors = { phares: [] }) {
   const ordonnes = ordreDeChaine(messages ?? []);
@@ -627,13 +641,13 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     { a: [centre.x, centre.z], b: [fondation.x + fondation.dx * 0.3, fondation.z + fondation.dz * 0.3], r: 0.3 },
     ...ponts.map((p) => ({ a: p.a, b: p.b, r: 0.3 })),
   ];
-  const spotsVillage = emplacements(etat, iles, centre, [fondation.dx, fondation.dz], principal.ile, 3.4, {
-    reserves, eviterSegments: segsPort, sep: 0.5, nbMax: PLAFONDS_VILLAGE.village, versEau: versEauPrincipal,
+  const spotsVillage = emplacements(etat, iles, centre, [fondation.dx, fondation.dz], principal.ile, RAYONS_BATIS.ville, {
+    reserves, eviterSegments: segsPort, sep: 0.46, nbMax: PLAFONDS_VILLAGE.village, versEau: versEauPrincipal,
   });
 
   // ---- hameaux : meilleurs sites des autres îles, loin du port principal ----
   const hameaux = [];
-  const debutHameaux = SEUILS_VILLAGE.port + 10 * SEUILS_VILLAGE.parMaison; // 1re maison de hameau (92e message)
+  const debutHameaux = SEUILS_VILLAGE.port + (MAISONS_AVANT_HAMEAUX + 2) * SEUILS_VILLAGE.parMaison; // 1re maison de hameau (60e message)
   const candidatsHameaux = N >= debutHameaux ? sitesDeFondation(ordonnes, debutHameaux, true) : [];
   for (const f of candidatsHameaux) {
     if (hameaux.length >= PLAFONDS_VILLAGE.hameaux) break;
@@ -643,7 +657,7 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     const p = ouvrages(etat, s, { digue: false, hameau: true });
     const centreH = { x: f.x - f.dx * 0.75, z: f.z - f.dz * 0.75 };
     centreH.h = hauteur(etat, centreH.x, centreH.z);
-    const spots = emplacements(etat, iles, centreH, [f.dx, f.dz], s.ile, 1.4, {
+    const spots = emplacements(etat, iles, centreH, [f.dx, f.dz], s.ile, RAYONS_BATIS.hameau, {
       reserves: reserves.slice(1),
       eviterSegments: [
         { a: [s.x - s.dx * 0.5, s.z - s.dz * 0.5], b: [s.x + s.dx * 0.2, s.z + s.dz * 0.2], r: 0.22 },
@@ -653,17 +667,17 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
       nbMax: PLAFONDS_VILLAGE.hameau,
       versEau: (c) => versEau(etat, c, [s.x + s.dx * 0.4, s.z + s.dz * 0.4], 0.25),
     });
-    if (spots.length) hameaux.push({ port: p, spots });
+    if (spots.length) hameaux.push({ port: p, spots, centre: centreH, fondation: f, ile: s.ile });
   }
 
-  // ---- maisons : une tous les 8 messages ; à partir de la 9e, une sur trois va dans un hameau ----
+  // ---- maisons : une tous les 6 messages ; à partir de la 7e, une sur trois va dans un hameau ----
   const nbMaisons = Math.min(PLAFONDS_VILLAGE.maisons, 1 + Math.floor((N - SEUILS_VILLAGE.port) / SEUILS_VILLAGE.parMaison));
   const maisons = [];
   const prisHameau = hameaux.map(() => 0);
   let prisVillage = 0;
   let tour = 0;
   for (let k = 0; k < nbMaisons; k++) {
-    const versHameau = k >= 8 && (k - 8) % 3 === 2;
+    const versHameau = k >= MAISONS_AVANT_HAMEAUX && (k - MAISONS_AVANT_HAMEAUX) % 3 === 2;
     const libresHameaux = hameaux.some((h, j) => prisHameau[j] < h.spots.length);
     let spot = null;
     let lieu = null;
@@ -711,6 +725,28 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     ? { ...spotMoulin, rot: CAP_FACE_AU_VENT + (hacher(spotMoulin.x, spotMoulin.z, 2) - 0.5) * 0.2 } // ailes face au vent
     : null;
 
+  // ---- lieux habités : nom (tiré à la fondation) et rang selon le nombre de maisons ----
+  const pris = new Set();
+  const lieux = [{
+    x: centre.x, z: centre.z, dir: [fondation.dx, fondation.dz], rayon: RAYONS_BATIS.ville, ile: principal.ile, principal: true,
+    humeur: fondation.humeur ?? 'neutre',
+    nom: nommer(hacher(fondation.x, fondation.z, 31), fondation.humeur ?? 'neutre', 'port', pris),
+    maisons: maisons.filter((m) => m.hameau < 0).length,
+    fondateur: ordonnes[SEUILS_VILLAGE.port - 1]?.node ?? 'noeud-c',
+  }];
+  hameaux.forEach((h, j) => {
+    const n = maisons.filter((m) => m.hameau === j).length;
+    if (!n) return;
+    lieux.push({
+      x: h.centre.x, z: h.centre.z, dir: [h.fondation.dx, h.fondation.dz], rayon: RAYONS_BATIS.hameau, ile: h.ile, principal: false,
+      humeur: h.fondation.humeur ?? 'neutre',
+      nom: nommer(hacher(h.fondation.x, h.fondation.z, 31), h.fondation.humeur ?? 'neutre', 'village', pris),
+      maisons: n,
+      fondateur: maisons.find((m) => m.hameau === j)?.noeud ?? 'noeud-c',
+    });
+  });
+  for (const l of lieux) l.rang = rangDuLieu(l.maisons, l.principal);
+
   const ports = [port];
   const lesBarques = barques(etat, port, Math.min(PLAFONDS_VILLAGE.barques, 1 + Math.floor(prisVillage / 3)));
   const lesChemins = [];
@@ -756,6 +792,13 @@ export function calculerVillage(etat, messages, decors = { phares: [] }) {
     chemins: lesChemins,
     places: [{ x: place.x, z: place.z, r: place.r }],
     ponts,
+    lieux,
+    // places réservées (place, chapelle et moulin à venir, phares, têtes de pont) : les champs les évitent
+    reserves: reserves.map((r) => ({ x: r.x, z: r.z, r: r.r })),
+    // places de maisons bâties et des prochaines à bâtir (6 au bourg, 2 par hameau) : les champs les
+    // laissent libres ; plus loin, la ville grandit sur ses champs, qui reculent devant elle (campagne.js)
+    terrainsABatir: [...spotsVillage.slice(0, prisVillage + 6), ...hameaux.flatMap((h, j) => h.spots.slice(0, prisHameau[j] + 2))]
+      .map((t) => ({ x: t.x, z: t.z })),
   };
 }
 

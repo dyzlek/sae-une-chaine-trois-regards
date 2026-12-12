@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-12 · S50 · O3 : villes et villages nommés, campagne, bêtes, habitants, fleurs et vie marine (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Le port devient une ville (une maison tous les 6 messages, 48 au plus) ; chaque lieu a un nom tiré à sa fondation d'après l'humeur de sa terre (`toponymes.js`), affiché au-dessus de lui comme sur une carte (`etiquettes.js`).
+- Campagne (`campagne.js`, `cultures.js`) : champs de blé qui ondulent, lavande, tournesols, prés clôturés, foin, labours ; marché et fontaine en ville, puits au village.
+- Faune (`faune.js`) : moutons, vaches, chevaux, bergers, habitants qui marchent (lanternes la nuit), pêcheurs ; dauphins qui sautent et baleine qui souffle.
+- Six espèces de fleurs ; matériau commun `materiaux.js` ; planche `/apercu-campagne.html` ; ligne « Lieux / Campagne » dans `/admin`.
+- Vérifié : `npm test` (tests de la campagne ajoutés), captures de la vue d'ensemble nommée, du marché de jour et de nuit, des prés et des champs, de la planche.
+- **Décisions :** `D-067`.
+
+---
+
 ### 2026-12-12 · S50 · O3 : une DA cohérente, des ponts entre les îles (Dylan, avec Claude Code)
 **Aujourd'hui :**
 - Un vent commun (`vent.js`) pour l'herbe, la fumée, le volcan, les nuages, les bateaux au mouillage et le moulin.

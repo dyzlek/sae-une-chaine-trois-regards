@@ -1,5 +1,8 @@
 // O3 · Ambiance vivante (enrichissement bible §6.5, « en plus ») : herbe et fleurs qui ondulent au vent,
 // nuages low-poly qui dérivent, mouettes qui planent au-dessus des phares, des bateaux et du port.
+// Fleurs (D-067) : six espèces (vegetation.js), une géométrie et un InstancedMesh chacune ; les pétales
+// prennent la couleur de l'instance, les tiges restent vertes (materiaux.js) ; les jardins des maisons
+// (campagne.js) s'y ajoutent.
 // Herbe, fleurs et nuages suivent le vent commun de la scène (vent.js), celui de la houle.
 // Tout est instancié (1 InstancedMesh par sorte) ; le vent et le battement d'ailes sont calculés dans le
 // shader (aucune matrice réécrite pour l'herbe). Rien ne projette d'ombre : la carte d'ombre n'est pas
@@ -9,8 +12,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from './alea.js';
 import { COULEURS } from './terrain.js';
-import { PLAFONDS_VEGETATION, COULEURS_FLEURS } from './vegetation.js';
+import { PLAFONDS_VEGETATION, ESPECES_FLEURS } from './vegetation.js';
 import { VENT } from './vent.js';
+import { materiauVivant, atelier } from './materiaux.js';
 
 export const PLAFONDS_AMBIANCE = { nuages: 14, mouettes: 12 };
 const LONGUEUR_COULOIR = 120; // demi-longueur des couloirs de nuages, le long du vent
@@ -129,6 +133,104 @@ export function geometriesBouquet() {
   };
 }
 
+/** Fleurs des autres espèces (pétales aTeinte = 1, tiges et cœurs aTeinte = 0) ; ≤ 60 triangles chacune. */
+const TIGE = [0.27, 0.52, 0.22];
+const TIGE_SOMBRE = [0.2, 0.4, 0.17];
+const BLANC = [1, 1, 1];
+
+function tige(at, x, z, h, penche = 0) {
+  at.tri([x - 0.011, 0, z], [x + 0.011, 0, z], [x + penche, h, z], TIGE_SOMBRE);
+  at.tri([x, 0, z - 0.011], [x, 0, z + 0.011], [x + penche, h, z], TIGE);
+}
+
+export function geometrieFleur(espece) {
+  if (espece === 'marguerite') {
+    const b = geometriesBouquet();
+    const g = mergeGeometries([b.tiges, b.corolles].map((x, i) => {
+      const n = x.attributes.position.count;
+      const t = new Float32Array(n);
+      if (i === 1) {
+        // pétales teintés, cœurs (couleur sombre) gardés
+        const c = x.attributes.color;
+        for (let k = 0; k < n; k++) t[k] = c.getX(k) > 0.9 ? 1 : 0;
+      }
+      x.setAttribute('aTeinte', new THREE.BufferAttribute(t, 1));
+      return x;
+    }));
+    return g;
+  }
+  const at = atelier();
+  if (espece === 'tulipe') {
+    for (const [fx, fz, h] of [[0, 0, 0.34], [0.09, 0.05, 0.28], [-0.07, 0.08, 0.25]]) {
+      tige(at, fx, fz, h);
+      // coupe à 5 pétales, fermée en bouton évasé
+      for (let k = 0; k < 5; k++) {
+        const a0 = (k / 5) * Math.PI * 2;
+        const a1 = ((k + 1) / 5) * Math.PI * 2;
+        const am = (a0 + a1) / 2;
+        const p = (a, r, y) => [fx + Math.cos(a) * r, y, fz + Math.sin(a) * r];
+        at.quad(p(a0, 0.022, h), p(a1, 0.022, h), p(a1, 0.038, h + 0.05), p(a0, 0.038, h + 0.05), BLANC, { teinte: 1 });
+        at.tri(p(a0, 0.038, h + 0.05), p(a1, 0.038, h + 0.05), p(am, 0.032, h + 0.085), BLANC, { teinte: 1 });
+      }
+    }
+    at.tri([0, 0, 0], [0.09, 0.2, 0.03], [0.02, 0.06, 0], TIGE);
+    at.tri([0, 0, 0.02], [-0.08, 0.17, 0.06], [-0.01, 0.05, 0.03], TIGE);
+  } else if (espece === 'coquelicot') {
+    for (const [fx, fz, h] of [[0, 0, 0.4], [0.1, 0.04, 0.33], [-0.06, 0.09, 0.3], [0.03, -0.09, 0.36]]) {
+      tige(at, fx, fz, h, 0.015);
+      const c = [fx + 0.015, h, fz];
+      for (let k = 0; k < 4; k++) {
+        const a0 = (k / 4) * Math.PI * 2 + 0.3;
+        const a1 = ((k + 1) / 4) * Math.PI * 2 + 0.3;
+        const p = (a, r, y) => [c[0] + Math.cos(a) * r, y, c[2] + Math.sin(a) * r];
+        at.quad(p(a0, 0.012, h), p(a1, 0.012, h), p(a1, 0.06, h + 0.035), p(a0, 0.06, h + 0.035), BLANC, { teinte: 1 });
+      }
+      at.tri([c[0], h + 0.012, c[2]], [c[0] + 0.018, h + 0.004, c[2]], [c[0], h + 0.004, c[2] + 0.018], [0.08, 0.06, 0.06]);
+    }
+  } else if (espece === 'lavande') {
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      const ox = Math.cos(a) * 0.035;
+      const oz = Math.sin(a) * 0.035;
+      const tx = ox + Math.cos(a) * 0.05;
+      const tz = oz + Math.sin(a) * 0.05;
+      const h = 0.27 + 0.06 * ((k * 37) % 5) / 5;
+      at.tri([ox - 0.008, 0, oz], [ox + 0.008, 0, oz], [tx, h * 0.62, tz], [0.42, 0.5, 0.36]);
+      for (const [qx, qz] of [[0.016, 0], [0, 0.016]]) {
+        at.tri([tx, h * 0.6, tz], [tx + qx, h * 0.8, tz + qz], [tx, h, tz], BLANC, { teinte: 1 });
+        at.tri([tx, h * 0.6, tz], [tx, h, tz], [tx - qx, h * 0.8, tz - qz], BLANC, { teinte: 1 });
+      }
+    }
+  } else if (espece === 'lupin') {
+    for (const [fx, fz, h] of [[0, 0, 0.46], [0.08, 0.06, 0.38]]) {
+      tige(at, fx, fz, h * 0.5);
+      at.prisme(fx, h * 0.45, fz, h * 0.78, 0.042, 0.026, 5, BLANC, { teinte: 1 });
+      at.prisme(fx, h * 0.78, fz, h, 0.026, 0.0, 5, BLANC, { teinte: 1 });
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + 0.4;
+      at.tri([0, 0.05, 0], [Math.cos(a) * 0.11, 0.09, Math.sin(a) * 0.11], [Math.cos(a + 0.5) * 0.09, 0.08, Math.sin(a + 0.5) * 0.09], TIGE);
+    }
+  } else if (espece === 'campanule') {
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + 0.5;
+      const dx = Math.cos(a);
+      const dz = Math.sin(a);
+      const m = [dx * 0.04, 0.2, dz * 0.04];
+      const t = [dx * 0.1, 0.26, dz * 0.1];
+      at.tri([-0.01, 0, 0], [0.01, 0, 0], m, TIGE_SOMBRE);
+      at.tri([m[0] - 0.008, m[1], m[2]], [m[0] + 0.008, m[1], m[2]], t, TIGE);
+      // clochette pendante, ouverte vers le bas
+      for (let j = 0; j < 5; j++) {
+        const b0 = (j / 5) * Math.PI * 2;
+        const b1 = ((j + 1) / 5) * Math.PI * 2;
+        at.tri([t[0], t[1] - 0.005, t[2]], [t[0] + Math.cos(b1) * 0.03, t[1] - 0.06, t[2] + Math.sin(b1) * 0.03], [t[0] + Math.cos(b0) * 0.03, t[1] - 0.06, t[2] + Math.sin(b0) * 0.03], BLANC, { teinte: 1 });
+      }
+    }
+  }
+  return at.fin();
+}
+
 // ==================== nuages ====================
 
 /** Nuage low-poly : 5 boules aplaties, ventre gris-bleu, dessus blanc. ~6 u de long à l'échelle 1. */
@@ -239,17 +341,14 @@ export function creerAmbiance() {
     ajouterVent(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: THREE.DoubleSide }), uTemps, 1.6),
     PLAFONDS_VEGETATION.herbes,
   );
-  const bouquet = geometriesBouquet();
-  const tiges = new THREE.InstancedMesh(
-    bouquet.tiges,
-    ajouterVent(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }), uTemps, 0.9),
-    PLAFONDS_VEGETATION.fleurs,
-  );
-  const corolles = new THREE.InstancedMesh(
-    bouquet.corolles,
-    ajouterVent(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, side: THREE.DoubleSide }), uTemps, 0.9),
-    PLAFONDS_VEGETATION.fleurs,
-  );
+  // une espèce de fleurs = un InstancedMesh (pétales teintés par instance, tiges vertes)
+  const CAP_FLEURS = PLAFONDS_VEGETATION.fleurs + 100; // + jardins des maisons
+  const fleurs = Object.fromEntries(Object.keys(ESPECES_FLEURS).map((e) => {
+    const m = new THREE.InstancedMesh(geometrieFleur(e), materiauVivant({ uTemps, vent: 0.9, teinte: true, side: THREE.DoubleSide, roughness: 0.75 }), CAP_FLEURS);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP_FLEURS * 3).fill(1), 3);
+    m.userData.detail = `fleurs ${e}`;
+    return [e, m];
+  }));
   const nuages = new THREE.InstancedMesh(
     geometrieNuage(),
     new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, emissive: 0xffe8d6, emissiveIntensity: 0.12 }),
@@ -260,7 +359,7 @@ export function creerAmbiance() {
     ajouterBattement(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide }), uTemps),
     PLAFONDS_AMBIANCE.mouettes,
   );
-  for (const m of [herbes, tiges, corolles, nuages, mouettes]) {
+  for (const m of [herbes, ...Object.values(fleurs), nuages, mouettes]) {
     m.count = 0;
     m.frustumCulled = false;
     m.castShadow = false;
@@ -268,12 +367,9 @@ export function creerAmbiance() {
   }
   herbes.receiveShadow = true;
   // teintes par instance créées dès le départ : le shader est compilé avec elles
-  for (const m of [herbes, corolles]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
-  tiges.receiveShadow = true;
-  corolles.receiveShadow = true;
+  herbes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(herbes.instanceMatrix.count * 3).fill(1), 3);
+  for (const m of Object.values(fleurs)) m.receiveShadow = true;
   herbes.userData.detail = 'herbe';
-  tiges.userData.detail = 'fleurs';
-  corolles.userData.detail = 'fleurs';
   nuages.userData.detail = 'nuages';
   mouettes.userData.detail = 'mouettes';
 
@@ -281,7 +377,7 @@ export function creerAmbiance() {
   const couleur = new THREE.Color();
   const prairie = new THREE.Color(COULEURS.prairie);
   const mousse = new THREE.Color(COULEURS.mousse);
-  const couleursFleurs = COULEURS_FLEURS.map((c) => new THREE.Color(c));
+  const couleursFleurs = Object.fromEntries(Object.entries(ESPECES_FLEURS).map(([e, l]) => [e, l.map((c) => new THREE.Color(c))]));
   let listeNuages = [];
   let listeMouettes = [];
 
@@ -308,21 +404,27 @@ export function creerAmbiance() {
       herbes.setColorAt(k++, couleur.copy(mousse).lerp(prairie, h.chaleur).multiplyScalar(0.95 + 0.1 * ((h.rot * 7) % 1)));
     }
     herbes.count = k;
-    k = 0;
-    for (const f of v.fleurs) {
-      if (eviter.some((p) => Math.hypot(p.x - f.x, p.z - f.z) < 0.75)) continue;
-      if (v.filtre?.(f.x, f.z)) continue;
+    const nf = Object.fromEntries(Object.keys(fleurs).map((e) => [e, 0]));
+    const planter = (f) => {
+      const e = fleurs[f.espece] ? f.espece : 'marguerite';
+      const m = fleurs[e];
+      if (nf[e] >= CAP_FLEURS) return;
       dummy.position.set(f.x * echelleMonde, yTerrain(f.x, f.z) - 0.02, f.z * echelleMonde);
       dummy.rotation.set(0, f.rot, 0);
       dummy.scale.setScalar(f.echelle);
       dummy.updateMatrix();
-      tiges.setMatrixAt(k, dummy.matrix);
-      corolles.setMatrixAt(k, dummy.matrix);
-      corolles.setColorAt(k++, couleursFleurs[f.couleur]);
+      m.setMatrixAt(nf[e], dummy.matrix);
+      m.setColorAt(nf[e]++, couleursFleurs[e][f.couleur % 5]);
+    };
+    for (const f of v.fleurs) {
+      if (eviter.some((p) => Math.hypot(p.x - f.x, p.z - f.z) < 0.75)) continue;
+      if (v.filtre?.(f.x, f.z)) continue;
+      planter(f);
     }
-    tiges.count = k;
-    corolles.count = k;
-    for (const m of [herbes, tiges, corolles]) {
+    // jardins devant les maisons (campagne.js) : plantés par les habitants, même sur la terre froide
+    for (const f of v.jardins ?? []) if (!v.filtreJardins?.(f.x, f.z)) planter(f);
+    for (const [e, m] of Object.entries(fleurs)) m.count = nf[e];
+    for (const m of [herbes, ...Object.values(fleurs)]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
@@ -407,6 +509,12 @@ export function creerAmbiance() {
     groupe,
     poser,
     animer,
-    stats: () => ({ herbes: herbes.count, fleurs: tiges.count, nuages: nuages.count, mouettes: mouettes.count }),
+    stats: () => ({
+      herbes: herbes.count,
+      fleurs: Object.values(fleurs).reduce((s, m) => s + m.count, 0),
+      especes: Object.fromEntries(Object.entries(fleurs).map(([e, m]) => [e, m.count])),
+      nuages: nuages.count,
+      mouettes: mouettes.count,
+    }),
   };
 }

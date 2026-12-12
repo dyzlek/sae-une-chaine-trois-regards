@@ -144,7 +144,7 @@ function cylindreEn(r0, r1, h, seg, x, y, z, hex, varie = 0) {
 }
 
 const Y_QUAI = 0.46;
-const Y_PONTON = 0.3;
+export const Y_PONTON = 0.3;
 
 /** Digue : blocs de pierre, parapet côté large, musoir rond, feu vert, bittes, lampadaire et enrochements. */
 function digue(p, R, E, pieces, feux) {

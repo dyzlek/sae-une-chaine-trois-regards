@@ -27,6 +27,11 @@ import { creerSystemePort } from './port.js';
 import { creerSystemePonts } from './ponts.js';
 import { creerFumeeDouce } from './fumee.js';
 import { VENT } from './vent.js';
+import { calculerCampagne, dansChamp, surChamp } from './campagne.js';
+import { creerSystemeCultures } from './cultures.js';
+import { creerSystemeFaune } from './faune.js';
+import { creerEtiquettes } from './etiquettes.js';
+import { Y_PONTON } from './port.js';
 
 const ECHELLE_MONDE = 3.4;
 const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
@@ -450,6 +455,11 @@ function creerDecorsO3() {
   // 9. Ponts entre les îles (pierre à arches ou bois sur chevalets), lanternes la nuit
   const ponts = creerSystemePonts();
   groupe.add(ponts.groupe);
+  // 10. Campagne (D-067) : champs, clôtures, marché ; bêtes, habitants, dauphins et baleine
+  const cultures = creerSystemeCultures();
+  groupe.add(cultures.groupe);
+  const faune = creerSystemeFaune();
+  groupe.add(faune.groupe);
 
   const tous = [
     fumee, baliseA, baliseB, baliseC, poteaux,
@@ -467,6 +477,8 @@ function creerDecorsO3() {
     maisons,
     port,
     ponts,
+    cultures,
+    faune,
   };
 }
 
@@ -727,6 +739,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
   const decors = creerDecorsO3();
   scene.add(decors.groupe);
+  // noms des lieux, en HTML au-dessus de la scène (D-067)
+  const etiquettes = creerEtiquettes(canvas);
 
   const donneesProf = new Uint8Array(TAILLE_TEX_PROFONDEUR * TAILLE_TEX_PROFONDEUR * 4);
   const carteProfondeur = new THREE.DataTexture(
@@ -774,6 +788,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   marquer([decors.bateaux.groupe], 'Bateaux');
   marquer([decors.ambiance.groupe], 'Herbe, fleurs, nuages, mouettes');
   marquer([decors.maisons.groupe, decors.port.groupe, decors.ponts.groupe], 'Village et port');
+  marquer([decors.cultures.groupe], 'Champs et place');
+  marquer([decors.faune.groupe], 'Bêtes, habitants, vie marine');
   const perf = { triangles: 0, appels: 0, fps: 0, msImage: 0, images: 0, depuis: performance.now(), ombresImage: 0, ombresParSeconde: 0 };
 
   // ---------- Dessiner un état du terrain + transition douce T4 (1,5 s) ----------
@@ -966,7 +982,29 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     return { chemin, place };
   }
 
-  function placerDecorsO3(etat, d, terrasses, messages = [], village = null, darses = []) {
+  /** Sol des champs (D-067) : couleur de la culture et part (0 à 1) au point logique (lx, lz), bord adouci. */
+  const SOLS_CHAMPS = {
+    ble: [new THREE.Color('#C8A447'), 0.85],
+    lavande: [new THREE.Color('#7F7266'), 0.6],
+    tournesol: [new THREE.Color('#5F7F35'), 0.55],
+    pre: [new THREE.Color('#6CA04B'), 0.3],
+    foin: [new THREE.Color('#CDBB76'), 0.8],
+    labour: [new THREE.Color('#76553A'), 0.9],
+  };
+  function marqueChamps(campagne, lx, lz) {
+    for (const c of campagne.champs) {
+      if (Math.abs(lx - c.x) > 0.8 || Math.abs(lz - c.z) > 0.8) continue;
+      const [a, b] = dansChamp(c, lx, lz);
+      const d = Math.hypot(Math.max(0, Math.abs(a) - c.long / 2), Math.max(0, Math.abs(b) - c.large / 2));
+      if (d < 0.07) {
+        const [col, force] = SOLS_CHAMPS[c.culture] ?? SOLS_CHAMPS.pre;
+        return { col, part: force * smoothstep(0.07, 0.0, d) };
+      }
+    }
+    return null;
+  }
+
+  function placerDecorsO3(etat, d, terrasses, messages = [], village = null, darses = [], campagne = null) {
     const foyer = etat.foyerVolcan ?? null;
     if (foyer && foyer.eruptions >= 1) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
@@ -1016,7 +1054,9 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const surBati = (x, z, marge = 0) => batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + marge);
     const surChemin = (x, z, marge = 0) => village?.chemins.some((s) => distanceSegment(x, z, s.a[0], s.a[1], s.b[0], s.b[1]) < s.largeur * 0.8 + marge);
     const surPort = (x, z, marge = 0) => obstaclesPort(village).some((o) => distanceSegment(x, z, o.a[0], o.a[1], o.b[0], o.b[1]) < 0.3 + marge);
-    const arbresLibres = village ? d.arbres.filter((a) => !surBati(a.x, a.z, 0.06) && !surChemin(a.x, a.z, 0.05) && !surPort(a.x, a.z, 0.1)) : d.arbres;
+    const cultive = (x, z, marge = 0) => (campagne?.champs ?? []).some((c) => c.culture !== 'pre' && surChamp({ champs: [c] }, x, z, marge));
+    const arbresLibres = village ? d.arbres.filter((a) => !surBati(a.x, a.z, 0.06) && !surChemin(a.x, a.z, 0.05) && !surPort(a.x, a.z, 0.1)
+      && !surChamp(campagne, a.x, a.z, 0.12)) : d.arbres;
 
     // 2. Arbres : essence selon l'altitude, LOD selon la distance à la caméra
     decors.arbres.poser(arbresLibres, ECHELLE_MONDE, yTerrain, camera.position);
@@ -1037,20 +1077,29 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.ambiance.poser({
       ...vegetation,
       eviter: d.phares,
-      filtre: village ? (x, z) => surBati(x, z, -0.04) || surChemin(x, z) || surPort(x, z, 0.05) : null,
+      filtre: village ? (x, z) => surBati(x, z, -0.04) || surChemin(x, z) || surPort(x, z, 0.05) || cultive(x, z, -0.02) : null,
+      jardins: campagne?.jardins ?? [],
+      filtreJardins: (x, z) => surChemin(x, z) || surBati(x, z, -0.08),
       reperes: [...d.phares, ...d.voiliers, ...(village?.ports.slice(0, 1).map((p) => ({ x: p.x + p.dx * 0.8, z: p.z + p.dz * 0.8 })) ?? [])],
       tristesse: avecValeurs.length ? avecValeurs.filter((m) => m.values.emotion === 'tristesse').length / avecValeurs.length : 0,
       nbMessages: messages.length,
     }, ECHELLE_MONDE, yTerrain);
 
     // 5. Rochers des côtes et des crêtes (aucun sur le volcan), enfoncés et inclinés selon le sol
-    decors.rochers.poser(village ? d.rochers.filter((r) => !surBati(r.x, r.z, 0.15) && !surChemin(r.x, r.z, 0.05) && !surPort(r.x, r.z)) : d.rochers, ECHELLE_MONDE, yTerrain);
+    decors.rochers.poser(village ? d.rochers.filter((r) => !surBati(r.x, r.z, 0.15) && !surChemin(r.x, r.z, 0.05) && !surPort(r.x, r.z)
+      && !surChamp(campagne, r.x, r.z, 0.08)) : d.rochers, ECHELLE_MONDE, yTerrain);
 
     // 6. Village : maisons, chapelle, moulin (terrasses déjà creusées dans le sol), ports et barques
     const v = village ?? { maisons: [], chapelle: null, moulin: null, ports: [], barques: [], chemins: [], places: [], ponts: [] };
     decors.maisons.poser(v, ECHELLE_MONDE, yTerrain, camera.position);
     decors.port.poser(v, ECHELLE_MONDE, yTerrain);
     decors.ponts.poser(v, ECHELLE_MONDE, yTerrain);
+
+    // 7. Campagne (D-067) : cultures et place, bêtes et habitants, vie marine ; noms des lieux
+    const cp = campagne ?? calculerCampagne(etat, null, messages);
+    decors.cultures.poser(cp, ECHELLE_MONDE, yTerrain, (x, z) => surChemin(x, z, 0.03) || surBati(x, z, 0.04));
+    decors.faune.poser(cp, ECHELLE_MONDE, yTerrain, { yPonton: Y_PONTON, amplitude: () => uniformes.uAmplitude.value });
+    etiquettes.poser(v.lieux ?? [], ECHELLE_MONDE, yTerrain);
 
     animerO3(mouvementReduit ? 0.35 : uniformes.uTemps.value);
   }
@@ -1112,6 +1161,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.ambiance.animer(temps);
     decors.maisons.animer(temps);
     decors.port.animer(temps, uniformes.uAmplitude.value);
+    decors.cultures.animer(temps);
+    decors.faune.animer(temps);
   }
 
   function poser(t) {
@@ -1146,6 +1197,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     // Calcule les décors O3 en amont pour terrasser doucement le sol sous chaque phare
     const decorsCalcules = calculerDecors(etat, messages);
     const village = calculerVillage(etat, messages, decorsCalcules);
+    const campagne = calculerCampagne(etat, village, messages);
     const yBrut = (x, z) => {
       const s = echantillonnerLogique(etat, x, z);
       const pe = s.h > -0.45 ? penteLogique(etat, x, z) : 0;
@@ -1182,6 +1234,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente, P.expo[i]) : 0;
       versY[i] = creuserDarses(wx, wz, appliquerTerrasses(wx, wz, hauteurLowPoly(lx, lz, s, foyer, plage, P.facettes[i]), terrasses), darses);
       const { rgb, er, eg, eb } = couleurEtLave(s.h, s.warm, s.volc, s.river, pente, plage);
+      if (campagne.champs.length && s.h > 0.1) {
+        const ch = marqueChamps(campagne, lx, lz);
+        if (ch) rgb.lerp(ch.col, ch.part);
+      }
       if (village.chemins.length && s.h > -0.05) {
         const mv = marqueVillage(village, lx, lz);
         if (mv.chemin > 0) rgb.lerp(terreChemin, mv.chemin * 0.8);
@@ -1218,7 +1274,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       poser(1);
     }
 
-    placerDecorsO3(etat, decorsCalcules, terrasses, messages, village, darses);
+    placerDecorsO3(etat, decorsCalcules, terrasses, messages, village, darses, campagne);
     demanderOmbre();
   }
 
@@ -1253,6 +1309,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       if (t >= 1) transitionDebut = null;
     }
     controles.update();
+    etiquettes.mettreAJour(camera, controles.target);
     if (decors.phares.mettreAJourLOD(camera.position)) demanderOmbre();
     if (decors.arbres.mettreAJourLOD(camera.position)) demanderOmbre();
     if (decors.bateaux.mettreAJourLOD(camera.position)) demanderOmbre();
@@ -1329,6 +1386,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     statsLODArbres: () => decors.arbres.statsLOD(),
     statsAmbiance: () => decors.ambiance.stats(),
     statsVillage: () => ({ ...decors.maisons.statsLOD(), ...decors.port.stats(), ...decors.ponts.stats() }),
+    statsCampagne: () => ({ ...decors.cultures.stats(), ...decors.faune.stats(), lieux: etiquettes.noms() }),
     statsRendu,
     /**
      * Banc d'essai pour /admin : dessine `n` images d'affilée puis attend la fin du travail de la
@@ -1401,10 +1459,12 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       decors.maisons.reglerNuit(nuit);
       decors.port.reglerNuit(nuit);
       decors.ponts.reglerNuit(nuit);
+      decors.faune.reglerNuit(nuit);
       decors.fumee.userData.lumiere.value = 1 - 0.55 * nuit;
     },
     arreter() {
       renderer.setAnimationLoop(null);
+      etiquettes.detruire();
       observateur.disconnect();
       controles.dispose();
       texCiel.dispose();
