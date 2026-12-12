@@ -113,6 +113,55 @@ main {
 .scene[hidden] { display: none; }
 .entete, main { position: relative; z-index: 1; }
 
+/* O3 · Noms des lieux au-dessus de la scène (etiquettes.js, D-067) : une carte, pas une interface.
+   Nom en Bricolage Grotesque, rang en Recursive Mono, filet jusqu'aux toits ; ombre portée pour rester
+   lisible sur le ciel clair comme sur la mer sombre. Jamais cliquable (sous les panneaux, au-dessus de la scène). */
+.toponymes { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.toponyme {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding-bottom: 20px;
+  transform-origin: 50% 100%;
+  color: var(--sel);
+  text-shadow: 0 1px 2px rgb(8 17 29 / 0.9), 0 0 12px rgb(8 17 29 / 0.55);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 450ms ease;
+  will-change: transform;
+}
+.toponyme[data-visible='1'] { opacity: 1; }
+.toponyme::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1px;
+  height: 17px;
+  background: linear-gradient(rgb(241 245 249 / 0.85), rgb(241 245 249 / 0));
+}
+.toponyme-nom { font-family: var(--titre); font-weight: 700; font-size: 1.1rem; line-height: 1.1; letter-spacing: 0.01em; }
+.toponyme[data-rang='ville'] .toponyme-nom { font-size: 1.5rem; }
+.toponyme[data-rang='hameau'] .toponyme-nom { font-size: 0.92rem; font-weight: 600; }
+.toponyme-rang {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-variation-settings: 'MONO' 1;
+  font-size: 0.68rem;
+  opacity: 0.88;
+}
+/* forme + couleur du nœud qui a fondé le lieu (bible §3.2) : pyramide A, cube B, losange C */
+.toponyme-noeud { display: inline-block; width: 8px; height: 8px; background: var(--c); }
+.toponyme-noeud[data-forme='pyramide'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.toponyme-noeud[data-forme='losange'] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+@media (prefers-reduced-motion: reduce) { .toponyme { transition: none; } }
+
 /* Rappel qu'on regarde une base de test (?base=…) et non la chaîne. */
 .etiquette-base {
   position: fixed;
@@ -373,6 +422,14 @@ h3 { font-size: 0.75rem; margin: 10px 0 4px; }
 .admin-stats dt { font-size: 0.625rem; color: var(--embruns); text-transform: uppercase; letter-spacing: 0.04em; }
 .admin-stats dd { margin: 0; font-size: 0.75rem; color: var(--sel); }
 .admin-detail { margin: 0; font-size: 0.68rem; color: var(--embruns); line-height: 1.35; }
+.admin-perf { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--ecume); }
+.admin-perf h3 { margin: 0; font-weight: 600; }
+.admin-perf label { display: flex; align-items: center; gap: 4px; }
+.admin-postes { width: 100%; border-collapse: collapse; font-size: 0.66rem; color: var(--sel); }
+.admin-postes th { text-align: right; font-weight: 400; color: var(--embruns); padding: 1px 3px; }
+.admin-postes td { text-align: right; padding: 1px 3px; font-variant-numeric: tabular-nums; }
+.admin-postes th:first-child, .admin-postes td:first-child { text-align: left; }
+.admin-postes .barre { display: block; height: 2px; margin-top: 1px; background: var(--sel); opacity: 0.55; }
 .admin-dernier {
   margin: 0;
   padding-top: 4px;

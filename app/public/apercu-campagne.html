@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu · campagne, bêtes, habitants, fleurs et vie marine O3</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f2d9c4; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  .legende { position: fixed; inset: 0; pointer-events: none; color: #2a3342; font-size: 13px; }
+  .lignes { position: absolute; top: 0; bottom: 0; left: 12px; display: grid; grid-template-rows: repeat(4, 1fr); padding: 30px 0 10px; }
+  .lignes div { display: flex; align-items: center; font-weight: 600; max-width: 120px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<div class="legende">
+  <div class="lignes"><div id="l0">Bêtes et habitants</div><div id="l1">Fleurs</div><div id="l2">Champs et place</div><div id="l3">Mer</div></div>
+</div>
+<script type="module">
+// Planche de la campagne O3 (D-067) : faune.js, cultures.js, fleurs d'ambiance.js (outil de travail, pas une
+// page de l'œuvre). Agrandis pour être lus ; ?t=… fige le temps (vent, pattes, broutage).
+import * as THREE from 'three';
+import { materiauVivant, ajouterAnim } from '/oeuvre/materiaux.js';
+import {
+  geometrieMouton, geometrieVache, geometrieCheval, geometrieHabitant, geometriePecheur, geometrieBerger,
+  geometrieDauphin, geometrieBaleine,
+} from '/oeuvre/faune.js';
+import {
+  geometrieBle, geometrieLavande, geometrieTournesol, geometrieBalle, geometrieEpouvantail, geometrieEtal,
+  geometrieFontaine, geometriePuits, geometrieSillon, geometriePiquet, geometrieLisses,
+} from '/oeuvre/cultures.js';
+import { geometrieFleur } from '/oeuvre/ambiance.js';
+import { ESPECES_FLEURS } from '/oeuvre/vegetation.js';
+
+const params = new URLSearchParams(location.search);
+const uTemps = { value: Number(params.get('t') ?? 1.3) };
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf2d9c4);
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xfff1dd, 0x3b5a73, 1.25));
+const soleil = new THREE.DirectionalLight(0xffe2b8, 2.3);
+soleil.position.set(6, 12, 8);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(2048, 2048);
+Object.assign(soleil.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14 });
+scene.add(soleil);
+
+const triangles = {};
+/** Une instance d'une géométrie : position, rotation, échelle, couleur d'instance, animation (broute, marche). */
+function poser(nom, geo, opts, x, y, z, { rot = -0.5, echelle = 1, couleur = 0xffffff, anim = null, corps = null } = {}) {
+  if (anim) ajouterAnim(geo, 1).setXYZ(0, ...anim, 0);
+  const m = new THREE.InstancedMesh(geo, materiauVivant({ uTemps, side: THREE.DoubleSide, teinte: true, corps, ...opts }), 1);
+  m.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), Array.isArray(echelle) ? new THREE.Vector3(...echelle) : new THREE.Vector3(echelle, echelle, echelle)));
+  m.setColorAt(0, new THREE.Color(couleur));
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  triangles[nom] = geo.attributes.position.count / 3;
+  return m;
+}
+const sol = (y, couleur = 0x6fa04a, largeur = 19) => {
+  const s = new THREE.Mesh(new THREE.BoxGeometry(largeur, 0.04, 2.2), new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.9 }));
+  s.position.set(0.6, y - 0.02, 0);
+  s.receiveShadow = true;
+  scene.add(s);
+};
+
+// 1. bêtes et habitants (×3)
+const Y1 = 4.8;
+sol(Y1);
+const E = 3;
+const bete = (nom, geo, cou, hanche, x, couleur, anim) => poser(nom, geo, {}, x, Y1, 0, { echelle: E, couleur, anim, corps: { cou, hanche } });
+bete('mouton', geometrieMouton(), [0.24, 0.1], 0.14, -7.4, 0xffffff, [0, 0, 0]);
+bete('mouton (broute)', geometrieMouton(), [0.24, 0.1], 0.14, -6.1, 0x4a4440, [1, 0, 0]);
+bete('vache', geometrieVache(), [0.36, 0.14], 0.22, -4.5, 0x7a4a2a, [0, 0, 0]);
+bete('vache (broute)', geometrieVache(), [0.36, 0.14], 0.22, -2.6, 0xe8e2d6, [1, 0, 0]);
+bete('cheval', geometrieCheval(), [0.44, 0.12], 0.34, -0.6, 0x6a3e22, [0, 1, 0]);
+bete('cheval (broute)', geometrieCheval(), [0.44, 0.12], 0.34, 1.3, 0xb8b2a8, [1, 0, 0]);
+const corpsHabitant = { cou: [0.3, 0], hanche: 0.16, epaule: 0.28 };
+poser('habitant', geometrieHabitant(false), {}, 3.1, Y1, 0, { echelle: E, couleur: 0x3f6aa0, anim: [0, 1, 0], corps: corpsHabitant });
+poser('habitant (chapeau)', geometrieHabitant(true), {}, 4.2, Y1, 0, { echelle: E, couleur: 0xb0583f, anim: [0, 0, 0], corps: corpsHabitant });
+poser('pêcheur', geometriePecheur(), { teinte: false }, 5.6, Y1 + 0.6, 0, { echelle: E, rot: -1.2 });
+poser('berger', geometrieBerger(), { teinte: false }, 7.3, Y1, 0, { echelle: E });
+poser('épouvantail', geometrieEpouvantail(), {}, 8.8, Y1, 0, { echelle: E * 0.8, couleur: 0x3f5f8a });
+
+// 2. fleurs : 6 espèces, 5 couleurs chacune (×4)
+const Y2 = 2.2;
+sol(Y2);
+Object.entries(ESPECES_FLEURS).forEach(([espece, couleurs], i) => {
+  couleurs.forEach((c, j) => {
+    poser(espece, geometrieFleur(espece), { vent: 0.9 }, -7.6 + i * 3.1 + (j % 3) * 0.75, Y2, (j < 3 ? -0.35 : 0.45), { echelle: 3.6, couleur: c, rot: j });
+  });
+});
+
+// 3. champs et place (×2,5)
+const Y3 = -0.6;
+sol(Y3);
+const F = 2.5;
+for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) poser('blé', geometrieBle(), { teinte: false, ondes: true, vent: 1.4 }, -8 + i * 0.38, Y3, -0.4 + j * 0.38, { echelle: F, rot: i + j * 2 });
+for (let i = 0; i < 3; i++) poser('lavande', geometrieLavande(), { teinte: false }, -6 + i * 0.75, Y3, 0, { echelle: F });
+for (let i = 0; i < 3; i++) poser('tournesol', geometrieTournesol(), { teinte: false }, -3.6 + i * 0.6, Y3, (i % 2) * 0.3, { echelle: F, rot: -0.3 });
+poser('balle de foin', geometrieBalle(), { teinte: false }, -1.4, Y3, 0, { echelle: F, rot: 0.4 });
+for (let i = 0; i < 3; i++) poser('sillon', geometrieSillon(), {}, -0.4, Y3, -0.5 + i * 0.45, { echelle: F * 0.9, rot: 0, couleur: 0x7b5b3f });
+for (let i = 0; i < 3; i++) poser('piquet', geometriePiquet(), { teinte: false }, 2.3 + i * 0.9, Y3, 0.6, { echelle: F, rot: 0 });
+for (let i = 0; i < 2; i++) poser('lisses', geometrieLisses(), { teinte: false }, 2.3 + i * 0.9, Y3, 0.6, { echelle: [0.9, F, F], rot: 0 });
+poser('étal', geometrieEtal(), {}, 5.2, Y3, 0, { echelle: F, couleur: 0xc8553d, rot: -0.3 });
+poser('fontaine', geometrieFontaine(), { teinte: false }, 7.2, Y3, 0, { echelle: F });
+poser('puits', geometriePuits(), { teinte: false }, 9.0, Y3, 0, { echelle: F, rot: -0.4 });
+
+// 4. mer : dauphin (×2,5) et baleine (×0,6), la ligne d'eau en transparence
+const Y4 = -3.6;
+const eau = new THREE.Mesh(new THREE.BoxGeometry(19, 0.02, 2.2), new THREE.MeshStandardMaterial({ color: 0x2f7fa8, roughness: 0.3, transparent: true, opacity: 0.55 }));
+eau.position.set(0.6, Y4, 0);
+scene.add(eau);
+poser('dauphin', geometrieDauphin(), { teinte: false, roughness: 0.45 }, -6.5, Y4 + 0.6, 0, { echelle: 2.5, rot: -1.3 });
+poser('dauphin (vu de dessus)', geometrieDauphin(), { teinte: false, roughness: 0.45 }, -3.6, Y4 + 0.6, 0, { echelle: 2.5, rot: 0.6 });
+poser('baleine', geometrieBaleine(), { teinte: false, roughness: 0.6 }, 3.5, Y4 + 0.1, 0, { echelle: 0.75, rot: -1.25 });
+
+camera.position.set(0.6, 4.2, 26);
+camera.lookAt(0.6, 0.7, 0);
+document.getElementById('l0').textContent = `Bêtes et habitants · ${['mouton', 'vache', 'cheval', 'habitant', 'pêcheur', 'berger'].map((k) => triangles[k]).join(' / ')} tri.`;
+document.getElementById('l1').textContent = `Fleurs · ${Object.keys(ESPECES_FLEURS).map((k) => triangles[k]).join(' / ')} tri.`;
+document.getElementById('l3').textContent = `Mer · dauphin ${triangles.dauphin} · baleine ${triangles.baleine} tri.`;
+function rendre() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}
+rendre();
+addEventListener('resize', rendre);
+window.apercu = { triangles, renderer, scene, camera, uTemps, rendre };
+</script>
+</body>
+</html>

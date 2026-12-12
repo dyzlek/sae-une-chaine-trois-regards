@@ -13,6 +13,97 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-12 · S50 · O3 : villes et villages nommés, campagne, bêtes, habitants, fleurs et vie marine (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Le port devient une ville (une maison tous les 6 messages, 48 au plus) ; chaque lieu a un nom tiré à sa fondation d'après l'humeur de sa terre (`toponymes.js`), affiché au-dessus de lui comme sur une carte (`etiquettes.js`).
+- Campagne (`campagne.js`, `cultures.js`) : champs de blé qui ondulent, lavande, tournesols, prés clôturés, foin, labours ; marché et fontaine en ville, puits au village.
+- Faune (`faune.js`) : moutons, vaches, chevaux, bergers, habitants qui marchent (lanternes la nuit), pêcheurs ; dauphins qui sautent et baleine qui souffle.
+- Six espèces de fleurs ; matériau commun `materiaux.js` ; planche `/apercu-campagne.html` ; ligne « Lieux / Campagne » dans `/admin`.
+- Vérifié : `npm test` (tests de la campagne ajoutés), captures de la vue d'ensemble nommée, du marché de jour et de nuit, des prés et des champs, de la planche.
+- **Décisions :** `D-067`.
+
+---
+
+### 2026-12-12 · S50 · O3 : une DA cohérente, des ponts entre les îles (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Un vent commun (`vent.js`) pour l'herbe, la fumée, le volcan, les nuages, les bateaux au mouillage et le moulin.
+- 8 phares au plus, un par cap ; balises des nœuds en perches à voyant (forme et couleur du nœud) au lieu de gemmes volantes.
+- Mouettes refaites, qui planent ; fumée douce (`fumee.js`) pour les cheminées et le volcan ; seule une maison sur trois environ fume.
+- Ponts (`ponts.js`) : pierre ou bois, le 1er au 50e message puis un tous les 60 ; chemins jusqu'au village.
+- Port : ponton du bord de l'eau à l'eau profonde, pieux jusqu'au tablier, barques à flot, darse creusée sous la digue.
+- Vérifié : `npm test` (297 réussis, 0 échec), captures du port, des ponts de jour et de nuit, de la fumée, des mouettes (planche `/apercu-village.html`) et vue d'ensemble à 300 messages.
+- **Décisions :** `D-066`.
+
+---
+
+### 2026-12-12 · S50 · O3 : un village, son port et ses hameaux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `village.js` : un port au 12e message sur la meilleure anse à plage, puis une maison tous les 8 messages (36 au plus), un moulin au 60e message, une chapelle au 90e et des hameaux sur d'autres îles ; volets à la couleur du nœud du message qui a bâti la maison ; chemins de terre et place pavée.
+- Stabilité : site choisi à la fondation et gardé, maisons sur une trame fixe. Le port ne change d'île qu'une fois de 12 à 300 messages.
+- `maisons.js` (4 maisons, chapelle, moulin, 3 LOD en fondu, fenêtres allumées la nuit, fumée des cheminées) et `port.js` (digue, feu, ponton, barques sur la houle, abords du quai). Planche : `/apercu-village.html`.
+- Les voiliers contournent digues et pontons ; arbres, rochers et herbe dégagés des maisons et des chemins.
+- Vérifié : `npm test` (294 réussis, 0 échec), captures de jour, de nuit, des hameaux et de la croissance du village (70, 120, 200, 300 messages).
+- **Décisions :** `D-065`.
+
+---
+
+### 2026-12-11 · S50 · O3 : bateaux qui naviguent pour de vrai, sillage qui suit la trace (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `navigation.js` : boucles douces (ellipses, pistes pour les chenaux) en eau libre, vitesse plus lente dans les virages, bateaux à l'ancre qui évitent au vent ; 9 bateaux sur 12 en route à 300 messages.
+- Les bateaux suivent la houle de la mer (hauteur, tangage, roulis) et gîtent dans les virages.
+- Sillage refait à chaque image depuis les positions passées : traînée centrale, bras d'écume de Kelvin, moustaches d'étrave ; il dessine la courbe dans les virages.
+- Vérifié : `npm test` (285 réussis, 0 échec), captures de bateaux en ligne droite et en virage.
+- **Décisions :** `D-064`.
+
+---
+
+### 2026-12-11 · S50 · `feat/o3-decors` mise à jour avec `main` (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Récupéré le commit de la console en une barre déjà poussé sur la branche, puis fusionné `main` (PR #82 délai des pairs, PR #83 console) dans `feat/o3-decors`.
+- Conflits seulement dans `docs/decisions.md` et `docs/journal.md`. Numéros en double entre `main` et la branche : ici, la console est `D-062` (D-057 sur `main`) et le délai des pairs `D-063` (D-056 sur `main`).
+- Vérifié : `npm test` (282 réussis, 0 échec).
+- **Décisions :** `D-063` (reprise de `main`).
+
+---
+
+### 2026-12-11 · S50 · O3 : plus de rochers sur le volcan (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Rochers sur les flancs et dans le cratère retirés à la demande de Dylan (jugés laids) ; aucun rocher à moins de 3,4 u du foyer. Restent bloc, éboulis, dalle et aiguille sur les côtes et les crêtes.
+- Vérifié : `npm test` (281 réussis, 0 échec), rendu du volcan sans rocher.
+- **Décisions :** révision de `D-061`.
+
+
+### 2026-12-11 · S50 · O3 : LOD en fondu, rochers refaits et posés sur le volcan (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `fondu-lod.js` : arbres, bateaux et phares changent de niveau en fondu tramé sur une bande de distance, plus de saut visible au dézoom (vérifié image par image de 34 à 108 u).
+- `rochers.js` : 6 modèles (bloc, éboulis, dalle, aiguille, orgue de basalte, bombe volcanique incandescente), teinte selon le sol, posés selon la pente.
+- `decors.js` : rochers du volcan (flancs, arête, cratère au-dessus de la lave), 30 à 300 messages dont 9 dans le cratère.
+- Correctif : les teintes par instance (arbres, herbe, fleurs, rochers) sont créées avant la première compilation du shader.
+- Vérifié : `npm test` (281 réussis, 0 échec), rendu du volcan et planche de dézoom.
+- **Décisions :** `D-061`.
+
+---
+
+### 2026-12-11 · S50 · O3 : ambiance vivante (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Herbe et fleurs (`vegetation.js`, `ambiance.js`) : ~2 400 touffes et ~480 bouquets à 300 messages, prairies fleuries sur la terre chaude, ondulation au vent dans le shader.
+- Les bateaux naviguent : boucle ou aller-retour en eau libre (`trajetVoilier`), cap et gîte suivant la route, sillage d'écume ; 9 bateaux sur 12 en route à 300 messages.
+- Nuages low-poly (plus nombreux si les messages sont tristes) et mouettes au-dessus des phares et des bateaux.
+- Vérifié : `npm test` (275 réussis, 0 échec), rendu de près (prairie, bateau) et vue large, ~240 k triangles par image, zéro erreur console.
+- **Décisions :** `D-060`.
+
+---
+
+### 2026-12-11 · S50 · O3 : 4 essences d'arbres avec LOD (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Tout le travail d'hier (bateaux, compteur de rendu, terrain 256, ombre à la demande) commité et poussé sur `feat/o3-decors` (`c686c16`).
+- `app/public/oeuvre/arbres.js` : sapin, feuillu, bouleau et pin maritime, essence selon l'altitude, feuillage dégradé face par face, teinte par arbre ; 3 niveaux de LOD ; branché dans `scene.js` à la place des 3 cônes ; compte par essence et par niveau dans `/admin`.
+- `app/public/apercu-arbres.html` : planche des 4 essences × 3 niveaux.
+- Vérifié : `npm test` (tous réussis, 0 échec), vue large (66 arbres en LOD2) et vue proche (23 en LOD0, 43 en LOD1), zéro erreur console.
+- **Décisions :** `D-059`.
+
+---
+
 ### 2026-12-10 · S50 · Console d'écriture en une barre (Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **La console de P2 devient une barre en pilule** (ⓘ, champ, flèche) au lieu d'une carte de six éléments : `app/public/index.html`, `ecrire.js`, `style.css`.
@@ -25,7 +116,9 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 **Pas vérifié :** un vrai refus du nœud et la confirmation de détresse dans la nouvelle barre (refus simulés dans la page, aucun message envoyé, pour ne pas écrire sur la chaîne d'essai commune) ; la pulsation à l'œil (l'onglet de vérification tournait en arrière-plan : seule l'animation programmée a été contrôlée).
 **À décider avec Dylan :** l'écart à la charte §1 (avertissement derrière ⓘ au lieu d'une ligne visible).
-**Décisions :** `D-057`.
+**Décisions :** `D-062` (D-057 sur `main`).
+
+---
 
 ### 2026-12-10 · S50 · T3 à deux (noeud-a absent) : messages dans les deux sens, bloc 15 débloqué (Dylan, avec Claude Code)
 **Aujourd'hui :**
@@ -35,9 +128,54 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - `npm test` : 256 réussis, 0 échec, 7 sautés, 1 todo (cas 17, 429 en S2).
 
 **Blocages :** pas de jonction à trois ni de chaîne réelle tant que `noeud-a` est absent.
-**Décisions :** `D-056`.
+**Décisions :** `D-063` (D-056 sur `main`).
 
 ---
+
+### 2026-12-10 · S50 · Terrain 256 × 256 et optimisations sans perte (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Terrain et carte de profondeur de la mer passés en 256 × 256.
+- Carte d'ombre recalculée seulement quand une ombre change (terrain, décors, LOD, bateaux proches 20 fois/s) : en vue large, 0 recalcul par seconde.
+- `afficher` (redessin pour un nouveau message) : bruits fixes pré-calculés, résultat identique au bit près (empreinte comparée) ; ~25 ms à 256, comme l'ancienne version à 192.
+- `/admin` : nombre de recalculs de l'ombre par seconde ; `scene.mesurerRendu()` pour un banc d'essai à taille d'écran fixe.
+- Vérifié : `npm test` (266 réussis, 0 échec), rendu vue large et vue proche.
+- **Décisions :** `D-058`.
+
+---
+
+### 2026-12-10 · S50 · /admin : compteur de rendu pour optimiser (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `scene.statsRendu()` : triangles et appels de dessin réellement envoyés au GPU par image (`renderer.info`, carte d'ombre comprise), images par seconde, temps CPU du rendu, et détail par poste (terrain, mer, arbres, phares et bateaux par niveau de LOD…).
+- Bloc « Rendu (pour optimiser) » dans `/admin` : ces chiffres, un tableau des postes trié par triangles, et deux essais en direct (couper les ombres, baisser la résolution).
+- Premier relevé (`?base=300`, vue par défaut) : 189 k triangles par image en 38 appels ; le terrain fait 67 % de la scène (74 k) et la mer 24 % (27 k) ; la carte d'ombre redessine 79 k triangles ; phares et bateaux, en LOD2, moins de 4 k à eux tous.
+
+---
+
+### 2026-12-10 · S50 · O3 : 4 bateaux low-poly avec LOD à 3 niveaux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `app/public/oeuvre/bateaux.js` : sloop (Cyan), chalutier (Ambre), goélette (Violet) et baliseur (pavillon du nœud), même style que les phares, chaque pièce posée sur la coque ; 3 niveaux de LOD avec hystérésis.
+- `scene.js` : les anciens voiliers simples sont remplacés par ce système (placement de `decors.js` inchangé) ; `/admin` affiche le compte des bateaux par niveau et par modèle.
+- `app/public/apercu-bateaux.html` : planche des 4 modèles × 3 niveaux (`?vue=&n=&a=` pour un gros plan).
+- Vérifié : `npm test` (266 réussis, 0 échec, 7 sautés, 1 `todo` S2), planche et vraie scène `?base=300` (bascule LOD2 → LOD0/LOD1 quand la caméra approche, zéro erreur console).
+- **Décisions :** `D-057`.
+
+---
+
+### 2026-12-10 · S50 · /admin : réglage du ciel de la nuit au plein soleil (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `scene.reglerCiel(chaleur)` (`app/public/oeuvre/scene.js`) : teinte du ciel, brouillard, lumières et exposition interpolés entre nuit (0), aube (0,5, l'ambiance actuelle) et plein soleil (1), comme la luminosité de la bible DA §6.3.
+- Curseur « Ciel » dans le panneau `/admin` pour essayer à la main. Le lien automatique avec `chaleur_moy_5` reste pour O6 (#49).
+- Vérifié dans le navigateur (`/admin`, à 0 et à 100).
+
+---
+
+### 2026-12-10 · S50 · O3 complet sur `feat/o3-decors` : balises des 3 nœuds, 4 modèles de phares LOD + faisceaux Fresnel, voiliers, sapins, rochers et fumée
+**Aujourd'hui :**
+- **Placement déterministe (`app/public/oeuvre/decors.js`, `tests/decors.test.js`) :** respect strict des plafonds §6.4 (≤ 60 balises, ≤ 80 arbres, ≤ 20 phares, ≤ 12 voiliers, ≤ 44 rochers) et du double encodage §3.2 (`noeud-a` Pyramide Cyan, `noeud-b` Cube Ambre, `noeud-c` Losange Violet), zéro `Math.random()`.
+- **4 modèles de phares low-poly + système LOD (`app/public/oeuvre/phares.js`) :** tour ronde bretonne Cyan, bastion carré en pierre claire Ambre (marches, porte, galerie), flèche hexagonale élancée Violet (double anneau) et phare avec maisonnette de gardien. Géométries fusionnées (`mergeGeometries` + vertex colors, 1 `InstancedMesh` par modèle/LOD), bascule dynamique `LOD0` (< 80 u) / `LOD1` (> 88 u) avec hystérésis, et faisceaux volumétriques Fresnel tournants (~40 % allumés).
+- **Rendu 3D low-poly (`app/public/oeuvre/scene.js`, `index.js`, `admin.js`) :** voiliers à coque bois, voile blanche, fanion nœud et tangage doux dans les bras de mer ; balises flottantes en rotation lente ; sapins, rochers côtiers et fumée du volcan. Compatible T4 en direct et `/admin`.
+- **Vérification :** `npm test` (260 réussis, 0 échec, 7 sautés, 1 `todo` S2) ; validé visuellement sur `?base=300` (vue large `LOD1` + gros plan `LOD0` des 4 modèles et faisceaux Fresnel, zéro erreur console/WebGL).
+- **Décisions :** `D-056`.
 
 ### 2026-12-10 · S50 · O2 pur intégré sur `main` (archipel dynamique à 8 îles + T4 en direct + `/admin`), O3 séparé sur `feat/o3-decors`
 **Aujourd'hui :**

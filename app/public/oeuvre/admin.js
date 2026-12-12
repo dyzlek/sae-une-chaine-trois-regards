@@ -137,6 +137,36 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
   const elStatVolcan = document.getElementById('stat-volcan');
   const elStatEmotions = document.getElementById('stat-emotions');
   const elStatBiomes = document.getElementById('stat-biomes');
+  const elStatLod = document.getElementById('stat-lod');
+
+  function majStatLOD() {
+    if (!elStatLod || !scene.statsLOD) return;
+    const s = scene.statsLOD();
+    elStatLod.textContent = `LOD phares : ${s.total} (LOD0 ${s.lod0} · LOD1 ${s.lod1} · LOD2 ${s.lod2} · ${s.allumes} allumés)`;
+    if (scene.statsLODBateaux) {
+      const b = scene.statsLODBateaux();
+      const [sl, ch, go, ba] = b.parModele;
+      elStatLod.textContent += ` · LOD bateaux : ${b.total} (LOD0 ${b.lod0} · LOD1 ${b.lod1} · LOD2 ${b.lod2} · ${sl} sloops, ${ch} chalutiers, ${go} goélettes, ${ba} baliseurs)`;
+    }
+    if (scene.statsLODArbres) {
+      const a = scene.statsLODArbres();
+      const [sa, fe, bo, pi] = a.parEssence;
+      elStatLod.textContent += ` · LOD arbres : ${a.total} (LOD0 ${a.lod0} · LOD1 ${a.lod1} · LOD2 ${a.lod2} · ${sa} sapins, ${fe} feuillus, ${bo} bouleaux, ${pi} pins)`;
+    }
+    if (scene.statsVillage) {
+      const v = scene.statsVillage();
+      elStatLod.textContent += v.total
+        ? ` · Village : ${v.maisons} maisons${v.chapelle ? ', chapelle' : ''}${v.moulin ? ', moulin' : ''}, ${v.barques} barques, ${v.ponts ?? 0} pont${(v.ponts ?? 0) > 1 ? 's' : ''} (LOD0 ${v.lod0} · LOD1 ${v.lod1} · LOD2 ${v.lod2})`
+        : ' · Village : pas encore (12 messages)';
+    }
+    if (scene.statsCampagne) {
+      // D-067 : lieux nommés, champs, bêtes, habitants et vie marine
+      const c = scene.statsCampagne();
+      const betes = (c.moutons ?? 0) + (c.vaches ?? 0) + (c.chevaux ?? 0);
+      elStatLod.textContent += ` · Lieux : ${c.lieux.length ? c.lieux.join(', ') : 'aucun'} · Campagne : ${c.champs} champs, ${betes} bêtes, ${(c.passants ?? 0) + (c.passantsChapeau ?? 0)} habitants, ${c.dauphins ?? 0} dauphins${c.baleines ? ', une baleine' : ''}`;
+    }
+  }
+  setInterval(majStatLOD, 250);
 
   if (elSource) elSource.value = source;
 
@@ -162,7 +192,7 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     const tranche = liste.slice(0, curseur);
     const etat = etatInitial();
     const impacts = sculpter(etat, tranche);
-    scene.afficher(etat);
+    scene.afficher(etat, { messages: tranche });
 
     const stats = calculerStats(etat, tranche);
 
@@ -278,6 +308,69 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
       rendre(listeCustom.length);
     });
   });
+
+  // Ciel : nuit (0) → aube (50) → plein soleil (100), comme `chaleur` dans la bible DA §6.3
+  const elCiel = document.getElementById('admin-ciel');
+  const elCielValeur = document.getElementById('admin-ciel-valeur');
+  elCiel?.addEventListener('input', () => {
+    const chaleur = Number(elCiel.value) / 100;
+    scene.reglerCiel?.(chaleur);
+    if (elCielValeur) elCielValeur.textContent = chaleur < 0.2 ? 'Nuit' : chaleur < 0.4 ? 'Crépuscule' : chaleur < 0.65 ? 'Aube' : chaleur < 0.85 ? 'Jour' : 'Plein soleil';
+  });
+
+  // Rendu : ce que le GPU dessine par image et par poste de la scène, pour savoir quoi optimiser
+  const elPerfTri = document.getElementById('perf-tri');
+  const elPerfAppels = document.getElementById('perf-appels');
+  const elPerfFps = document.getElementById('perf-fps');
+  const elPerfMs = document.getElementById('perf-ms');
+  const elPerfScene = document.getElementById('perf-scene');
+  const elPerfPostes = document.getElementById('perf-postes');
+  const elOmbres = document.getElementById('admin-ombres');
+  const elRatio = document.getElementById('admin-ratio');
+  const nf = new Intl.NumberFormat('fr-FR');
+  const k = (n) => (n >= 10000 ? `${nf.format(Math.round(n / 1000))} k` : nf.format(n));
+
+  elOmbres?.addEventListener('change', () => scene.reglerOmbres?.(elOmbres.checked));
+  if (elRatio && scene.statsRendu) {
+    const ratio = scene.statsRendu().ecran.ratio;
+    const proche = [...elRatio.options].reduce((a, o) => (Math.abs(o.value - ratio) < Math.abs(a.value - ratio) ? o : a));
+    elRatio.value = proche.value;
+  }
+  elRatio?.addEventListener('change', () => scene.reglerRatio?.(Number(elRatio.value)));
+
+  function majPerf() {
+    if (!elPerfPostes || !scene.statsRendu) return;
+    const s = scene.statsRendu();
+    elPerfTri.textContent = k(s.image.triangles);
+    elPerfAppels.textContent = nf.format(s.image.appels);
+    elPerfFps.textContent = s.fps ? s.fps.toFixed(0) : '…';
+    elPerfMs.textContent = `${s.msImage.toFixed(1)} ms`;
+    elPerfScene.textContent = `Scène : ${k(s.scene.triangles)} triangles en ${s.scene.appels} appels`
+      + (s.ombres
+        ? ` · carte d'ombre : ${k(s.scene.ombre)} triangles, recalculée ${s.ombresParSeconde.toFixed(0)} fois/s (seulement si une ombre change)`
+        : ', ombres coupées')
+      + ` · ${s.ecran.largeur} × ${s.ecran.hauteur} px (×${s.ecran.ratio})`
+      + ` · ${s.memoire.geometries} géométries, ${s.memoire.textures} textures, ${s.memoire.programmes} shaders`;
+    const total = s.scene.triangles || 1;
+    elPerfPostes.replaceChildren(...s.postes.map((p) => {
+      const tr = document.createElement('tr');
+      const part = (p.triangles / total) * 100;
+      const nom = document.createElement('td');
+      nom.textContent = p.nom;
+      const barre = document.createElement('span');
+      barre.className = 'barre';
+      barre.style.width = `${part.toFixed(1)}%`;
+      nom.append(barre);
+      tr.append(nom);
+      for (const v of [k(p.triangles), part < 1 ? '< 1' : part.toFixed(0), nf.format(p.appels), nf.format(p.objets)]) {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
+  setInterval(majPerf, 500);
 
   // Synchronise les stats initiales sur /admin
   rendre(curseur);

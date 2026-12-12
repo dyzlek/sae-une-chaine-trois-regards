@@ -55,11 +55,10 @@ export async function demarrerOeuvre() {
   }
 
   let impacts = sculpter(etat, ordreDeChaine(messages));
-  scene.afficher(etat);
+  scene.afficher(etat, { messages });
   majPartTerre(etat);
 
-  // T4 + O2 · La vraie chaîne : app.js relit /api/chaine à chaque événement du flux (nouveau message, valeurs de l'IA,
-  // fourche) et nous la passe. O2 re-sculpte la carte et la scène passe de l'ancienne à la nouvelle en 1,5 s.
+  // T4 + O2 + O3 · La vraie chaîne : app.js relit /api/chaine à chaque événement du flux.
   function rejouer(lus, { transition = true } = {}) {
     etat = etatInitial();
     impacts = sculpter(etat, ordreDeChaine(lus));
@@ -67,7 +66,7 @@ export async function demarrerOeuvre() {
     window.oeuvre.etat = etat;
     window.oeuvre.impacts = impacts;
     window.oeuvre.partDeTerre = () => partDeTerre(etat);
-    scene.afficher(etat, { transition });
+    scene.afficher(etat, { transition, messages: lus });
     majPartTerre(etat);
     window.dispatchEvent(new CustomEvent('oeuvre-a-jour', { detail: { total: lus.length } }));
   }
