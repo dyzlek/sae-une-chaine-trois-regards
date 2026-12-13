@@ -169,7 +169,8 @@ function digue(p, R, E, yTerrain, pieces, feux, places = []) {
   for (let d = d0; d < L - 0.01; d += pas, k++) {
     const l = Math.min(pas, L - d);
     const jit = (hacher(d, R.ox, 1) - 0.5) * 0.03;
-    pieces.push(boiteAxe(R, l - 0.012, larg, H + jit, d + l / 2, 0, fond + (H + jit) / 2, PIERRES[k % PIERRES.length], 0.04, k));
+    // Corps de maçonnerie jointif (zéro fente transparente entre blocs), joints visibles sur le dallage supérieur
+    pieces.push(boiteAxe(R, l + 0.004, larg, H + jit, d + l / 2, 0, fond + (H + jit) / 2, PIERRES[k % PIERRES.length], 0.04, k));
     // dallage du dessus, un peu plus clair
     pieces.push(boiteAxe(R, l - 0.03, larg - 0.04, 0.03, d + l / 2, 0, Y_QUAI + jit + 0.005, DALLE, 0.05, k + 50));
   }
@@ -365,9 +366,9 @@ export function creerSystemePort() {
   const coques = new THREE.InstancedMesh(geometrieBarque(true), matBarque, cap);
   coques.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
   const interieurs = new THREE.InstancedMesh(geometrieBarque(false), matBarque, cap);
-  // Clapotis doux autour de chaque barque amarrée (anneaux d'écume respirant avec la houle, D-077)
-  const geoClapot = new THREE.RingGeometry(0.19, 0.25, 14).rotateX(-Math.PI / 2);
-  const matClapot = new THREE.MeshBasicMaterial({ color: 0xf4fcff, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+  // Clapotis doux autour de chaque barque amarrée (anneaux d'écume à fleur d'eau, D-077 / D-080)
+  const geoClapot = new THREE.RingGeometry(0.18, 0.22, 16).rotateX(-Math.PI / 2);
+  const matClapot = new THREE.MeshBasicMaterial({ color: 0xf4fcff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
   const clapots = new THREE.InstancedMesh(geoClapot, matClapot, cap);
   clapots.renderOrder = 3;
   clapots.userData.detail = 'clapot-barques';
@@ -441,15 +442,16 @@ export function creerSystemePort() {
       const travers = (hauteurMer(b.x + Math.cos(b.cap) * e, b.z - Math.sin(b.cap) * e, temps, amplitude) - y) / e;
       dummy.position.set(b.x, y - 0.03, b.z);
       dummy.rotation.set(-pente * 0.8, b.cap + Math.sin(temps * 0.3 + b.phase) * 0.09, travers * 0.8 + Math.sin(temps * 1.3 + b.phase) * 0.025, 'YXZ');
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       coques.setMatrixAt(i, dummy.matrix);
       interieurs.setMatrixAt(i, dummy.matrix);
-      // Clapotis doux qui s'élargit autour de la coque au rythme de la houle
+      // Clapotis doux qui s'élargit à fleur d'eau autour de la coque au rythme de la houle
       const onde = ((temps * 0.45 + b.phase) % 1 + 1) % 1;
-      const sc = 0.85 + onde * 0.55;
-      dummy.position.set(b.x, y + 0.04, b.z);
+      const sc = 0.92 + onde * 0.38;
+      dummy.position.set(b.x, y + 0.008, b.z);
       dummy.rotation.set(0, b.cap, 0);
-      dummy.scale.set(sc * 0.85, 1, sc * 1.9);
+      dummy.scale.set(sc * 0.88, 1, sc * 2.05);
       dummy.updateMatrix();
       clapots.setMatrixAt(i, dummy.matrix);
     }

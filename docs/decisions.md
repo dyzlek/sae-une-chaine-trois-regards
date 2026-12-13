@@ -14,6 +14,19 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-080 · Correctif d'échelle des barques amarrées, clapotis à fleur d'eau et maçonnerie jointive de la digue (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** sur capture du port, les barques amarrées apparaissaient étirées en longueur (×1,9 à ×2,7) et s'emboîtaient les unes dans les autres ; de fines fentes verticales laissaient aussi filtrer l'eau entre les blocs de pierre de la digue.
+- **Décision :**
+  - **Réinitialisation `dummy.scale.set(1, 1, 1)` (`port.js`)** : `animer()` appliquait `dummy.scale.set(sc * 0.85, 1, sc * 1.9)` aux anneaux de clapotis sans remettre l'échelle à `1` pour la barque suivante (ni pour la trame suivante), ce qui étirait et faisait pulser chaque coque. Le reset explicite redonne aux barques leurs proportions exactes (`0,74 × 0,28 u`) et leur espacement libre.
+  - **Clapotis à fleur d'eau (`port.js`)** : anneaux abaissés à `y + 0,008` (au lieu de `y + 0,04` qui coupait la coque) avec opacité douce `0,32`.
+  - **Blocs de digue jointifs (`port.js`)** : corps de maçonnerie légèrement recouvrant (`l + 0,004`) pour supprimer toute fente transparente, tout en gardant les joints nets (`l − 0,03`) sur le dallage supérieur.
+  - **Audit & test (`tests/village.test.js`)** : vérification de tous les `dummy.scale` du dossier `oeuvre/` (seul `port.js` fuyait) et assertion de non-déformation `(1, 1, 1)` + espacement `> 0,85 u` entre barques.
+- **Pourquoi :** corrige immédiatement la déformation et les collisions des barques au port et empêche toute régression similaire.
+- **Écarté :** allonger le ponton (inutile une fois l'échelle des barques revenue à `1`).
+
+---
+
 ### D-079 · Lacs en cuvette fermée 360°, rivières encaissées en thalweg à shader organique et place pavée sans couture ni empiètement de digue (O3 / O8)
 - **Date :** 2026-12-13 · O3 / O8 (branche `feat/o3-decors`)
 - **Contexte :** trois retours visuels sur captures après D-078 : (1) les lacs placés sur des pentes avaient une moitié de miroir d'eau flottant dans le vide et côtoyaient les troupeaux ; (2) les rivières ressemblaient à un ruban rayé posé sur l'herbe puis plongeant en carré par-dessus une falaise au-dessus de l'océan ; (3) sur la place du marché, la digue du port et ses marches mordaient directement sur les dalles pavées, une jonction en bordure créait une oreille grise avec encoche, et les abords sableux/bruns empiétaient sur le pourtour.

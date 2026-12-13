@@ -229,4 +229,25 @@ test('Port · digue avec marches d’accès côté terre, ponton ajusté et enro
     if (posP.getY(i) > 0.05 && Math.hypot(posP.getX(i) - pl.x * E, posP.getZ(i) - pl.z * E) < pl.r * E * 1.15) dansPlace++;
   }
   assert.equal(dansPlace, 0, 'digue entièrement dégagée de la place du marché');
+  // D-080 : chaque barque garde exactement l’échelle (1, 1, 1) (aucune fuite de dummy.scale depuis clapots)
+  sysBas.animer(2.4, 0.25);
+  const THREE = await import('three');
+  const mat = new THREE.Matrix4();
+  const posV = new THREE.Vector3();
+  const quatV = new THREE.Quaternion();
+  const sclV = new THREE.Vector3();
+  const coques = sysBas.groupe.children.find((o) => o.isInstancedMesh && o.userData.detail !== 'clapot-barques');
+  assert.ok(coques && coques.count >= 2, 'barques instanciées présentes');
+  const centres = [];
+  for (let i = 0; i < coques.count; i++) {
+    coques.getMatrixAt(i, mat);
+    mat.decompose(posV, quatV, sclV);
+    assert.ok(Math.abs(sclV.x - 1) < 1e-4 && Math.abs(sclV.y - 1) < 1e-4 && Math.abs(sclV.z - 1) < 1e-4, `barque ${i} non déformée (${sclV.toArray().join(',')})`);
+    centres.push(posV.clone());
+  }
+  for (let i = 0; i < centres.length; i++) {
+    for (let j = i + 1; j < centres.length; j++) {
+      assert.ok(centres[i].distanceTo(centres[j]) > 0.85, `barques ${i}/${j} espacées sans collision`);
+    }
+  }
 });

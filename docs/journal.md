@@ -13,6 +13,16 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-13 · S50 · O3 : correctif échelle des barques, clapotis à fleur d'eau et digue jointive (Dylan)
+**Hier :** lacs en cuvette 360°, rivières encaissées organiques et place pavée propre (`D-079`).
+**Aujourd'hui :**
+- Correctif barques amarrées (`port.js`) : ajout de `dummy.scale.set(1, 1, 1)` avant les coques/intérieurs dans `animer()` (supprime la fuite d'échelle `×1,9` issue des anneaux `clapots` qui étirait et faisait se percuter les barques) ; clapotis posé à fleur d'eau (`y + 0,008`, opacité `0,32`) ; corps de maçonnerie de la digue jointif (`l + 0,004`) pour fermer les fentes verticales entre blocs.
+- Audit complet des `dummy.scale` dans `app/public/oeuvre/*.js` + test de non-déformation et d'espacement des barques dans `tests/village.test.js` (`npm test` : 319 réussis, 0 échec).
+**Blocages :** aucun.
+**Décisions :** `D-080`.
+
+---
+
 ### 2026-12-13 · S50 · O3 / O8 : lacs en cuvette 360°, rivières encaissées organiques et place pavée sans digue ni défaut de raccord (Dylan)
 **Hier :** lacs vivants, rivières continues et place du marché animée (`D-078`).
 **Aujourd'hui :**
