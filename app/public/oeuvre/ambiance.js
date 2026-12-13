@@ -393,6 +393,8 @@ export function creerAmbiance() {
    * @param v.nbMessages  aucun nuage ni mouette sur l'océan vierge
    */
   function poser(v, echelleMonde, yTerrain) {
+    const kMonde = Math.max(1, echelleMonde / 3.4);
+    const kHerbe = 1 + 0.22 * (kMonde - 1);
     const eviter = v.eviter ?? [];
     let k = 0;
     for (const h of v.herbes) {
@@ -401,7 +403,7 @@ export function creerAmbiance() {
       dummy.position.set(h.x * echelleMonde, yTerrain(h.x, h.z) - 0.03, h.z * echelleMonde);
       dummy.rotation.set(0, h.rot, 0);
       // D-070 : à l'échelle des habitants (0,385 u ≈ 1,75 m) : touffes de 20 à 40 cm, pas à hauteur d'homme
-      dummy.scale.set(h.echelle * 0.72, h.echelle * (0.85 + h.chaleur * 0.35) * 0.4, h.echelle * 0.72);
+      dummy.scale.set(h.echelle * 0.72 * kHerbe, h.echelle * (0.85 + h.chaleur * 0.35) * 0.4, h.echelle * 0.72 * kHerbe);
       dummy.updateMatrix();
       herbes.setMatrixAt(k, dummy.matrix);
       // couleur du sol (mousse froide → prairie chaude), un peu plus soutenue que lui pour ressortir
@@ -440,9 +442,9 @@ export function creerAmbiance() {
     listeNuages = [];
     for (let i = 0; i < PLAFONDS_AMBIANCE.nuages; i++) {
       const u = (tirer() - 0.5) * 2 * LONGUEUR_COULOIR;
-      const w = (i % 2 === 0 ? 1 : -1) * (50 + tirer() * 38);
-      const y = 20 + tirer() * 9;
-      const e = 1.1 + tirer() * 1.1;
+      const w = (i % 2 === 0 ? 1 : -1) * (50 + tirer() * 38) * kMonde;
+      const y = (20 + tirer() * 9) * (1 + 0.18 * (kMonde - 1));
+      const e = (1.1 + tirer() * 1.1) * (1 + 0.25 * (kMonde - 1));
       const rot = (tirer() - 0.5) * 0.5;
       if (i < nb) listeNuages.push({ u, w, y, e, rot, vitesse: 0.9 + tirer() * 0.7 });
     }

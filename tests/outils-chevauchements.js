@@ -24,6 +24,7 @@ export function chevauchements({ village, campagne, libres }) {
   const bati = [
     ...maisons,
     ...(village.chapelle ? [{ x: village.chapelle.x, z: village.chapelle.z, r: RAYONS.chapelle }] : []),
+    ...(village.mairie ? [{ x: village.mairie.x, z: village.mairie.z, r: RAYONS.mairie }] : []),
     ...(village.moulin ? [{ x: village.moulin.x, z: village.moulin.z, r: RAYONS.moulin }] : []),
   ];
   const phares = libres.phares.map((p) => ({ x: p.x, z: p.z, r: RAYONS.phare }));
@@ -52,6 +53,13 @@ export function chevauchements({ village, campagne, libres }) {
     if (dans(mobilier, k.x, k.z, 0.05) || surChemin(k.x, k.z, 0)) note('rocher sur un chemin ou la place', k.x, k.z);
     if (dans(bati, k.x, k.z, 0.05)) note('rocher dans une maison', k.x, k.z);
     if (dansChamp(k.x, k.z, 0.05)) note('rocher dans un champ', k.x, k.z);
+  }
+  // balises (D-075) : jamais plantées dans un phare, une maison, un édifice, un arbre, un rocher ou un pont
+  for (const b of libres.balises ?? []) {
+    if (dans(phares, b.x, b.z, 0.12)) note('balise dans un phare', b.x, b.z);
+    if (village.maisons.some((m) => traverseMaison(m, [b.x, b.z], [b.x, b.z], 0.08)) || dans(bati.slice(maisons.length), b.x, b.z, 0.08)) note('balise dans un bâtiment', b.x, b.z);
+    if (surPont(b.x, b.z, 0.05)) note('balise sur un pont', b.x, b.z);
+    if (libres.arbres.some((a) => Math.hypot(a.x - b.x, a.z - b.z) < 0.16)) note('balise dans un arbre', b.x, b.z);
   }
   // champs
   for (const c of champs) {
@@ -110,6 +118,38 @@ export function chevauchements({ village, campagne, libres }) {
   const surRue = (x, z) => (campagne.rues ?? []).some((r) => r.some((p, i) => i > 0 && distanceSegment(x, z, ...r[i - 1], ...p) < 0.05));
   for (const p of campagne.passants) {
     if (!p.points.every(([x, z]) => surRue(x, z))) note('habitant hors des rues', ...p.points[0]);
+  }
+  // vie des villes : marchands, groupes de bavards, rondes d'enfants, linge et charrettes
+  const vie = campagne.vie ?? {};
+  for (const ma of vie.marchands ?? []) {
+    if (village.maisons.some((m) => traverseMaison(m, [ma.x, ma.z], [ma.x, ma.z], RAYONS.habitant * 0.5))
+      || dans(bati.slice(maisons.length), ma.x, ma.z, RAYONS.habitant)) {
+      note('marchand dans une maison ou un édifice', ma.x, ma.z);
+    }
+  }
+  for (const g of vie.groupes ?? []) {
+    if (village.maisons.some((m) => traverseMaison(m, [g.x, g.z], [g.x, g.z], 0.03)) || surRue(g.x, g.z)) {
+      note('groupe de voisins sur une rue ou une maison', g.x, g.z);
+    }
+  }
+  for (const rd of vie.rondes ?? []) {
+    if (village.maisons.some((m) => traverseMaison(m, [rd.x, rd.z], [rd.x, rd.z], rd.r)) || dansChamp(rd.x, rd.z, rd.r)) {
+      note('ronde d’enfants dans une maison ou un champ', rd.x, rd.z);
+    }
+  }
+  for (const lg of vie.linges ?? []) {
+    if (village.maisons.some((m) => traverseMaison(m, [lg.x, lg.z], [lg.x, lg.z], 0.02)) || surRue(lg.x, lg.z)) {
+      note('linge dans une maison ou sur une rue', lg.x, lg.z);
+    }
+  }
+  for (const ch of vie.charrettes ?? []) {
+    if (!ch.points.every(([x, z]) => surRue(x, z))) note('charrette hors des rues', ...ch.points[0]);
+    for (let i = 1; i < ch.points.length; i++) {
+      if (village.maisons.some((m) => traverseMaison(m, ch.points[i - 1], ch.points[i], RAYONS.habitant * 0.5))) {
+        note('charrette à travers une maison', ...ch.points[i - 1]);
+        break;
+      }
+    }
   }
   // jardins
   for (const j of campagne.jardins) if (dansChamp(j.x, j.z, 0.02) || surChemin(j.x, j.z, 0)) note('fleurs de jardin dans un champ ou sur un chemin', j.x, j.z);

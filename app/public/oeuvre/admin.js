@@ -156,14 +156,18 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     if (scene.statsVillage) {
       const v = scene.statsVillage();
       elStatLod.textContent += v.total
-        ? ` · Village : ${v.maisons} maisons${v.chapelle ? ', chapelle' : ''}${v.moulin ? ', moulin' : ''}, ${v.barques} barques, ${v.ponts ?? 0} pont${(v.ponts ?? 0) > 1 ? 's' : ''} (LOD0 ${v.lod0} · LOD1 ${v.lod1} · LOD2 ${v.lod2})`
+        ? ` · Village : ${v.maisons} maisons${v.mairie ? ', mairie' : ''}${v.chapelle ? ', chapelle' : ''}${v.moulin ? ', moulin' : ''}, ${v.barques} barques, ${v.ponts ?? 0} pont${(v.ponts ?? 0) > 1 ? 's' : ''} (LOD0 ${v.lod0} · LOD1 ${v.lod1} · LOD2 ${v.lod2})`
         : ' · Village : pas encore (12 messages)';
     }
     if (scene.statsCampagne) {
-      // D-067 : lieux nommés, champs, bêtes, habitants et vie marine
       const c = scene.statsCampagne();
-      const betes = (c.moutons ?? 0) + (c.vaches ?? 0) + (c.chevaux ?? 0);
-      elStatLod.textContent += ` · Lieux : ${c.lieux.length ? c.lieux.join(', ') : 'aucun'} · Campagne : ${c.champs} champs, ${betes} bêtes, ${(c.passants ?? 0) + (c.passantsChapeau ?? 0)} habitants, ${c.dauphins ?? 0} dauphins${c.baleines ? ', une baleine' : ''}`;
+      const betes = (c.moutons ?? 0) + (c.vaches ?? 0) + (c.vachesPie ?? 0) + (c.chevaux ?? 0);
+      const gens = (c.passants ?? 0) + (c.passantsChapeau ?? 0) + (c.figurants ?? 0) + (c.figurantsChapeau ?? 0) + (c.marchands ?? 0) + (c.enfants ?? 0) + (c.charretiers ?? 0);
+      elStatLod.textContent += ` · Lieux : ${c.lieux.length ? c.lieux.join(', ') : 'aucun'} · Campagne : ${c.champs} champs, ${betes} bêtes, ${gens} habitants, ${c.charrettes ?? 0} charrettes, ${c.linges ?? 0} linges, ${c.dauphins ?? 0} dauphins${c.baleines ? ', une baleine' : ''}`;
+    }
+    if (scene.statsNature) {
+      const n = scene.statsNature();
+      elStatLod.textContent += ` · Nature : ${n.lacs ?? 0} lacs (${n.canards ?? 0} canards), ${n.rivieres} rivières, ${n.ruines} ruines, ${n.cerfs} cerfs, ${n.champignons} champignons, ${n.lucioles} lucioles`;
     }
   }
   setInterval(majStatLOD, 250);
@@ -326,11 +330,13 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
   const elPerfScene = document.getElementById('perf-scene');
   const elPerfPostes = document.getElementById('perf-postes');
   const elOmbres = document.getElementById('admin-ombres');
+  const elBloom = document.getElementById('admin-bloom');
   const elRatio = document.getElementById('admin-ratio');
   const nf = new Intl.NumberFormat('fr-FR');
   const k = (n) => (n >= 10000 ? `${nf.format(Math.round(n / 1000))} k` : nf.format(n));
 
   elOmbres?.addEventListener('change', () => scene.reglerOmbres?.(elOmbres.checked));
+  elBloom?.addEventListener('change', () => scene.reglerBloom?.(elBloom.checked));
   if (elRatio && scene.statsRendu) {
     const ratio = scene.statsRendu().ecran.ratio;
     const proche = [...elRatio.options].reduce((a, o) => (Math.abs(o.value - ratio) < Math.abs(a.value - ratio) ? o : a));
@@ -346,6 +352,7 @@ export function monterPanneauAdmin({ scene, baseInitiale, messagesInitiaux, onMi
     elPerfFps.textContent = s.fps ? s.fps.toFixed(0) : '…';
     elPerfMs.textContent = `${s.msImage.toFixed(1)} ms`;
     elPerfScene.textContent = `Scène : ${k(s.scene.triangles)} triangles en ${s.scene.appels} appels`
+      + (s.terrain ? ` · monde ${s.terrain.tailleMonde} × ${s.terrain.tailleMonde} u · terrain ${s.terrain.segments} × ${s.terrain.segments}` : '')
       + (s.ombres
         ? ` · carte d'ombre : ${k(s.scene.ombre)} triangles, recalculée ${s.ombresParSeconde.toFixed(0)} fois/s (seulement si une ombre change)`
         : ', ombres coupées')

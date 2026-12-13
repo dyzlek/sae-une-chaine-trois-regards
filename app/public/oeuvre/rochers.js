@@ -75,9 +75,9 @@ function caillou(r, x, y, z, { sy = 0.7, graine = 0, detail = 0, teinte = PIERRE
 
 function bloc() {
   return mergeGeometries([
-    caillou(0.62, 0, 0.3, 0, { sy: 0.72, graine: 1, detail: 1, amp: 0.3 }),
-    caillou(0.22, 0.62, 0.06, 0.25, { graine: 2 }),
-    caillou(0.16, -0.5, 0.04, -0.38, { graine: 3 }),
+    caillou(0.62, 0, 0.28, 0, { sy: 0.72, graine: 1, detail: 1, amp: 0.3 }),
+    caillou(0.22, 0.52, 0.01, 0.22, { graine: 2 }),
+    caillou(0.16, -0.44, -0.01, -0.32, { graine: 3 }),
   ]);
 }
 
@@ -87,16 +87,16 @@ function eboulis() {
 }
 
 function dalle() {
-  const strates = [[0.72, 0.16, 0, 0, 0], [0.58, 0.14, 0.12, 0.08, 0.4], [0.42, 0.13, -0.06, 0.16, 0.9]];
+  const strates = [[0.72, 0.2, 0, 0, 0], [0.58, 0.14, 0.12, 0.08, 0.4], [0.42, 0.13, -0.06, 0.16, 0.9]];
   const pieces = strates.map(([r, h, dx, dz, rot], k) => {
-    const g = new THREE.CylinderGeometry(r * 0.92, r, h, 7);
+    const g = new THREE.CylinderGeometry(r * 0.92, r * (k === 0 ? 1.06 : 1), h, 7);
     bosseler(g, 0.12, 20 + k);
     g.rotateY(rot);
     g.rotateZ(0.06 * (k - 1));
-    g.translate(dx, h / 2 + strates.slice(0, k).reduce((t, s) => t + s[1] * 0.92, 0), dz);
+    g.translate(dx, -0.06 + h / 2 + strates.slice(0, k).reduce((t, s) => t + s[1] * 0.92, 0), dz);
     return peindre(g, { bas: 0x9a9890, haut: 0xd6d2c6, varie: 0.08 }, k);
   });
-  pieces.push(caillou(0.16, 0.7, 0.05, -0.3, { graine: 24 }));
+  pieces.push(caillou(0.16, 0.56, 0.0, -0.24, { graine: 24 }));
   return mergeGeometries(pieces);
 }
 
@@ -168,7 +168,7 @@ export function creerSystemeRochers() {
       const gz = (yTerrain(r.x, r.z + e) - yTerrain(r.x, r.z - e)) / (2 * e * echelleMonde);
       const raideur = Math.min(1.5, Math.hypot(gx, gz));
       const echelle = r.echelle * (r.modele === 3 ? 1.15 : 1.05);
-      dummy.position.set(r.x * echelleMonde, y - echelle * (0.08 + 0.32 * raideur), r.z * echelleMonde);
+      dummy.position.set(r.x * echelleMonde, y - echelle * (0.14 + 0.44 * raideur), r.z * echelleMonde);
       // inclinaison vers la pente (60 % de celle du sol)
       const suivre = 0.6;
       // (normale du sol ∝ (−gx, 1, −gz) : rotation autour de z de atan(gx), autour de x de −atan(gz)),

@@ -13,7 +13,7 @@ import { calculerDecors, echantillonner, NOEUDS_VISUEL } from '../app/public/oeu
 import {
   calculerVillage, obstaclesPort, distanceSegment, PLAFONDS_VILLAGE, SEUILS_VILLAGE,
 } from '../app/public/oeuvre/village.js';
-import { construireMaison, couleursMaison, MODELES } from '../app/public/oeuvre/maisons.js';
+import { construireMaison, couleursMaison, MODELES, NB_MODELES_MAISONS } from '../app/public/oeuvre/maisons.js';
 import { trajetVoilier, positionSurTrajet } from '../app/public/oeuvre/navigation.js';
 
 const base300 = ordreDeChaine(genererBase(300));
@@ -26,7 +26,7 @@ function villagePour(n, messages = base300.slice(0, n)) {
 }
 
 test('Village · sans Math.random()', () => {
-  for (const f of ['village.js', 'maisons.js', 'port.js', 'ponts.js', 'vent.js']) {
+  for (const f of ['village.js', 'maisons.js', 'port.js', 'ponts.js', 'rues.js', 'vent.js']) {
     const code = readFileSync(fileURLToPath(new URL(`../app/public/oeuvre/${f}`, import.meta.url)), 'utf8')
       .replace(/\/\/.*$/gm, '');
     assert.doesNotMatch(code, /Math\.random/, f);
@@ -52,23 +52,29 @@ test('Village · une maison tous les 8 messages (36 au plus), moulin au 60e, cha
     if (!v.ports.length) continue;
     assert.equal(Boolean(v.ports[0].digue), n >= SEUILS_VILLAGE.digue, `${n} messages : digue`);
     if (n < SEUILS_VILLAGE.moulin) assert.equal(v.moulin, null);
+    if (n < SEUILS_VILLAGE.mairie) assert.equal(v.mairie, null);
     if (n < SEUILS_VILLAGE.chapelle) assert.equal(v.chapelle, null);
   }
   const v300 = villagePour(300).village;
   assert.ok(v300.maisons.length >= 28, `${v300.maisons.length} maisons à 300 messages`);
-  assert.ok(v300.chapelle && v300.moulin, 'chapelle et moulin à 300 messages');
+  assert.ok(v300.chapelle && v300.moulin && v300.mairie, 'chapelle, mairie et moulin à 300 messages');
   assert.ok(v300.maisons.some((m) => m.hameau >= 0), 'au moins un hameau à 300 messages');
+  const modelesPresents = new Set(v300.maisons.map((m) => m.modele));
+  assert.ok(modelesPresents.size >= 5, `diversité des maisons : ${[...modelesPresents].join(', ')}`);
 });
 
 test('Village · maisons sur terre douce, sans se toucher ni toucher phares, chapelle et moulin', () => {
   for (const n of [100, 300]) {
     const { etat, decors, village: v } = villagePour(n);
-    const batis = [...v.maisons, ...(v.chapelle ? [v.chapelle] : []), ...(v.moulin ? [v.moulin] : [])];
+    const batis = [...v.maisons, ...(v.chapelle ? [v.chapelle] : []), ...(v.mairie ? [v.mairie] : []), ...(v.moulin ? [v.moulin] : [])];
     for (const m of v.maisons) {
       const s = echantillonner(etat, m.x, m.z);
       assert.ok(s.h >= 0.2 && s.h <= 1.45 && s.volc < 0.2, `maison en (${m.x}, ${m.z}) : h ${s.h}`);
+      // porte et seuil jamais au-dessus de l'eau ou d'un à-pic
+      const hs = echantillonner(etat, m.x + Math.sin(m.rot) * 0.24, m.z + Math.cos(m.rot) * 0.24).h;
+      assert.ok(hs >= 0.14 && Math.abs(hs - s.h) <= 0.2, `porte dans le vide : hMaison ${s.h.toFixed(2)}, hSeuil ${hs.toFixed(2)}`);
       assert.ok(decors.phares.every((p) => Math.hypot(p.x - m.x, p.z - m.z) >= 0.7), 'maison sur un phare');
-      assert.ok(MODELES[m.modele] && m.modele < 4);
+      assert.ok(MODELES[m.modele] && m.modele < NB_MODELES_MAISONS);
       assert.ok(m.noeud in NOEUDS_VISUEL);
     }
     for (let i = 0; i < batis.length; i++) {
@@ -137,12 +143,17 @@ test('Village · les voiliers contournent la digue et le ponton', () => {
   });
 });
 
-test('Village · 6 modèles × 3 niveaux : parts de couleur, moins de triangles au loin, sorties de fumée', () => {
+test('Village · 10 modèles × 3 niveaux : parts de couleur, ancrage profond, moins de triangles au loin, sorties de fumée', () => {
+  assert.equal(MODELES.length, 10);
   for (let m = 0; m < MODELES.length; m++) {
     const t = [0, 1, 2].map((n) => {
       const { geo, sorties } = construireMaison(m, n);
       assert.ok(geo.attributes.aPart && geo.attributes.color, `${MODELES[m]} LOD${n}`);
-      if (m < 4 && n === 0) assert.ok(sorties.length >= 1, `${MODELES[m]} : cheminée`);
+      if (n === 0) {
+        geo.computeBoundingBox();
+        assert.ok(geo.boundingBox.min.y <= -0.35, `${MODELES[m]} soubassement ancré : ${geo.boundingBox.min.y}`);
+      }
+      if (m < NB_MODELES_MAISONS && n === 0) assert.ok(sorties.length >= 1, `${MODELES[m]} : cheminée`);
       return geo.attributes.position.count / 3;
     });
     assert.ok(t[0] > t[1] && t[1] > t[2], `${MODELES[m]} : ${t.join(' > ')}`);
@@ -191,4 +202,31 @@ test('Ponts · géométries de pierre et de bois construites et légères', asyn
   const st = sys.stats();
   assert.equal(st.ponts, 2);
   assert.ok(st.trianglesPonts > 200 && st.trianglesPonts < 6000, `${st.trianglesPonts} triangles`);
+});
+
+test('Port · digue avec marches d’accès côté terre, ponton ajusté et enrochements ancrés jusqu’au fond (D-076)', async () => {
+  const { creerSystemePort } = await import('../app/public/oeuvre/port.js');
+  const { village: v } = villagePour(300);
+  const E = 5.6;
+  const sysBas = creerSystemePort();
+  sysBas.poser(v, E, () => 0.12);
+  const sysHaut = creerSystemePort();
+  sysHaut.poser(v, E, () => 0.45);
+  const meshBas = sysBas.groupe.children.find((o) => o.userData.detail === 'ouvrages-port');
+  const meshHaut = sysHaut.groupe.children.find((o) => o.userData.detail === 'ouvrages-port');
+  assert.ok(meshBas && meshHaut);
+  const triBas = meshBas.geometry.attributes.position.count / 3;
+  const triHaut = meshHaut.geometry.attributes.position.count / 3;
+  assert.ok(triBas > triHaut, `marches générées sur sol bas (${triBas} > ${triHaut})`);
+  assert.ok(triBas < 12000, `budget ouvrages portuaires raisonnable : ${triBas} triangles`);
+  meshBas.geometry.computeBoundingBox();
+  assert.ok(meshBas.geometry.boundingBox.min.y <= -1.65, `enrochements et pieux ancrés jusqu’au fond : ${meshBas.geometry.boundingBox.min.y}`);
+  // D-079 : la digue et ses marches ne doivent jamais empiéter sur la place pavée du marché
+  const pl = v.places[0];
+  const posP = meshBas.geometry.attributes.position;
+  let dansPlace = 0;
+  for (let i = 0; i < posP.count; i++) {
+    if (posP.getY(i) > 0.05 && Math.hypot(posP.getX(i) - pl.x * E, posP.getZ(i) - pl.z * E) < pl.r * E * 1.15) dansPlace++;
+  }
+  assert.equal(dansPlace, 0, 'digue entièrement dégagée de la place du marché');
 });

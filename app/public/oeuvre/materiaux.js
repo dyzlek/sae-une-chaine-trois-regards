@@ -36,14 +36,15 @@ export const PARTIES = { tronc: 0, tete: 1, avantG: 2, avantD: 3, arriereG: 4, a
  *                    { genou } : hauteur du genou (part de celle de la hanche), { plie } : pli du genou (rad),
  *                    { buste } : buste qui tourne et corps penché (habitants)
  */
-export function materiauVivant({ uTemps, vent = 0, ondes = false, teinte = false, corps = null, ...options } = {}) {
+export function materiauVivant({ uTemps, vent = 0, ondes = false, linge = false, teinte = false, corps = null, ...options } = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, ...options });
-  const cle = `vivant-${vent}-${ondes}-${teinte}-${corps ? `${corps.foulee ?? 0.5}-${corps.genou ?? 0.5}-${corps.plie ?? 0.8}-${!!corps.buste}` : 0}`;
+  const cle = `vivant-${vent}-${ondes}-${linge}-${teinte}-${corps ? `${corps.foulee ?? 0.5}-${corps.genou ?? 0.5}-${corps.plie ?? 0.8}-${!!corps.buste}` : 0}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTemps = uTemps;
     let entete = 'uniform float uTemps;\n';
     if (teinte) entete += 'attribute float aTeinte;\n';
-    if (corps) entete += 'attribute float aPartie;\nattribute vec2 aPivot;\nattribute vec4 aAnim;\n';
+    if (corps || linge) entete += 'attribute float aPartie;\n';
+    if (corps) entete += 'attribute vec2 aPivot;\nattribute vec4 aAnim;\n';
     if (ondes) entete += 'varying float vOnde;\n';
     let sommet = '#include <begin_vertex>\n';
     if (corps) {
@@ -105,6 +106,23 @@ export function materiauVivant({ uTemps, vent = 0, ondes = false, teinte = false
             transformed.xz = vec2(q.x * cos(a) + q.y * sin(a), piv.y - q.x * sin(a) + q.y * cos(a));
           }
         }`;
+    }
+    if (linge) {
+      sommet += /* glsl */ `
+        #ifdef USE_INSTANCING
+        if (aPartie > 0.5) {
+          // linge suspendu à la corde (y ≈ 0,30) : le haut reste pincé, le bas flotte et claque dans le vent commun
+          vec3 base = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          float pend = clamp((0.30 - position.y) / 0.16, 0.0, 1.0);
+          vec2 v = vec2(${VENT.x.toFixed(4)}, ${VENT.z.toFixed(4)});
+          float raf = 0.55 + 0.35 * sin(uTemps * 2.4 + base.x * 0.7 + base.z * 0.5)
+                    + 0.25 * sin(uTemps * 5.6 + position.x * 16.0 + base.z * 1.9);
+          vec3 p = vec3(v.x, 0.0, v.y) * raf * 0.095 * pend * pend;
+          p.y = 0.018 * pend * abs(raf);
+          mat3 mv = mat3(instanceMatrix);
+          transformed += transpose(mv) * p / dot(mv[0], mv[0]);
+        }
+        #endif`;
     }
     if (vent || ondes) {
       sommet += /* glsl */ `

@@ -21,7 +21,10 @@ import { materiauVivant, atelier, ajouterAnim, rgb, PARTIES } from './materiaux.
 import { creerFumeeDouce } from './fumee.js';
 import { hauteurMer } from './navigation.js';
 
-export const PLAFONDS_FAUNE = { moutons: 80, vaches: 24, chevaux: 16, chiens: 3, passants: 40, figurants: 24, pecheurs: 8, dauphins: 6, baleines: 1 };
+export const PLAFONDS_FAUNE = {
+  moutons: 80, vaches: 24, chevaux: 16, chiens: 3, passants: 40, figurants: 48, figurantsChapeau: 24,
+  assis: 10, assisChapeau: 6, marchands: 6, enfants: 16, charrettes: 8, papillons: 36, oiseaux: 16, pecheurs: 8, dauphins: 6, baleines: 1,
+};
 
 const P = PARTIES;
 const LAINE = rgb(0xf3eee2);
@@ -217,12 +220,12 @@ export function geometrieHabitant(chapeau = false) {
     at.tube([x, 0.09, 0], [x, 0.022, 0], 0.017, 0.015, 5, BAS, bas);
     at.boite(x, 0.011, 0.012, 0.016, 0.011, 0.028, SOULIER, { ...bas, fond: true });
   }
-  at.prisme(0, 0.15, 0, 0.295, 0.055, 0.045, 7, [1, 1, 1], { teinte: 1 });
-  at.prisme(0, 0.295, 0, 0.305, 0.045, 0.02, 7, [1, 1, 1], { teinte: 1 }); // épaules
-  for (const [x, partie] of [[0.058, P.brasG], [-0.058, P.brasD]]) {
+  at.prisme(0, 0.15, 0, 0.295, 0.056, 0.049, 7, [1, 1, 1], { teinte: 1 });
+  at.prisme(0, 0.295, 0, 0.307, 0.049, 0.022, 7, [1, 1, 1], { teinte: 1 }); // épaules
+  for (const [x, partie] of [[0.049, P.brasG], [-0.049, P.brasD]]) {
     const opts = { partie, pivot: [0.285, 0] };
-    at.tube([x, 0.285, 0], [x * 1.12, 0.18, 0.006], 0.015, 0.013, 5, [1, 1, 1], { ...opts, teinte: 1 });
-    at.boule(x * 1.12, 0.168, 0.006, 0.013, 0.015, 0.013, PEAU, opts); // main
+    at.tube([x, 0.286, 0], [x * 1.24, 0.18, 0.006], 0.016, 0.013, 5, [1, 1, 1], { ...opts, teinte: 1 });
+    at.boule(x * 1.24, 0.168, 0.006, 0.013, 0.015, 0.013, PEAU, opts); // main
   }
   const tete = { partie: P.tete, pivot: [0.3, 0] };
   at.prisme(0, 0.3, 0, 0.318, 0.016, 0.016, 5, PEAU, tete); // cou
@@ -237,6 +240,188 @@ export function geometrieHabitant(chapeau = false) {
   return at.fin();
 }
 
+/** Habitant assis sur un banc (~0,26 u au-dessus de l'assise y = 0, pieds sur les pavés à y = −0,116), face à +z. */
+export function geometrieAssis(chapeau = false) {
+  const at = atelier();
+  const PEAU = rgb(0xe2b48c);
+  const BAS = rgb(0x3a3a46);
+  const SOULIER = rgb(0x2a211b);
+  // Assise et jambes pliées devant le banc (pieds posés sur la place)
+  at.boite(0, 0.024, -0.004, 0.046, 0.024, 0.032, BAS, { fond: true });
+  for (const x of [0.025, -0.025]) {
+    at.tube([x, 0.026, 0.018], [x, 0.018, 0.082], 0.018, 0.016, 4, BAS);
+    at.tube([x, 0.018, 0.082], [x, -0.098, 0.088], 0.016, 0.014, 4, BAS);
+    at.boite(x, -0.106, 0.1, 0.015, 0.01, 0.024, SOULIER, { fond: true });
+  }
+  // Buste et bras articulés (peuvent gesticuler en bavardant sur le banc)
+  at.prisme(0, 0.036, -0.008, 0.175, 0.054, 0.047, 7, [1, 1, 1], { teinte: 1 });
+  at.prisme(0, 0.175, -0.008, 0.186, 0.047, 0.022, 7, [1, 1, 1], { teinte: 1 });
+  for (const [x, partie] of [[0.047, P.brasG], [-0.047, P.brasD]]) {
+    const opts = { partie, pivot: [0.165, -0.008] };
+    at.tube([x, 0.168, -0.008], [x * 0.92, 0.082, 0.052], 0.015, 0.012, 4, [1, 1, 1], { ...opts, teinte: 1 });
+    at.boule(x * 0.92, 0.072, 0.058, 0.012, 0.013, 0.012, PEAU, opts);
+  }
+  const tete = { partie: P.tete, pivot: [0.182, -0.006] };
+  at.prisme(0, 0.182, -0.006, 0.198, 0.015, 0.015, 5, PEAU, tete);
+  at.boule(0, 0.224, -0.002, 0.033, 0.036, 0.033, PEAU, tete);
+  if (chapeau) {
+    at.prisme(0, 0.242, -0.004, 0.248, 0.064, 0.064, 8, rgb(0xd9b75e), { ...tete, fond: true });
+    at.prisme(0, 0.248, -0.004, 0.275, 0.034, 0.026, 6, rgb(0xd9b75e), tete);
+  } else {
+    at.boule(0, 0.236, -0.01, 0.035, 0.03, 0.034, rgb(0x4a3424), tete);
+  }
+  return at.fin();
+}
+
+/** Marchand (~0,38 u) : tunique teintée, tablier blanc d'artisan, béret, bras et tête articulés. */
+export function geometrieMarchand() {
+  const at = atelier();
+  const PEAU = rgb(0xe2b48c);
+  const BAS = rgb(0x36343c);
+  const TABLIER = rgb(0xf4efe4);
+  const BERET = rgb(0x3a2e28);
+  for (const x of [0.025, -0.025]) {
+    at.tube([x, 0.165, 0], [x, 0.015, 0], 0.019, 0.015, 5, BAS);
+    at.boite(x, 0.01, 0.01, 0.016, 0.01, 0.026, rgb(0x261f1a), { fond: true });
+  }
+  at.prisme(0, 0.15, 0, 0.30, 0.057, 0.050, 7, [1, 1, 1], { teinte: 1 });
+  // tablier blanc ajusté sur la taille et le haut du buste
+  at.boite(0, 0.195, 0.044, 0.036, 0.048, 0.008, TABLIER);
+  for (const [x, partie] of [[0.050, P.brasG], [-0.050, P.brasD]]) {
+    const opts = { partie, pivot: [0.285, 0] };
+    at.tube([x, 0.286, 0], [x * 1.16, 0.20, 0.045], 0.016, 0.013, 5, [1, 1, 1], { ...opts, teinte: 1 });
+    at.boule(x * 1.16, 0.19, 0.055, 0.013, 0.014, 0.013, PEAU, opts);
+  }
+  const tete = { partie: P.tete, pivot: [0.3, 0] };
+  at.prisme(0, 0.3, 0, 0.318, 0.016, 0.016, 5, PEAU, tete);
+  at.boule(0, 0.345, 0.004, 0.034, 0.038, 0.034, PEAU, tete);
+  at.prisme(0, 0.365, -0.004, 0.388, 0.048, 0.042, 7, BERET, { ...tete, fond: true }); // béret / toque
+  return at.fin();
+}
+
+/**
+ * Charretier (~0,39 u) : jambes articulées à genoux, chapeau de paille et bras tendus vers l'arrière
+ * qui agrippent directement les deux brancards de la charrette (mains en [±0,068 ; 0,172 ; −0,025]).
+ */
+export function geometrieCharretier() {
+  const at = atelier();
+  const PEAU = rgb(0xe2b48c);
+  const BAS = rgb(0x3a3a46);
+  const SOULIER = rgb(0x2a211b);
+  for (const [x, partie] of [[0.025, P.jambeG], [-0.025, P.jambeD]]) {
+    const opts = { partie, pivot: [0.165, 0] };
+    const bas = { partie: partie + P.bas, pivot: [0.165, 0] };
+    at.tube([x, 0.165, 0], [x, 0.09, 0], 0.019, 0.017, 5, BAS, opts);
+    at.tube([x, 0.09, 0], [x, 0.022, 0], 0.017, 0.015, 5, BAS, bas);
+    at.boite(x, 0.011, 0.012, 0.016, 0.011, 0.028, SOULIER, { ...bas, fond: true });
+  }
+  at.prisme(0, 0.15, 0, 0.295, 0.056, 0.049, 7, [1, 1, 1], { teinte: 1 });
+  at.prisme(0, 0.295, 0, 0.307, 0.049, 0.022, 7, [1, 1, 1], { teinte: 1 });
+  // bras fixes sur le buste (ne lâchent jamais les brancards pendant la marche)
+  for (const s of [-1, 1]) {
+    at.tube([s * 0.049, 0.284, -0.002], [s * 0.068, 0.1745, -0.025], 0.016, 0.013, 5, [1, 1, 1], { teinte: 1 });
+    at.boule(s * 0.068, 0.1745, -0.025, 0.014, 0.014, 0.014, PEAU); // main refermée sur la poignée
+  }
+  const tete = { partie: P.tete, pivot: [0.3, 0] };
+  at.prisme(0, 0.3, 0, 0.318, 0.016, 0.016, 5, PEAU, tete);
+  at.boule(0, 0.345, 0.004, 0.034, 0.038, 0.034, PEAU, tete);
+  at.prisme(0, 0.364, 0, 0.37, 0.068, 0.068, 9, rgb(0xd9b75e), { ...tete, fond: true });
+  at.prisme(0, 0.37, 0, 0.4, 0.036, 0.028, 7, rgb(0xd9b75e), tete);
+  at.prisme(0, 0.366, 0, 0.374, 0.0365, 0.0365, 7, rgb(0x7a3a2a), tete);
+  return at.fin();
+}
+
+/**
+ * Charrette à bras en bois (~0,38 u de long, tournée vers +z) : plancher, ridelles à barreaux, essieu,
+ * deux brancards vers l'avant (vers les mains du charretier) et chargement (sacs, tonneau, caisse teintée).
+ * Les roues tournantes sont portées par `geometrieRoue()`.
+ */
+export function geometrieCharrette() {
+  const at = atelier();
+  const BOIS = rgb(0x88623d);
+  const BOIS_SOMBRE = rgb(0x5c4026);
+  const FER = rgb(0x303238);
+  const SAC = rgb(0xd8c7a0);
+  const TONNEAU = rgb(0x744b2c);
+  // essieu métallique à y = 0,095
+  at.tube([-0.155, 0.095, -0.02], [0.155, 0.095, -0.02], 0.011, 0.011, 5, FER);
+  // plancher de la caisse
+  at.boite(0, 0.115, -0.02, 0.115, 0.014, 0.16, BOIS, { fond: true });
+  // ridelles gauche, droite et arrière (montants + lisses)
+  for (const s of [-1, 1]) {
+    at.boite(s * 0.112, 0.175, -0.02, 0.008, 0.012, 0.165, BOIS_SOMBRE);
+    at.boite(s * 0.112, 0.225, -0.02, 0.008, 0.012, 0.165, BOIS);
+    for (const z of [-0.16, -0.02, 0.12]) at.boite(s * 0.112, 0.175, z, 0.01, 0.06, 0.01, BOIS_SOMBRE);
+    // brancards qui s'étirent vers l'avant (+z) jusque dans les mains du charretier (z = +0,31)
+    at.tube([s * 0.088, 0.115, 0.11], [s * 0.068, 0.172, 0.325], 0.011, 0.009, 4, BOIS_SOMBRE);
+  }
+  at.boite(0, 0.175, -0.175, 0.115, 0.055, 0.01, BOIS); // panneau arrière
+  at.boite(0, 0.155, 0.135, 0.115, 0.035, 0.01, BOIS); // panneau avant bas
+  // chargement varié : sacs de farine/grain, tonneau et caisse colorée (teinte de l'instance)
+  at.boule(-0.045, 0.185, -0.075, 0.055, 0.052, 0.068, SAC);
+  at.boule(0.045, 0.18, -0.08, 0.05, 0.048, 0.064, rgb(0xcab68a));
+  at.prisme(-0.04, 0.13, 0.05, 0.255, 0.048, 0.044, 7, TONNEAU);
+  at.boite(0.05, 0.175, 0.055, 0.048, 0.046, 0.055, [1, 1, 1], { teinte: 1 }); // caisse / bâche teintée
+  return at.fin();
+}
+
+/** Roue à rayons de charrette (rayon 0,095 u, axe x), centrée sur l'essieu (0, 0, 0). */
+export const RAYON_ROUE = 0.095;
+export function geometrieRoue() {
+  const at = atelier();
+  const BOIS = rgb(0x6c4c2e);
+  const FER = rgb(0x3a3c42);
+  const R = RAYON_ROUE;
+  const n = 8;
+  // jante en 8 segments (bois + bandage fer)
+  for (let k = 0; k < n; k++) {
+    const a0 = (k / n) * Math.PI * 2;
+    const a1 = ((k + 1) / n) * Math.PI * 2;
+    const p0 = [0, Math.sin(a0) * R, Math.cos(a0) * R];
+    const p1 = [0, Math.sin(a1) * R, Math.cos(a1) * R];
+    at.tube(p0, p1, 0.012, 0.012, 4, FER);
+  }
+  // quatre diamètres (8 rayons) et moyeu
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI;
+    at.tube([0, -Math.sin(a) * R * 0.94, -Math.cos(a) * R * 0.94], [0, Math.sin(a) * R * 0.94, Math.cos(a) * R * 0.94], 0.006, 0.006, 3, BOIS);
+  }
+  at.tube([-0.02, 0, 0], [0.02, 0, 0], 0.02, 0.02, 6, BOIS);
+  return at.fin();
+}
+
+/** Papillon (~0,075 u d'envergure) : ailes teintées en V (le battement est animé par l'échelle/roulis). */
+export function geometriePapillon() {
+  const at = atelier();
+  const CORPS = rgb(0x2a2420);
+  at.tube([0, 0, -0.02], [0, 0, 0.022], 0.004, 0.003, 3, CORPS);
+  for (const s of [-1, 1]) {
+    at.tri([0, 0, 0.014], [s * 0.038, 0.024, 0.024], [s * 0.026, 0.012, -0.004], [1, 1, 1], { teinte: 1 });
+    at.tri([0, 0, -0.002], [s * 0.028, 0.014, -0.002], [s * 0.018, 0.008, -0.024], [0.88, 0.88, 0.88], { teinte: 1 });
+  }
+  return at.fin();
+}
+
+/** Petit oiseau / pigeon de la place (~0,07 u) : corps gris-bleu, tête, queue, bec et deux petites pattes posées. */
+export function geometrieOiseau() {
+  const at = atelier();
+  const PLUME = rgb(0x8896a4);
+  const SOMBRE = rgb(0x525d68);
+  const BEC = rgb(0xd99b38);
+  const PATTE = rgb(0xc77746);
+  // deux petites pattes ancrées à y = 0 (l'oiseau ne flotte plus au-dessus des pavés)
+  for (const s of [-1, 1]) {
+    at.tube([s * 0.008, 0.02, 0.001], [s * 0.008, 0.001, 0.002], 0.0028, 0.0022, 3, PATTE);
+    at.tube([s * 0.008, 0.002, -0.003], [s * 0.008, 0.002, 0.011], 0.0022, 0.0018, 3, PATTE);
+  }
+  at.boule(0, 0.032, 0, 0.018, 0.02, 0.03, PLUME);
+  at.boule(0, 0.052, 0.022, 0.013, 0.014, 0.014, SOMBRE);
+  at.tri([0, 0.054, 0.034], [0.005, 0.048, 0.034], [0, 0.048, 0.046], BEC);
+  at.tri([0, 0.054, 0.034], [-0.005, 0.048, 0.034], [0, 0.048, 0.046], BEC);
+  at.tri([-0.01, 0.032, -0.024], [0.01, 0.032, -0.024], [0, 0.024, -0.054], SOMBRE);
+  return at.fin();
+}
+
 /** Pêcheur assis au bord du ponton (face à +z), ciré jaune, canne et ligne qui descend à l'eau. */
 export function geometriePecheur() {
   const at = atelier();
@@ -247,9 +432,9 @@ export function geometriePecheur() {
     at.tube([x, 0.04, 0.03], [x, 0.03, 0.12], 0.016, 0.015, 4, BAS);
     at.tube([x, 0.03, 0.12], [x, -0.12, 0.14], 0.015, 0.013, 4, BAS);
   }
-  at.prisme(0, 0.06, -0.02, 0.2, 0.05, 0.042, 6, CIRE);
-  at.tube([0.05, 0.18, 0], [0.03, 0.12, 0.1], 0.013, 0.012, 4, CIRE);
-  at.tube([-0.05, 0.18, 0], [-0.02, 0.12, 0.1], 0.013, 0.012, 4, CIRE);
+  at.prisme(0, 0.06, -0.02, 0.2, 0.05, 0.044, 6, CIRE);
+  at.tube([0.042, 0.18, -0.01], [0.024, 0.12, 0.1], 0.013, 0.012, 4, CIRE);
+  at.tube([-0.042, 0.18, -0.01], [-0.018, 0.12, 0.1], 0.013, 0.012, 4, CIRE);
   at.prisme(0, 0.2, -0.01, 0.26, 0.031, 0.028, 5, rgb(0xe2b48c));
   at.prisme(0, 0.255, -0.01, 0.29, 0.045, 0.02, 6, CIRE); // suroît
   at.tube([0, 0.12, 0.1], [0, 0.55, 0.62], 0.006, 0.003, 3, rgb(0x5a4030));
@@ -605,10 +790,10 @@ export function creerFoule(passants) {
   return {
     etats,
     /**
-     * Un pas de la foule au temps `temps` (s) ; `dehors(i)` dit si l'habitant i est sorti (la nuit, seuls les
-     * noctambules). Renvoie l'état de chacun (comme `etatPassant`, écarts et allure compris).
+     * Un pas de la foule au temps `temps` (s) ; `dehors(i)` dit si l'habitant i est sorti ;
+     * `obstaclesMobiles` (charrettes : [{ x, z, cap, r }]) font céder le passage aux piétons.
      */
-    pas(temps, E, dehors = null) {
+    pas(temps, E, dehors = null, obstaclesMobiles = []) {
       let dt = avant === null ? 0 : temps - avant;
       if (avant === null || dt < 0 || dt > 1) {
         // premier pas, ou retour d'un onglet resté caché : on recale les horloges sans rien éviter
@@ -676,6 +861,31 @@ export function creerFoule(passants) {
         }
       }
       [attend, attendNouveau] = [attendNouveau, attend];
+      // les piétons laissent la place aux charrettes qui traversent la rue
+      if (obstaclesMobiles.length) {
+        for (let i = 0; i < n; i++) {
+          if (dehors && !dehors(i)) continue;
+          const ix = bx[i] + ox[i];
+          const iz = bz[i] + oz[i];
+          for (const ch of obstaclesMobiles) {
+            const dx = ch.x - ix;
+            const dz = ch.z - iz;
+            const dist = Math.hypot(dx, dz);
+            const R = (ch.r ?? 0.065) + D * 1.15;
+            if (dist >= R * 1.8) continue;
+            // s'écarte sur le côté de la charrette et ralentit si elle arrive devant
+            const cx = Math.sin(ch.cap);
+            const cz = Math.cos(ch.cap);
+            const cote = (ix - ch.x) * -cz + (iz - ch.z) * cx >= 0 ? 1 : -1;
+            const f = lisse((R * 1.8 - dist) / (R * 0.9));
+            tx[i] += -cz * cote * 0.045 * f;
+            tz[i] += cx * cote * 0.045 * f;
+            const fx = Math.sin(etats[i].cap);
+            const fz = Math.cos(etats[i].cap);
+            if (dx * fx + dz * fz > 0 && dist < R * 1.25) cible[i] = Math.min(cible[i], Math.max(0.15, (dist - R * 0.7) / (R * 0.55)));
+          }
+        }
+      }
       for (let i = 0; i < n; i++) {
         const l = Math.hypot(tx[i], tz[i]);
         if (l > 0.05) {
@@ -698,6 +908,225 @@ export function creerFoule(passants) {
       return etats;
     },
   };
+}
+
+/**
+ * Charrette à bras et son charretier : aller-retour doux le long des rues de la ville ou du village, avec
+ * haltes de livraison aux deux bouts et demi-tour posé. Renvoie la position de la charrette, celle du
+ * charretier juste devant entre les brancards, la vitesse de pas et l'angle exact de rotation des roues.
+ */
+export function etatCharrette(ch, t, E) {
+  const L = ch.longueur;
+  const v = ch.vitesse;
+  const Tp = 4.2 + 2.5 * hacher(L, ch.phase, 151);
+  const tr = troncon(L, v, 0, 1.1);
+  const jambe = tr.T + Tp;
+  const C = 2 * jambe;
+  const tau = (((t + ch.phase / v) % C) + C) % C;
+  const retour = tau >= jambe;
+  const tj = retour ? tau - jambe : tau;
+  let d = L;
+  let vit = 0;
+  let fin = -1;
+  if (tj < tr.T) {
+    const e = troncon(L, v, tj, 1.1);
+    d = e.s;
+    vit = e.vit;
+  } else {
+    fin = Math.min(1, (tj - tr.T) / Tp);
+  }
+  const s = retour ? L - d : d;
+  const sens = retour ? -1 : 1;
+  const ici = pointSurTrajet(ch.points, L, s);
+  const en = (ds) => pointSurTrajet(ch.points, L, Math.min(L, Math.max(0, s + ds * sens)));
+  const avant = en(0.08);
+  const arriere = en(-0.08);
+  let dx = avant.x - arriere.x;
+  let dz = avant.z - arriere.z;
+  if (Math.hypot(dx, dz) < 1e-5) {
+    dx = ici.dx * sens;
+    dz = ici.dz * sens;
+  }
+  let cap = Math.atan2(dx, dz);
+  let marche = vit / v;
+  const distTot = d + (retour ? L : 0);
+  let phase = (distTot / ALLURES.habitant.foulee) * Math.PI * 2;
+  if (fin >= 0) {
+    const u = lisse((fin - 0.25) / 0.5);
+    cap = versAngle(cap, cap + Math.PI - 1e-3, u);
+    marche = 0.35 * Math.sin(Math.PI * u);
+    phase += u * Math.PI * 2.5;
+  }
+  // charretier placé à distance physique fixe (0,335 u monde) devant le centre de la charrette,
+  // quelle que soit l'échelle E du monde : ses mains (z = −0,025) tiennent exactement les brancards (z = +0,31)
+  const sepLog = E > 1.5 ? 0.335 / E : 0.1;
+  const cx = ici.x - Math.sin(cap) * sepLog * 0.28;
+  const cz = ici.z - Math.cos(cap) * sepLog * 0.28;
+  const hx = cx + Math.sin(cap) * sepLog;
+  const hz = cz + Math.cos(cap) * sepLog;
+  const angleRoue = (distTot * E) / RAYON_ROUE;
+  const bond = ALLURES.habitant.bond * 0.85 * marche * (0.5 - 0.5 * Math.cos(phase * 2));
+  return {
+    x: cx * E, z: cz * E, lx: cx, lz: cz,
+    hx: hx * E, hz: hz * E, hlx: hx, hlz: hz,
+    cap, marche, phase, angleRoue, bond,
+  };
+}
+
+/**
+ * Flâneur de la place du marché (D-078) : circule d'étal en étal et autour de la fontaine par arcs polaires
+ * (sans jamais traverser le bassin central), s'arrête pour regarder les étals ou bavarder puis repart en douceur.
+ */
+export function etatFlaneur(f, t, E) {
+  const arrets = f.arrets;
+  if (!arrets || arrets.length < 2 || !f.centre) {
+    return { x: f.x * E, z: f.z * E, lx: f.x, lz: f.z, cap: f.cap, marche: 0, phase: 0, bond: 0, tete: 0, tourne: 0 };
+  }
+  const [cx, cz] = f.centre;
+  const n = arrets.length;
+  const dureeEtape = 7.4 + 2.4 * hacher(f.x, f.z, 161);
+  const C = dureeEtape * n;
+  const tau = (((t + (f.phase ?? 0)) % C) + C) % C;
+  const idx = Math.floor(tau / dureeEtape);
+  const tj = tau - idx * dureeEtape;
+  const A = arrets[idx];
+  const B = arrets[(idx + 1) % n];
+
+  const aA = Math.atan2(A.z - cz, A.x - cx);
+  const rA = Math.max(0.148, Math.hypot(A.x - cx, A.z - cz));
+  const aB = Math.atan2(B.z - cz, B.x - cx);
+  const rB = Math.max(0.148, Math.hypot(B.x - cx, B.z - cz));
+  const dA = Math.atan2(Math.sin(aB - aA), Math.cos(aB - aA));
+  const distArc = Math.hypot(dA * ((rA + rB) * 0.5), rB - rA);
+  const v = f.vitesse ?? 0.062;
+  const tMarche = Math.min(dureeEtape * 0.56, Math.max(1.4, distArc / v));
+  const tPause = dureeEtape - tMarche;
+
+  let lx = A.x;
+  let lz = A.z;
+  let cap = A.cap;
+  let marche = 0;
+  let phase = idx * 14;
+  let tete = 0;
+  let tourne = 0;
+
+  const ptArc = (s) => {
+    const ang = aA + dA * s;
+    // léger écartement au milieu de l'arc pour contourner confortablement la fontaine centrale
+    const r = Math.max(0.152, rA + (rB - rA) * s + 0.025 * Math.sin(Math.PI * s));
+    return [cx + Math.cos(ang) * r, cz + Math.sin(ang) * r];
+  };
+
+  if (tj < tMarche) {
+    const u = tj / tMarche;
+    const s = u * u * (3 - 2 * u);
+    const vit = 6 * u * (1 - u);
+    [lx, lz] = ptArc(s);
+    const [nx, nz] = ptArc(Math.min(1, s + 0.04));
+    const [px, pz] = ptArc(Math.max(0, s - 0.04));
+    cap = Math.atan2(nx - px, nz - pz);
+    marche = Math.min(1, vit * 0.82);
+    phase += ((distArc * s) / ALLURES.habitant.foulee) * Math.PI * 2;
+    tourne = 0.22 * Math.sin(t * 0.9 + (f.phase ?? 0));
+  } else {
+    lx = B.x;
+    lz = B.z;
+    const tp = (tj - tMarche) / Math.max(0.1, tPause);
+    const [ax0, az0] = ptArc(0.95);
+    const capArr = Math.atan2(B.x - ax0, B.z - az0);
+    const C2 = arrets[(idx + 2) % n];
+    const dA2 = Math.atan2(Math.sin(Math.atan2(C2.z - cz, C2.x - cx) - aB), Math.cos(Math.atan2(C2.z - cz, C2.x - cx) - aB));
+    const capDep = Math.atan2(-Math.sin(aB) * dA2, Math.cos(aB) * dA2);
+    if (tp < 0.16) {
+      const u = lisse(tp / 0.16);
+      cap = versAngle(capArr, B.cap, u);
+      marche = 0.28 * Math.sin(Math.PI * u);
+      phase += u * Math.PI * 1.4;
+    } else if (tp > 0.84) {
+      const u = lisse((tp - 0.84) / 0.16);
+      cap = versAngle(B.cap, capDep, u);
+      marche = 0.28 * Math.sin(Math.PI * u);
+      phase += u * Math.PI * 1.4;
+    } else {
+      cap = B.cap;
+      // Regarde les étals / discute avec le marchand ou observe la fontaine
+      tete = 0.14 * Math.sin(t * 2.8 + (f.phase ?? 0));
+      tourne = 0.42 * Math.sin(t * 1.15 + (f.phase ?? 0));
+      marche = B.role === 'etal' ? 0.14 * Math.max(0, Math.sin(t * 2.4 + (f.phase ?? 0))) : 0;
+    }
+  }
+  const bond = ALLURES.habitant.bond * 0.9 * marche * (0.5 - 0.5 * Math.cos(phase * 2));
+  return { x: lx * E, z: lz * E, lx, lz, cap, marche, phase, bond, tete, tourne };
+}
+
+/**
+ * Enfant qui joue en ronde dans l'herbe : alterne une course joyeuse mais calme (profil trapézoïdal lissé,
+ * zéro dérive avec le temps) et une pause tournée vers ses camarades avant de repartir dans l'autre sens.
+ */
+export function etatEnfant(en, t, E) {
+  const r = en.r;
+  const L = Math.max(0.28, 2 * Math.PI * r * (0.85 + 0.25 * hacher(en.cx, en.cz, 139)));
+  const v = 0.072; // trot d'enfant naturel (~0,24 u/s monde)
+  const tr = troncon(L, v, 0, 1.1);
+  const Tp = 4.2 + 2.0 * hacher(en.cx, en.cz, 140);
+  const jambe = tr.T + Tp;
+  const tempsDecale = t + en.phase;
+  const cycle = Math.floor(tempsDecale / jambe);
+  const tj = tempsDecale - cycle * jambe;
+  const sens = (cycle & 1) === 0 ? 1 : -1;
+
+  let d = L;
+  let marche = 0;
+  let fin = -1;
+  if (tj < tr.T) {
+    const e = troncon(L, v, tj, 1.1);
+    d = e.s;
+    marche = e.vit / v;
+  } else {
+    fin = Math.min(1, (tj - tr.T) / Tp);
+  }
+
+  const posAng = (sens > 0 ? d : L - d) / r;
+  const ang = posAng + (en.idx / en.total) * Math.PI * 2;
+  const point = (a) => {
+    const rEff = r * (0.94 + 0.06 * Math.sin(a * 2 + en.idx * 2.1));
+    return [en.cx + Math.cos(a) * rEff, en.cz + Math.sin(a) * rEff];
+  };
+  const [lx, lz] = point(ang);
+  const tangente = (s) => {
+    const pAv = point(ang + 0.025 * s);
+    const pAr = point(ang - 0.025 * s);
+    return Math.atan2(pAv[0] - pAr[0], pAv[1] - pAr[1]);
+  };
+  let cap = tangente(sens);
+  let tourne = 0.12 * Math.sin(ang * 2 + en.idx);
+  let tete = -0.04;
+  const distTot = cycle * L + d;
+  let phase = (distTot / 0.074) * Math.PI * 2 + en.idx * 1.4;
+  let bond = 0.011 * marche * (0.5 - 0.5 * Math.cos(phase * 2));
+
+  if (fin >= 0) {
+    const capCentre = Math.atan2(en.cx - lx, en.cz - lz);
+    const capSuiv = tangente(-sens);
+    if (fin < 0.22) {
+      const u = lisse(fin / 0.22);
+      cap = versAngle(cap, capCentre, u);
+      marche = 0.22 * Math.sin(Math.PI * u);
+      phase += u * Math.PI * 1.2;
+    } else if (fin > 0.78) {
+      const u = lisse((fin - 0.78) / 0.22);
+      cap = versAngle(capCentre, capSuiv, u);
+      marche = 0.22 * Math.sin(Math.PI * u);
+      phase += u * Math.PI * 1.2;
+    } else {
+      cap = capCentre;
+      tourne = 0.28 * Math.sin(t * 1.3 + en.idx * 2.3);
+      tete = 0.08 * Math.sin(t * 2.4 + en.idx);
+      const saut = Math.max(0, Math.sin(t * 1.8 + en.idx * 1.9) - 0.85) / 0.15;
+      bond = 0.014 * saut * saut;
+    }
+  }
+  return { x: lx * E, z: lz * E, lx, lz, cap, marche, phase, bond, tete, tourne };
 }
 
 /**
@@ -748,6 +1177,9 @@ function sautDauphin(tau) {
 const RACES_VACHES = [{ pie: true, robe: 0x23201e }, { pie: true, robe: 0x8a4526 }, { pie: true, robe: 0x5b3a28 }, { pie: false, robe: 0xe9e0cf }, { pie: false, robe: 0xa65f34 }, { pie: false, robe: 0xc29a6c }];
 const ROBES_CHEVAUX = [0x6a3e22, 0x8a5030, 0x2a2420, 0xb8b2a8, 0xc8a878, 0x5a3420];
 const HABITS = [0x3f6aa0, 0xb0583f, 0x6a8a4a, 0xd8c8a6, 0x2e3e5a, 0xc8a040, 0x7a5a8a, 0x9a3a3a];
+const HABITS_ENFANTS = [0xd95642, 0x4586c6, 0xe8b638, 0x67a854, 0xb662a4, 0xe27c38, 0x4aa69e, 0xd46a88];
+const COULEURS_CHARGEMENT = [0xc8553d, 0x3d7aa8, 0x5c9648, 0xdca83d];
+const COULEURS_PAPILLONS = [0xf7dc52, 0xf6f3ea, 0x7cc8f0, 0xf29544, 0xe88ac4];
 
 export function creerSystemeFaune() {
   const groupe = new THREE.Group();
@@ -761,6 +1193,12 @@ export function creerSystemeFaune() {
     passants: { geo: geometrieHabitant(false), corps: CORPS_HABITANT, cap: PLAFONDS_FAUNE.passants, ombre: 0.07 },
     passantsChapeau: { geo: geometrieHabitant(true), corps: CORPS_HABITANT, cap: PLAFONDS_FAUNE.passants, ombre: 0.07 },
     figurants: { geo: geometrieHabitant(false), corps: CORPS_HABITANT, cap: PLAFONDS_FAUNE.figurants, ombre: 0.07 },
+    figurantsChapeau: { geo: geometrieHabitant(true), corps: CORPS_HABITANT, cap: PLAFONDS_FAUNE.figurantsChapeau, ombre: 0.07 },
+    assis: { geo: geometrieAssis(false), corps: { foulee: 0.22, genou: 0.5, plie: 0, buste: false }, cap: PLAFONDS_FAUNE.assis, ombre: 0.06 },
+    assisChapeau: { geo: geometrieAssis(true), corps: { foulee: 0.22, genou: 0.5, plie: 0, buste: false }, cap: PLAFONDS_FAUNE.assisChapeau, ombre: 0.06 },
+    marchands: { geo: geometrieMarchand(), corps: { foulee: 0.42, genou: 0.5, plie: 0.2, buste: false }, cap: PLAFONDS_FAUNE.marchands, ombre: 0.07 },
+    enfants: { geo: geometrieHabitant(false), corps: { foulee: 0.44, genou: 0.545, plie: 0.72, buste: true }, cap: PLAFONDS_FAUNE.enfants, ombre: 0.05 },
+    charretiers: { geo: geometrieCharretier(), corps: { foulee: 0.45, genou: 0.545, plie: 0.85, buste: false }, cap: PLAFONDS_FAUNE.charrettes, ombre: 0.07 },
   };
   const BETES = ['moutons', 'vaches', 'vachesPie', 'chevaux'];
   const meshes = {};
@@ -771,20 +1209,26 @@ export function creerSystemeFaune() {
     meshes[nom] = m;
   }
   const simple = (geo, cap, opts = {}) => new THREE.InstancedMesh(geo, materiauVivant({ uTemps, side: THREE.DoubleSide, ...opts }), cap);
+  meshes.charrettes = simple(geometrieCharrette(), PLAFONDS_FAUNE.charrettes, { teinte: true });
+  meshes.charrettes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PLAFONDS_FAUNE.charrettes * 3).fill(1), 3);
+  meshes.roues = simple(geometrieRoue(), PLAFONDS_FAUNE.charrettes * 2);
+  meshes.papillons = simple(geometriePapillon(), PLAFONDS_FAUNE.papillons, { teinte: true, roughness: 0.7 });
+  meshes.papillons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PLAFONDS_FAUNE.papillons * 3).fill(1), 3);
+  meshes.oiseaux = simple(geometrieOiseau(), PLAFONDS_FAUNE.oiseaux);
   meshes.pecheurs = simple(geometriePecheur(), PLAFONDS_FAUNE.pecheurs);
   meshes.bergers = simple(geometrieBerger(), 4);
   meshes.dauphins = simple(geometrieDauphin(), PLAFONDS_FAUNE.dauphins * 2, { roughness: 0.45 });
   meshes.baleines = simple(geometrieBaleine(), PLAFONDS_FAUNE.baleines, { roughness: 0.6 });
-  meshes.lanternes = new THREE.InstancedMesh(geometrieLanterne(), new THREE.MeshBasicMaterial({ color: 0xffd47a, toneMapped: false }), PLAFONDS_FAUNE.passants);
+  meshes.lanternes = new THREE.InstancedMesh(geometrieLanterne(), new THREE.MeshBasicMaterial({ color: 0xffd47a, toneMapped: false }), PLAFONDS_FAUNE.passants + PLAFONDS_FAUNE.charrettes);
   // taches d'ombre au sol
   const geoOmbre = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
-  const matOmbre = new THREE.MeshBasicMaterial({ color: 0x0b1a10, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-  meshes.ombres = new THREE.InstancedMesh(geoOmbre, matOmbre, 220);
+  const matOmbre = new THREE.MeshBasicMaterial({ color: 0x0b1a10, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  meshes.ombres = new THREE.InstancedMesh(geoOmbre, matOmbre, 360);
   // gerbes d'écume des dauphins et souffle de la baleine
   const ecume = creerFumeeDouce(PLAFONDS_FAUNE.dauphins * 2 + 24, 0xf3f7fa);
   meshes.ecume = ecume.mesh;
   // halo des lanternes : la même particule douce, en lumière qui s'ajoute (visible de loin la nuit)
-  const halo = creerFumeeDouce(PLAFONDS_FAUNE.passants, 0xffc46a);
+  const halo = creerFumeeDouce(PLAFONDS_FAUNE.passants + PLAFONDS_FAUNE.charrettes, 0xffc46a);
   halo.mesh.material.blending = THREE.AdditiveBlending;
   meshes.halos = halo.mesh;
 
@@ -792,7 +1236,7 @@ export function creerSystemeFaune() {
     m.count = 0;
     m.frustumCulled = false;
     m.castShadow = false;
-    m.receiveShadow = !['ombres', 'lanternes', 'ecume', 'halos'].includes(nom);
+    m.receiveShadow = !['ombres', 'lanternes', 'ecume', 'halos', 'papillons'].includes(nom);
     m.userData.detail = nom;
     groupe.add(m);
   }
@@ -808,15 +1252,26 @@ export function creerSystemeFaune() {
    * @param yPonton   hauteur du tablier des pontons (u du monde)
    */
   function poser(campagne, E, yTerrain, { yPonton = 0.32, amplitude = () => 0.3 } = {}) {
-    etat = { campagne, E, yTerrain, amplitude, betes: { moutons: [], vaches: [], vachesPie: [], chevaux: [], chiens: [] }, passants: [[], []] };
+    const vie = campagne.vie ?? {};
+    etat = {
+      campagne, E, yTerrain, amplitude,
+      betes: { moutons: [], vaches: [], vachesPie: [], chevaux: [], chiens: [] },
+      passants: [[], []],
+      figurants: [[], []], // [sans chapeau (flâneurs + bavards), avec chapeau (flâneurs + bavards)]
+      assis: [[], []], // villageois assis sur les bancs de la place (D-078)
+      marchands: (vie.marchands ?? []).slice(0, PLAFONDS_FAUNE.marchands),
+      enfants: [],
+      charrettes: (vie.charrettes ?? []).slice(0, PLAFONDS_FAUNE.charrettes),
+      papillons: (vie.papillons ?? []).slice(0, PLAFONDS_FAUNE.papillons),
+      oiseaux: (vie.oiseaux ?? []).slice(0, PLAFONDS_FAUNE.oiseaux),
+    };
     for (const b of campagne.animaux) {
       let sorte = 'chevaux';
       let robe = ROBES_CHEVAUX[Math.floor(hacher(b.x, b.z, 114) * ROBES_CHEVAUX.length)];
       if (b.espece === 'mouton') {
         sorte = 'moutons';
-        robe = hacher(b.x, b.z, 114) < 0.09 ? 0x3e3834 : 0xffffff; // un mouton noir de temps en temps
+        robe = hacher(b.x, b.z, 114) < 0.09 ? 0x3e3834 : 0xffffff;
       } else if (b.espece === 'vache') {
-        // une race par pré
         const race = RACES_VACHES[Math.floor(hacher(b.champ, 3.7, 117) * RACES_VACHES.length)];
         sorte = race.pie ? 'vachesPie' : 'vaches';
         robe = race.robe;
@@ -832,6 +1287,38 @@ export function creerSystemeFaune() {
     etat.tousPassants = [...etat.passants[0], ...etat.passants[1]];
     etat.rang = new Map(etat.tousPassants.map((p, i) => [p, i]));
     etat.foule = creerFoule(etat.tousPassants);
+    // figurants : flâneurs animés de la place du marché + voisins qui bavardent en petits groupes
+    for (const f of campagne.marche.badauds) {
+      const idx = f.chapeau ? 1 : 0;
+      const cap = idx === 1 ? PLAFONDS_FAUNE.figurantsChapeau : PLAFONDS_FAUNE.figurants;
+      if (etat.figurants[idx].length < cap) {
+        etat.figurants[idx].push({ ...f, taille: 0.94 + 0.12 * hacher(f.x, f.z, 115), role: f.arrets ? 'flaneur' : 'badaud', groupe: -1, rang: 0, total: 1 });
+      }
+    }
+    for (const a of vie.assis ?? []) {
+      const idx = a.chapeau ? 1 : 0;
+      const cap = idx === 1 ? PLAFONDS_FAUNE.assisChapeau : PLAFONDS_FAUNE.assis;
+      if (etat.assis[idx].length < cap) etat.assis[idx].push(a);
+    }
+    (vie.groupes ?? []).forEach((g, gi) => {
+      g.membres.forEach((mb, mi) => {
+        const idx = mb.chapeau ? 1 : 0;
+        const cap = idx === 1 ? PLAFONDS_FAUNE.figurantsChapeau : PLAFONDS_FAUNE.figurants;
+        if (etat.figurants[idx].length < cap) {
+          etat.figurants[idx].push({ ...mb, role: 'bavard', groupe: gi, rang: mi, total: g.membres.length });
+        }
+      });
+    });
+    // enfants qui courent en ronde dans l'herbe
+    (vie.rondes ?? []).forEach((r, ri) => {
+      for (let k = 0; k < (r.n ?? 3); k++) {
+        if (etat.enfants.length >= PLAFONDS_FAUNE.enfants) break;
+        etat.enfants.push({
+          cx: r.x, cz: r.z, r: r.r, phase: r.phase, idx: k, total: r.n ?? 3, ronde: ri,
+          habit: r.habits?.[k] ?? (k + ri), taille: 0.58 + 0.08 * hacher(r.x + k, r.z, 138),
+        });
+      }
+    });
     for (const nom of [...BETES, 'chiens']) {
       const liste = etat.betes[nom];
       const m = meshes[nom];
@@ -845,10 +1332,47 @@ export function creerSystemeFaune() {
       m.count = etat.passants[j].length;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     });
-    // immobiles : pêcheurs, bergers, clients du marché
+    ['figurants', 'figurantsChapeau'].forEach((nom, j) => {
+      const m = meshes[nom];
+      etat.figurants[j].forEach((f, i) => m.setColorAt(i, couleur.set(HABITS[f.habit % HABITS.length])));
+      m.count = etat.figurants[j].length;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    });
+    ['assis', 'assisChapeau'].forEach((nom, j) => {
+      const m = meshes[nom];
+      etat.assis[j].forEach((a, i) => m.setColorAt(i, couleur.set(HABITS[a.habit % HABITS.length])));
+      m.count = etat.assis[j].length;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    });
+    etat.marchands.forEach((ma, i) => meshes.marchands.setColorAt(i, couleur.set(HABITS[ma.habit % HABITS.length])));
+    meshes.marchands.count = etat.marchands.length;
+    if (meshes.marchands.instanceColor) meshes.marchands.instanceColor.needsUpdate = true;
+
+    etat.enfants.forEach((en, i) => meshes.enfants.setColorAt(i, couleur.set(HABITS_ENFANTS[en.habit % HABITS_ENFANTS.length])));
+    meshes.enfants.count = etat.enfants.length;
+    if (meshes.enfants.instanceColor) meshes.enfants.instanceColor.needsUpdate = true;
+
+    etat.charrettes.forEach((ch, i) => {
+      meshes.charrettes.setColorAt(i, couleur.set(COULEURS_CHARGEMENT[ch.chargement % COULEURS_CHARGEMENT.length]));
+      meshes.charretiers.setColorAt(i, couleur.set(HABITS[ch.habit % HABITS.length]));
+    });
+    meshes.charrettes.count = etat.charrettes.length;
+    meshes.roues.count = etat.charrettes.length * 2;
+    meshes.charretiers.count = etat.charrettes.length;
+    if (meshes.charrettes.instanceColor) meshes.charrettes.instanceColor.needsUpdate = true;
+    if (meshes.charretiers.instanceColor) meshes.charretiers.instanceColor.needsUpdate = true;
+
+    etat.papillons.forEach((pa, i) => meshes.papillons.setColorAt(i, couleur.set(COULEURS_PAPILLONS[pa.couleur % COULEURS_PAPILLONS.length])));
+    meshes.papillons.count = etat.papillons.length;
+    if (meshes.papillons.instanceColor) meshes.papillons.instanceColor.needsUpdate = true;
+    meshes.oiseaux.count = etat.oiseaux.length;
+
+    // immobiles : pêcheurs assis tout au bord du ponton (assise sur la dernière planche, jambes au-dessus de l'eau) et bergers
     let n = 0;
     for (const p of campagne.pecheurs.slice(0, PLAFONDS_FAUNE.pecheurs)) {
-      dummy.position.set(p.x * E, yPonton + 0.02, p.z * E);
+      const px = p.bout ? p.bout[0] * E - (p.dir?.[0] ?? Math.sin(p.cap)) * 0.065 : p.x * E;
+      const pz = p.bout ? p.bout[1] * E - (p.dir?.[1] ?? Math.cos(p.cap)) * 0.065 : p.z * E;
+      dummy.position.set(px, yPonton + 0.015, pz);
       dummy.rotation.set(0, p.cap, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
@@ -857,28 +1381,14 @@ export function creerSystemeFaune() {
     meshes.pecheurs.count = n;
     n = 0;
     for (const b of campagne.bergers.slice(0, 4)) {
-      dummy.position.set(b.x * E, yTerrain(b.x, b.z) - 0.02, b.z * E);
+      dummy.position.set(b.x * E, yTerrain(b.x, b.z) + 0.002, b.z * E);
       dummy.rotation.set(0, b.cap, 0);
       dummy.scale.setScalar(1.05);
       dummy.updateMatrix();
       meshes.bergers.setMatrixAt(n++, dummy.matrix);
     }
     meshes.bergers.count = n;
-    n = 0;
-    for (const f of campagne.marche.badauds.slice(0, PLAFONDS_FAUNE.figurants)) {
-      dummy.position.set(f.x * E, yTerrain(f.x, f.z) - 0.02, f.z * E);
-      dummy.rotation.set(0, f.cap, 0);
-      dummy.scale.setScalar(0.95 + 0.1 * hacher(f.x, f.z, 115));
-      dummy.updateMatrix();
-      meshes.figurants.setMatrixAt(n, dummy.matrix);
-      meshes.figurants.setColorAt(n++, couleur.set(HABITS[f.habit % HABITS.length]));
-    }
-    meshes.figurants.count = n;
-    sortes.figurants.anim.needsUpdate = true;
-    for (const nom of ['pecheurs', 'bergers', 'figurants']) {
-      meshes[nom].instanceMatrix.needsUpdate = true;
-      if (meshes[nom].instanceColor) meshes[nom].instanceColor.needsUpdate = true;
-    }
+    for (const nom of ['pecheurs', 'bergers']) meshes[nom].instanceMatrix.needsUpdate = true;
     meshes.dauphins.count = Math.min(campagne.dauphins.length * 3, meshes.dauphins.instanceMatrix.count);
     meshes.baleines.count = campagne.baleine ? 1 : 0;
     animer(uTemps.value);
@@ -888,7 +1398,7 @@ export function creerSystemeFaune() {
   let nOmbres = 0;
   const ombre = (x, y, z, r, cap, allonge = 1.4) => {
     if (nOmbres >= meshes.ombres.instanceMatrix.count) return;
-    dummy.position.set(x, y + 0.012, z);
+    dummy.position.set(x, y + 0.008, z);
     dummy.rotation.set(0, cap, 0);
     dummy.scale.set(r, 1, r * allonge);
     dummy.updateMatrix();
@@ -899,20 +1409,23 @@ export function creerSystemeFaune() {
     uTemps.value = temps;
     if (!etat) return;
     const { E, yTerrain, campagne } = etat;
+    // Quand le monde grandit (E > 3,4), garde une vitesse physique et des foulées réalistes (aucun glissement)
+    const kEch = E / 3.4;
+    const tMonde = temps / kEch;
     nOmbres = 0;
     // bêtes et chiens de berger
     for (const nom of [...BETES, 'chiens']) {
       const m = meshes[nom];
       const anim = sortes[nom].anim;
       etat.betes[nom].forEach((b, i) => {
-        const s = nom === 'chiens' ? etatChien(b, temps, E) : etatBete(b, temps, E);
-        const y = yTerrain(s.x / E, s.z / E) - 0.015;
+        const s = nom === 'chiens' ? etatChien(b, tMonde, E) : etatBete(b, tMonde, E);
+        const y = yTerrain(s.x / E, s.z / E);
         dummy.position.set(s.x, y + s.bond, s.z);
         dummy.rotation.set(0, s.cap, 0);
         dummy.scale.setScalar(TAILLES[b.espece] * (nom === 'moutons' ? 0.94 + 0.14 * hacher(b.x, b.z, 116) : 0.96 + 0.08 * hacher(b.x, b.z, 116)));
         dummy.updateMatrix();
         m.setMatrixAt(i, dummy.matrix);
-        anim.setXYZW(i, s.tete, s.marche, s.phase, s.tourne);
+        anim.setXYZW(i, s.tete, s.marche, s.phase * kEch, s.tourne);
         ombre(s.x, y, s.z, sortes[nom].ombre * TAILLES[b.espece], s.cap);
       });
       if (m.count) {
@@ -920,26 +1433,87 @@ export function creerSystemeFaune() {
         anim.needsUpdate = true;
       }
     }
-    // habitants : la nuit, seuls les noctambules sortent, avec leur lanterne
+    // ---- charrettes et charretiers : traversent chaque ville et village, roues tournantes, inclinées sur la pente ----
+    const jourActif = nuit < 0.45;
+    const charrettesDehors = nuit < 0.72;
     let nLanternes = 0;
-    const foule = etat.foule.pas(temps, E, (i) => nuit < 0.45 || etat.tousPassants[i].noctambule);
+    const obstaclesMobiles = [];
+    const animCh = sortes.charretiers.anim;
+    etat.charrettes.forEach((ch, i) => {
+      const s = etatCharrette(ch, tMonde, E);
+      const yCh = yTerrain(s.lx, s.lz) + 0.012;
+      const yAv = yTerrain(s.lx + Math.sin(s.cap) * 0.06, s.lz + Math.cos(s.cap) * 0.06);
+      const yAr = yTerrain(s.lx - Math.sin(s.cap) * 0.06, s.lz - Math.cos(s.cap) * 0.06);
+      const tangage = Math.atan2(yAr - yAv, 0.12 * E);
+      // corps de la charrette
+      dummy.position.set(s.x, yCh, s.z);
+      dummy.rotation.set(tangage, s.cap, 0, 'YXZ');
+      dummy.scale.setScalar(charrettesDehors ? 1 : 0.0001);
+      dummy.updateMatrix();
+      meshes.charrettes.setMatrixAt(i, dummy.matrix);
+      // les deux roues gauche et droite tournent sur l'essieu au rythme exact de la distance parcourue
+      const cs = Math.cos(s.cap);
+      const sn = Math.sin(s.cap);
+      for (let w = 0; w < 2; w++) {
+        const cote = w === 0 ? -0.14 : 0.14;
+        const wx = s.x + cs * cote - sn * 0.02;
+        const wz = s.z - sn * cote - cs * 0.02;
+        dummy.position.set(wx, yCh + RAYON_ROUE, wz);
+        dummy.rotation.set(s.angleRoue, s.cap, 0, 'YXZ');
+        dummy.scale.setScalar(charrettesDehors ? 1 : 0.0001);
+        dummy.updateMatrix();
+        meshes.roues.setMatrixAt(i * 2 + w, dummy.matrix);
+      }
+      // charretier qui tire les brancards devant la charrette (mains verrouillées sur les poignées)
+      const yH = yTerrain(s.hlx, s.hlz) + 0.002;
+      dummy.position.set(s.hx, yH + s.bond * 0.35, s.hz);
+      dummy.rotation.set(0, s.cap, 0);
+      dummy.scale.setScalar(charrettesDehors ? 1.02 : 0.0001);
+      dummy.updateMatrix();
+      meshes.charretiers.setMatrixAt(i, dummy.matrix);
+      animCh.setXYZW(i, 0.05, s.marche, s.phase * kEch, 0);
+      if (!charrettesDehors) return;
+      obstaclesMobiles.push({ x: s.lx, z: s.lz, cap: s.cap, r: 0.075 });
+      ombre(s.x, yCh, s.z, 0.14, s.cap, 1.35);
+      ombre(s.hx, yH, s.hz, 0.07, s.cap, 1);
+      // petite lanterne accrochée à la charrette au crépuscule
+      if (nuit > 0.3 && nLanternes < meshes.lanternes.instanceMatrix.count) {
+        dummy.position.set(s.x + cs * 0.11 + sn * 0.13, yCh + 0.25, s.z - sn * 0.11 + cs * 0.13);
+        dummy.rotation.set(0, s.cap, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        meshes.lanternes.setMatrixAt(nLanternes, dummy.matrix);
+        dummy.scale.setScalar(0.68);
+        dummy.updateMatrix();
+        meshes.halos.setMatrixAt(nLanternes, dummy.matrix);
+        halo.opacites.setX(nLanternes++, 0.6 * Math.min(1, (nuit - 0.3) * 3));
+      }
+    });
+    if (etat.charrettes.length) {
+      meshes.charrettes.instanceMatrix.needsUpdate = true;
+      meshes.roues.instanceMatrix.needsUpdate = true;
+      meshes.charretiers.instanceMatrix.needsUpdate = true;
+      animCh.needsUpdate = true;
+    }
+
+    // ---- habitants en marche : la nuit, seuls les noctambules sortent, avec leur lanterne ----
+    const foule = etat.foule.pas(tMonde, E, (i) => jourActif || etat.tousPassants[i].noctambule, obstaclesMobiles);
     ['passants', 'passantsChapeau'].forEach((nom, j) => {
       const m = meshes[nom];
       const anim = sortes[nom].anim;
       etat.passants[j].forEach((p, i) => {
         const s = foule[etat.rang.get(p)];
-        const y = yTerrain(s.x / E, s.z / E) - 0.015;
-        const dehors = nuit < 0.45 || p.noctambule;
+        const y = yTerrain(s.x / E, s.z / E) + 0.002;
+        const dehors = jourActif || p.noctambule;
         dummy.position.set(s.x, y + s.bond, s.z);
         dummy.rotation.set(0, s.cap, 0);
         dummy.scale.setScalar(dehors ? p.taille : 0.0001);
         dummy.updateMatrix();
         m.setMatrixAt(i, dummy.matrix);
-        anim.setXYZW(i, 0, s.marche, s.phase, s.tourne);
+        anim.setXYZW(i, 0, s.marche, s.phase * kEch, s.tourne);
         if (!dehors) return;
         ombre(s.x, y, s.z, sortes[nom].ombre, s.cap, 1);
         if (nuit > 0.3 && p.noctambule && nLanternes < meshes.lanternes.instanceMatrix.count) {
-          // lanterne à la main droite, qui balance au pas
           const bal = -Math.sin(s.phase - Math.PI / 2) * 0.03 * s.marche * p.taille;
           dummy.position.set(
             s.x - Math.cos(s.cap) * 0.066 * p.taille + Math.sin(s.cap) * bal,
@@ -968,13 +1542,167 @@ export function creerSystemeFaune() {
       meshes.halos.instanceMatrix.needsUpdate = true;
       halo.opacites.needsUpdate = true;
     }
-    for (const b of campagne.bergers.slice(0, 4)) ombre(b.x * E, yTerrain(b.x, b.z) - 0.02, b.z * E, 0.08, b.cap, 1);
-    campagne.marche.badauds.slice(0, PLAFONDS_FAUNE.figurants).forEach((f, i) => {
-      ombre(f.x * E, yTerrain(f.x, f.z) - 0.02, f.z * E, 0.07, f.cap, 1);
-      // les clients regardent l'étal, puis leur voisin, de temps en temps
-      sortes.figurants.anim.setXYZW(i, 0.12 * Math.max(0, Math.sin(temps * 0.5 + i * 2.1)), 0, 0, 0.5 * Math.sin(temps * 0.23 + i * 1.7) * Math.max(0, Math.sin(temps * 0.41 + i)));
+
+    // ---- bergers, flâneurs du marché, voisins qui bavardent, villageois assis, marchands ----
+    for (const b of campagne.bergers.slice(0, 4)) ombre(b.x * E, yTerrain(b.x, b.z) + 0.002, b.z * E, 0.08, b.cap, 1);
+    ['figurants', 'figurantsChapeau'].forEach((nom, j) => {
+      const m = meshes[nom];
+      const anim = sortes[nom].anim;
+      etat.figurants[j].forEach((f, i) => {
+        if (f.role === 'flaneur') {
+          const s = etatFlaneur(f, tMonde, E);
+          const y = yTerrain(s.lx, s.lz) + 0.002;
+          dummy.position.set(s.x, y + s.bond, s.z);
+          dummy.rotation.set(0, s.cap, 0);
+          dummy.scale.setScalar(jourActif ? f.taille : 0.0001);
+          dummy.updateMatrix();
+          m.setMatrixAt(i, dummy.matrix);
+          anim.setXYZW(i, s.tete, s.marche, s.phase * kEch, s.tourne);
+          if (jourActif) ombre(s.x, y, s.z, 0.07, s.cap, 1);
+          return;
+        }
+        const y = yTerrain(f.x, f.z) + 0.002;
+        dummy.position.set(f.x * E, y, f.z * E);
+        dummy.rotation.set(0, f.cap, 0);
+        dummy.scale.setScalar(jourActif ? f.taille : 0.0001);
+        dummy.updateMatrix();
+        m.setMatrixAt(i, dummy.matrix);
+        if (f.role === 'bavard') {
+          // chacun parle à son tour : hochement de tête, petits gestes, les autres écoutent et acquiescent
+          const tour = Math.floor(temps * 0.42 + f.groupe * 1.7) % Math.max(1, f.total);
+          const parle = tour === f.rang;
+          const hoche = parle ? 0.16 * Math.sin(temps * 4.2 + i) : 0.06 * Math.max(0, Math.sin(temps * 1.4 + i * 2));
+          const tourne = parle ? 0.25 * Math.sin(temps * 1.5 + i) : 0.18 * Math.sin(temps * 0.7 + i * 2.1);
+          const geste = parle ? 0.24 * (0.5 + 0.5 * Math.sin(temps * 3.1 + i)) : 0;
+          anim.setXYZW(i, hoche, geste, temps * 3.2 + i, tourne);
+        } else {
+          anim.setXYZW(i, 0.12 * Math.max(0, Math.sin(temps * 0.5 + i * 2.1)), 0, 0, 0.5 * Math.sin(temps * 0.23 + i * 1.7) * Math.max(0, Math.sin(temps * 0.41 + i)));
+        }
+        if (jourActif) ombre(f.x * E, y, f.z * E, 0.07, f.cap, 1);
+      });
+      if (m.count) {
+        m.instanceMatrix.needsUpdate = true;
+        anim.needsUpdate = true;
+      }
     });
-    if (meshes.figurants.count) sortes.figurants.anim.needsUpdate = true;
+
+    // villageois assis sur les bancs de la place : regardent passer les gens et bavardent entre voisins
+    ['assis', 'assisChapeau'].forEach((nom, j) => {
+      const m = meshes[nom];
+      const anim = sortes[nom].anim;
+      etat.assis[j].forEach((a, i) => {
+        const y = yTerrain(a.x, a.z) + 0.116;
+        const wx = a.x * E + Math.cos(a.rot) * a.lat;
+        const wz = a.z * E - Math.sin(a.rot) * a.lat;
+        dummy.position.set(wx, y, wz);
+        dummy.rotation.set(0, a.rot, 0);
+        dummy.scale.setScalar(jourActif ? 1 : 0.0001);
+        dummy.updateMatrix();
+        m.setMatrixAt(i, dummy.matrix);
+        const tete = 0.1 * Math.sin(temps * 2.1 + a.phase);
+        const tourne = a.voisin
+          ? a.voisin * 0.35 * (0.5 + 0.5 * Math.sin(temps * 0.7 + a.phase)) + 0.22 * Math.sin(temps * 0.45 + i)
+          : 0.48 * Math.sin(temps * 0.55 + a.phase);
+        const geste = 0.25 * Math.max(0, Math.sin(temps * 1.6 + a.phase));
+        anim.setXYZW(i, tete, geste, temps * 2.8 + a.phase, tourne);
+      });
+      if (m.count) {
+        m.instanceMatrix.needsUpdate = true;
+        anim.needsUpdate = true;
+      }
+    });
+
+    // marchands derrière chaque étal : interpellent, servent et regardent leurs clients (rentrent la nuit)
+    etat.marchands.forEach((ma, i) => {
+      const y = yTerrain(ma.x, ma.z) + 0.002;
+      dummy.position.set(ma.x * E, y, ma.z * E);
+      dummy.rotation.set(0, ma.cap + 0.12 * Math.sin(temps * 0.8 + i * 1.7), 0);
+      dummy.scale.setScalar(jourActif ? 1.02 : 0.0001);
+      dummy.updateMatrix();
+      meshes.marchands.setMatrixAt(i, dummy.matrix);
+      const actif = 0.58 * (0.35 + 0.65 * Math.abs(Math.sin(temps * 1.45 + i * 2.1)));
+      sortes.marchands.anim.setXYZW(i, 0.14 * Math.sin(temps * 3.2 + i), actif, temps * 4.8 + i, 0.52 * Math.sin(temps * 0.85 + i * 1.9));
+      if (jourActif) ombre(ma.x * E, y, ma.z * E, 0.075, ma.cap, 1);
+    });
+    if (etat.marchands.length) {
+      meshes.marchands.instanceMatrix.needsUpdate = true;
+      sortes.marchands.anim.needsUpdate = true;
+    }
+
+    // ---- enfants qui jouent en ronde dans l'herbe (le jour seulement, course calme + pauses ensemble) ----
+    etat.enfants.forEach((en, i) => {
+      const s = etatEnfant(en, tMonde, E);
+      const y = yTerrain(s.lx, s.lz) + 0.002;
+      dummy.position.set(s.x, y + s.bond, s.z);
+      dummy.rotation.set(0, s.cap, 0);
+      dummy.scale.setScalar(jourActif ? en.taille : 0.0001);
+      dummy.updateMatrix();
+      meshes.enfants.setMatrixAt(i, dummy.matrix);
+      sortes.enfants.anim.setXYZW(i, s.tete, s.marche, s.phase * kEch, s.tourne);
+      if (jourActif) ombre(s.x, y, s.z, 0.05, s.cap, 1);
+    });
+    if (etat.enfants.length) {
+      meshes.enfants.instanceMatrix.needsUpdate = true;
+      sortes.enfants.anim.needsUpdate = true;
+    }
+
+    // ---- papillons dans les champs fleuris et jardins (le jour seulement) ----
+    etat.papillons.forEach((pa, i) => {
+      const t = temps * 0.9 + pa.phase;
+      const lx = pa.x + Math.sin(t) * pa.r;
+      const lz = pa.z + Math.sin(t * 2) * pa.r * 0.55;
+      const vx = Math.cos(t) * pa.r;
+      const vz = 2 * Math.cos(t * 2) * pa.r * 0.55;
+      const y = yTerrain(lx, lz) + 0.32 + 0.12 * Math.sin(t * 2.7 + i);
+      const bat = 0.45 + 0.55 * Math.abs(Math.sin(temps * 13 + pa.phase));
+      dummy.position.set(lx * E, y, lz * E);
+      dummy.rotation.set(0.15 * Math.sin(t * 3), Math.atan2(vx, vz), 0, 'YXZ');
+      dummy.scale.set(jourActif ? bat : 0.0001, jourActif ? 1 : 0.0001, jourActif ? 1 : 0.0001);
+      dummy.updateMatrix();
+      meshes.papillons.setMatrixAt(i, dummy.matrix);
+    });
+    if (etat.papillons.length) meshes.papillons.instanceMatrix.needsUpdate = true;
+
+    // ---- petits oiseaux / pigeons vifs sur la place : trottinent, picorent et volettent en petits arcs ----
+    etat.oiseaux.forEach((oi, i) => {
+      const cycle = 5.5 + (i % 3) * 1.4;
+      const t = temps + oi.phase;
+      const k = Math.floor(t / cycle);
+      const u = (t - k * cycle) / cycle;
+      const pt = (m) => {
+        const a = hacher(oi.x + m * 2.1, oi.z - m * 1.7, 171) * Math.PI * 2;
+        const r = 0.045 + 0.045 * hacher(oi.z + m, oi.x, 172);
+        return [oi.x + Math.cos(a) * r, oi.z + Math.sin(a) * r];
+      };
+      const [x0, z0] = pt(k);
+      const [x1, z1] = pt(k + 1);
+      const vole = (k + i) % 3 === 0; // un déplacement sur trois est un petit vol rasant
+      let lx = x1;
+      let lz = z1;
+      let hop = 0;
+      let picore = 0;
+      let cap = Math.atan2(x1 - x0, z1 - z0);
+      if (u < 0.32) {
+        const s = lisse(u / 0.32);
+        lx = x0 + (x1 - x0) * s;
+        lz = z0 + (z1 - z0) * s;
+        hop = vole
+          ? Math.sin(Math.PI * (u / 0.32)) * 0.19
+          : Math.abs(Math.sin(u * 38)) * 0.028;
+      } else {
+        cap += Math.sin(t * 0.8 + i) * 0.7;
+        picore = Math.max(0, Math.sin(t * 2.6 + i)) > 0.52 ? 0.5 * Math.abs(Math.sin(t * 15)) : 0;
+      }
+      const ySolO = yTerrain(lx, lz) + 0.002;
+      dummy.position.set(lx * E, ySolO + hop, lz * E);
+      dummy.rotation.set(vole && u < 0.32 ? -0.18 : picore, cap, 0, 'YXZ');
+      dummy.scale.setScalar(jourActif ? 1 : 0.0001);
+      dummy.updateMatrix();
+      meshes.oiseaux.setMatrixAt(i, dummy.matrix);
+      if (jourActif) ombre(lx * E, ySolO, lz * E, Math.max(0.014, 0.026 - hop * 0.04), cap, 1.3);
+    });
+    if (etat.oiseaux.length) meshes.oiseaux.instanceMatrix.needsUpdate = true;
+
     meshes.ombres.count = nOmbres;
     meshes.ombres.instanceMatrix.needsUpdate = true;
 

@@ -10,11 +10,11 @@ import * as THREE from 'three';
 import { NOEUDS_VISUEL } from './decors.js';
 
 const HAUTEUR = { ville: 2.6, village: 2.0, hameau: 1.7 }; // au-dessus du sol, en u du monde (au ras des toits)
-const DISTANCE_MAX = 300;
+const DISTANCE_MAX = 420;
 /** Au-delà de ce multiple de la distance caméra → cible, un lieu est « au loin » : son nom s'efface. */
-const PORTEE = 2.4;
+const PORTEE = 2.6;
 
-export function creerEtiquettes(canvas) {
+export function creerEtiquettes(canvas, { onClic = null } = {}) {
   const calque = document.createElement('div');
   calque.className = 'toponymes';
   calque.setAttribute('aria-hidden', 'true');
@@ -38,6 +38,14 @@ export function creerEtiquettes(canvas) {
         const el = document.createElement('div');
         el.className = 'toponyme';
         el.innerHTML = '<span class="toponyme-nom"></span><span class="toponyme-rang"><i class="toponyme-noeud"></i><span></span></span>';
+        if (onClic) {
+          el.classList.add('cliquable');
+          el.title = `S’approcher de ${l.nom}`;
+          el.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            onClic(l.nom);
+          });
+        }
         calque.append(el);
         e = { el, point: new THREE.Vector3(), visible: false, cache: false, rang: '' };
         etiquettes.set(l.nom, e);
@@ -63,13 +71,14 @@ export function creerEtiquettes(canvas) {
   /** Le relief cache-t-il le point `p` vu de `cam` ? (on suit le rayon et on compare à la hauteur du sol) */
   function cachePar(cam, p) {
     if (!yTerrain) return false;
+    const demi = 18 * E + 2;
     const N = 16;
     for (let k = 1; k < N; k++) {
       const t = (k / N) * 0.93;
       const x = cam.x + (p.x - cam.x) * t;
       const y = cam.y + (p.y - cam.y) * t;
       const z = cam.z + (p.z - cam.z) * t;
-      if (Math.abs(x) > 62 || Math.abs(z) > 62) continue;
+      if (Math.abs(x) > demi || Math.abs(z) > demi) continue;
       if (yTerrain(x / E, z / E) > y + 0.2) return true;
     }
     return false;

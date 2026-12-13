@@ -146,11 +146,22 @@ function cylindreEn(r0, r1, h, seg, x, y, z, hex, varie = 0) {
 const Y_QUAI = 0.46;
 export const Y_PONTON = 0.3;
 
-/** Digue : blocs de pierre, parapet côté large, musoir rond, feu vert, bittes, lampadaire et enrochements. */
-function digue(p, R, E, pieces, feux) {
+/** Digue : blocs de pierre, marches d'accès côté terre (dégagées de la place), parapet côté large, musoir rond, feu vert, bittes, lampadaire et enrochements ancrés jusqu'au fond. */
+function digue(p, R, E, yTerrain, pieces, feux, places = []) {
   const L = p.digue.longueur * E;
-  const d0 = -0.3 * E;
   const larg = 0.95;
+  let d0 = -0.24 * E;
+  for (const pl of places ?? []) {
+    const dxPl = pl.x * E - R.ox;
+    const dzPl = pl.z * E - R.oz;
+    const dPl = dxPl * R.ux + dzPl * R.uz;
+    const cPl = dxPl * R.nx + dzPl * R.nz;
+    if (Math.abs(cPl) < pl.r * E * 1.28 + larg * 0.65) {
+      // Laisse la place pavée et ses étals entièrement dégagés : la digue et ses marches démarrent devant la bordure
+      d0 = Math.max(d0, dPl + pl.r * E * 1.24 + 0.5);
+    }
+  }
+  d0 = Math.min(d0, L - 1.2);
   const fond = -1.7;
   const H = Y_QUAI - fond;
   const pas = 0.56;
@@ -161,6 +172,27 @@ function digue(p, R, E, pieces, feux) {
     pieces.push(boiteAxe(R, l - 0.012, larg, H + jit, d + l / 2, 0, fond + (H + jit) / 2, PIERRES[k % PIERRES.length], 0.04, k));
     // dallage du dessus, un peu plus clair
     pieces.push(boiteAxe(R, l - 0.03, larg - 0.04, 0.03, d + l / 2, 0, Y_QUAI + jit + 0.005, DALLE, 0.05, k + 50));
+  }
+  // marches d'accès en pierre côté terre (d < d0), côté dégagé du parapet, ancrées jusqu'au fond
+  const cEsc = p.cote * 0.08;
+  const largEsc = larg - 0.18;
+  const profMarche = 0.115;
+  const hautMarche = 0.095;
+  for (let s = 0; s < 4; s++) {
+    const dM = d0 - (s + 0.5) * profMarche;
+    const yHaut = Y_QUAI - (s + 1) * hautMarche;
+    const [sx, sz] = R.at(dM, cEsc);
+    const ySolM = yTerrain ? yTerrain(sx / E, sz / E) : 0;
+    if (s > 0 && yHaut < ySolM - 0.035) break;
+    const hBloc = Math.max(0.12, yHaut - (fond + 0.4));
+    pieces.push(boiteAxe(R, profMarche + 0.015, largEsc, hBloc, dM, cEsc, (fond + 0.4) + hBloc / 2, PIERRES[(s + 1) % PIERRES.length], 0.04, 80 + s));
+    pieces.push(boiteAxe(R, profMarche + 0.01, largEsc + 0.02, 0.024, dM, cEsc, yHaut + 0.004, DALLE, 0.04, 90 + s));
+    // limon bas en gradins dans le prolongement du parapet sur les deux premières marches
+    if (s < 2) {
+      const yLimonHaut = yHaut + (s === 0 ? 0.23 : 0.19);
+      const hLimon = Math.max(0.14, yLimonHaut - (fond + 0.4));
+      pieces.push(boiteAxe(R, profMarche + 0.015, 0.16, hLimon, dM, -p.cote * (larg / 2 - 0.08), (fond + 0.4) + hLimon / 2, PIERRES[2], 0.04, 95 + s));
+    }
   }
   // musoir rond et feu de port (tour blanche à bande verte, lanterne verte)
   const [mx, mz] = R.at(L, 0);
@@ -190,39 +222,74 @@ function digue(p, R, E, pieces, feux) {
     pieces.push(piece(new THREE.ConeGeometry(0.075, 0.06, 6).translate(x, Y_QUAI + 1.02, z), FER));
     feux.push(piece(new THREE.CylinderGeometry(0.05, 0.04, 0.08, 6).translate(x, Y_QUAI + 0.95, z), 0xffd27a));
   }
-  // enrochements côté large et autour du musoir
+  // enrochements côté large et autour du musoir : talus sur deux rangs, chaque bloc ancré jusqu'au fond marin (−1,7 u)
   const ce = -p.cote * (larg / 2 + 0.22);
+  const ceBas = -p.cote * (larg / 2 + 0.46);
   let r = 0;
   for (let d = 0.2; d < L + 0.2; d += 0.3, r++) {
+    const taille = 0.17 + 0.13 * hacher(d, R.ox, 3);
     const [x, z] = R.at(d, ce + (hacher(d, 2, r) - 0.5) * 0.14);
-    pieces.push(rocher(x, z, r, 0.17 + 0.13 * hacher(x, z, 3)));
+    pieces.push(rocher(x, z, r, taille, -0.06 + taille * 0.32, fond));
+    if (r % 2 === 0) {
+      const [xb, zb] = R.at(d + 0.12, ceBas + (hacher(d, 5, r) - 0.5) * 0.16);
+      pieces.push(rocher(xb, zb, r + 40, taille * 1.08, -0.32 + taille * 0.18, fond));
+    }
   }
   for (let a = -0.6; a <= 1.6; a += 0.4, r++) {
     const ang = a * p.cote * -1;
     const cx = Math.sin(ang) * 0.78;
     const [x, z] = R.at(L + Math.cos(ang) * 0.75, -p.cote * Math.abs(cx));
-    pieces.push(rocher(x, z, r, 0.2 + 0.1 * hacher(x, z, 4)));
+    const taille = 0.2 + 0.1 * hacher(x, z, 4);
+    pieces.push(rocher(x, z, r, taille, -0.06 + taille * 0.32, fond));
+    const [xb, zb] = R.at(L + Math.cos(ang) * 0.98, -p.cote * Math.abs(Math.sin(ang) * 1.02));
+    pieces.push(rocher(xb, zb, r + 60, taille * 1.05, -0.34 + taille * 0.15, fond));
   }
 }
 
-function rocher(x, z, k, taille) {
-  const g = new THREE.IcosahedronGeometry(taille, 0);
-  g.scale(1.25, 0.8, 1);
-  g.rotateY(hacher(x, z, k) * 6.28);
-  g.rotateX((hacher(z, x, k) - 0.5) * 0.6);
-  g.translate(x, -0.12 + taille * 0.3, z);
-  return piece(g, PIERRES[k % PIERRES.length], 0.08, k);
+/** Bloc d'enrochement : chapeau facetté à la ligne d'eau + socle rocheux évasé ancré dans le fond marin (jamais flottant). */
+function rocher(x, z, k, taille, yCouronne = -0.06 + taille * 0.32, fond = -1.7) {
+  const rotY = hacher(x, z, k) * 6.28;
+  const hSocle = Math.max(0.35, yCouronne - fond);
+  const socle = new THREE.CylinderGeometry(taille * 0.92, taille * 1.55, hSocle, 6);
+  socle.rotateY(rotY + 0.4);
+  socle.translate(x, fond + hSocle / 2, z);
+
+  const chapeau = new THREE.IcosahedronGeometry(taille, 0);
+  chapeau.scale(1.22, 0.78, 1);
+  chapeau.rotateY(rotY);
+  chapeau.rotateX((hacher(z, x, k) - 0.5) * 0.45);
+  chapeau.translate(x, yCouronne, z);
+
+  return mergeGeometries([
+    piece(socle, PIERRES[(k + 1) % PIERRES.length], 0.07, k + 17),
+    piece(chapeau, PIERRES[k % PIERRES.length], 0.08, k),
+  ]);
 }
 
-/** Ponton : platelage de planches sur deux longerons et des pieux. */
-function ponton(p, R, E, pieces) {
+/** Ponton : platelage de planches exactes de d0 à d1, marches d'accès côté rivage, longerons et pieux. */
+function ponton(p, R, E, yTerrain, pieces) {
   const d0 = p.ponton.debut * E;
   const d1 = p.ponton.fin * E;
   const c = p.ponton.decalage * E;
   const larg = 0.52;
-  let k = 0;
-  for (let d = d0; d < d1; d += 0.125, k++) {
-    pieces.push(boiteAxe(R, 0.11, larg, 0.03, d + 0.055, c, Y_PONTON, BOIS[k % BOIS.length], 0.03, k));
+  const nbPlanches = Math.max(2, Math.round((d1 - d0) / 0.125));
+  const pasPlanche = (d1 - d0) / nbPlanches;
+  for (let k = 0; k < nbPlanches; k++) {
+    const dc = d0 + (k + 0.5) * pasPlanche;
+    pieces.push(boiteAxe(R, Math.max(0.06, pasPlanche - 0.015), larg, 0.03, dc, c, Y_PONTON, BOIS[k % BOIS.length], 0.03, k));
+  }
+  // marches d'accès en bois côté rivage (d < d0) jusqu'au sol, jamais dans le vide
+  const profM = 0.115;
+  const hautM = 0.09;
+  for (let s = 0; s < 3; s++) {
+    const dM = d0 - (s + 0.5) * profM;
+    const yHaut = Y_PONTON - (s + 1) * hautM;
+    const [sx, sz] = R.at(dM, c);
+    const ySolM = yTerrain ? yTerrain(sx / E, sz / E) : 0;
+    if (s > 0 && yHaut < ySolM - 0.035) break;
+    pieces.push(boiteAxe(R, profM - 0.008, larg, 0.03, dM, c, yHaut, BOIS[(s + 2) % BOIS.length], 0.03, 120 + s));
+    const hSupport = Math.max(0.12, yHaut - 0.015 - (-1.2));
+    pieces.push(boiteAxe(R, profM * 0.88, larg - 0.04, hSupport, dM, c, -1.2 + hSupport / 2, BOIS_SOMBRE, 0.02, 130 + s));
   }
   for (const s of [-1, 1]) pieces.push(boiteAxe(R, d1 - d0, 0.06, 0.07, (d0 + d1) / 2, c + s * (larg / 2 - 0.06), Y_PONTON - 0.05, BOIS_SOMBRE));
   // pieux du fond jusqu'au-dessus du tablier (ils le tiennent), le long des deux bords
@@ -243,14 +310,17 @@ function abords(village, p, R, E, yTerrain, pieces) {
   // (le puits ou la fontaine de la place sont posés par cultures.js, D-068 : l'ancien puits faisait doublon)
   // près de la racine de la digue, côté ponton
   const L = (lx, lz) => yTerrain(lx / E, lz / E);
+  const place = village?.places?.[0] ?? null;
   const objets = [
     ['caisse', -0.35, p.cote * 0.95], ['caisse', -0.48, p.cote * 1.02], ['caisse', -0.4, p.cote * 0.98, 0.17],
     ['tonneau', -0.62, p.cote * 0.85], ['tonneau', -0.7, p.cote * 1.0],
-    ['casier', -0.45, -p.cote * 0.95], ['casier', -0.62, -p.cote * 1.0],
-    ['filet', -0.95, -p.cote * 1.15],
+    ['casier', -0.22, -p.cote * 0.95], ['casier', -0.38, -p.cote * 1.05],
+    ['filet', -0.28, -p.cote * 1.25],
   ];
   for (const [type, d, c, dy = 0] of objets) {
     const [x, z] = R.at(d * E * 0.5, c * E * 0.25);
+    // Ne déborde jamais sur la place du marché ni sous un étal (D-078)
+    if (place && Math.hypot(x / E - place.x, z / E - place.z) < place.r + 0.16) continue;
     const y = Math.max(L(x, z), 0.02) + dy;
     const rot = R.angle + (hacher(x, z, 7) - 0.5) * 0.8;
     if (type === 'caisse') pieces.push(piece(new THREE.BoxGeometry(0.2, 0.15, 0.2).rotateY(rot).translate(x, y + 0.075, z), BOIS[2], 0.05));
@@ -295,6 +365,12 @@ export function creerSystemePort() {
   const coques = new THREE.InstancedMesh(geometrieBarque(true), matBarque, cap);
   coques.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
   const interieurs = new THREE.InstancedMesh(geometrieBarque(false), matBarque, cap);
+  // Clapotis doux autour de chaque barque amarrée (anneaux d'écume respirant avec la houle, D-077)
+  const geoClapot = new THREE.RingGeometry(0.19, 0.25, 14).rotateX(-Math.PI / 2);
+  const matClapot = new THREE.MeshBasicMaterial({ color: 0xf4fcff, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+  const clapots = new THREE.InstancedMesh(geoClapot, matClapot, cap);
+  clapots.renderOrder = 3;
+  clapots.userData.detail = 'clapot-barques';
   for (const m of [coques, interieurs]) {
     m.count = 0;
     m.castShadow = true;
@@ -302,6 +378,9 @@ export function creerSystemePort() {
     m.frustumCulled = false;
     groupe.add(m);
   }
+  clapots.count = 0;
+  clapots.frustumCulled = false;
+  groupe.add(clapots);
   let barques = [];
   let derniereAmplitude = 0.1;
   const dummy = new THREE.Object3D();
@@ -324,8 +403,8 @@ export function creerSystemePort() {
     const lumieres = [];
     for (const [i, p] of village.ports.entries()) {
       const R = repere(p, E);
-      if (p.digue) digue(p, R, E, pieces, lumieres);
-      ponton(p, R, E, pieces);
+      if (p.digue) digue(p, R, E, yTerrain, pieces, lumieres, village.places);
+      ponton(p, R, E, yTerrain, pieces);
       if (i === 0) abords(village, p, R, E, yTerrain, pieces);
     }
     if (pieces.length) {
@@ -345,6 +424,7 @@ export function creerSystemePort() {
     }));
     coques.count = barques.length;
     interieurs.count = barques.length;
+    clapots.count = barques.length;
     barques.forEach((b, i) => coques.setColorAt(i, c.setHex(b.couleur)));
     coques.instanceColor.needsUpdate = true;
     animer(0, derniereAmplitude);
@@ -364,10 +444,19 @@ export function creerSystemePort() {
       dummy.updateMatrix();
       coques.setMatrixAt(i, dummy.matrix);
       interieurs.setMatrixAt(i, dummy.matrix);
+      // Clapotis doux qui s'élargit autour de la coque au rythme de la houle
+      const onde = ((temps * 0.45 + b.phase) % 1 + 1) % 1;
+      const sc = 0.85 + onde * 0.55;
+      dummy.position.set(b.x, y + 0.04, b.z);
+      dummy.rotation.set(0, b.cap, 0);
+      dummy.scale.set(sc * 0.85, 1, sc * 1.9);
+      dummy.updateMatrix();
+      clapots.setMatrixAt(i, dummy.matrix);
     }
     if (barques.length) {
       coques.instanceMatrix.needsUpdate = true;
       interieurs.instanceMatrix.needsUpdate = true;
+      clapots.instanceMatrix.needsUpdate = true;
     }
   }
 

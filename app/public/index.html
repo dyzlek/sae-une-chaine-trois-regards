@@ -86,6 +86,7 @@
         <h3 id="titre-perf" class="admin-label">Rendu (pour optimiser)</h3>
         <div class="admin-ligne">
           <label><input type="checkbox" id="admin-ombres" checked> Ombres</label>
+          <label><input type="checkbox" id="admin-bloom" checked> Bloom</label>
           <select id="admin-ratio" class="admin-select" aria-label="Résolution de rendu">
             <option value="2">Résolution ×2</option>
             <option value="1.5">Résolution ×1,5</option>
@@ -135,6 +136,34 @@
       <ol class="journal donnee" id="journal" aria-live="polite"></ol>
     </details>
   </main>
+
+  <!-- O3 · Navigation caméra discrète (D-074) : vue globale, lieux & volcan, zoom, orbite douce et rappel commandes. -->
+  <nav class="nav-camera" id="nav-camera" aria-label="Navigation de la caméra" hidden>
+    <button type="button" class="cam-btn" id="cam-reset" title="Vue d’ensemble (R)" aria-label="Vue d’ensemble">
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/></svg>
+    </button>
+    <button type="button" class="cam-btn cam-lieu" id="cam-lieu" title="Explorer les lieux et le volcan (V)" aria-label="Explorer le lieu suivant">
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 17s5.5-4.7 5.5-9a5.5 5.5 0 1 0-11 0c0 4.3 5.5 9 5.5 9Z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="1.8" fill="currentColor"/></svg>
+      <span class="cam-lieu-nom" id="cam-lieu-nom">Explorer</span>
+    </button>
+    <span class="cam-sep" aria-hidden="true"></span>
+    <button type="button" class="cam-btn" id="cam-plus" title="Zoomer (+)" aria-label="Zoomer">
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <button type="button" class="cam-btn" id="cam-moins" title="Dézoomer (−)" aria-label="Dézoomer">
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M4.5 10h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <button type="button" class="cam-btn" id="cam-orbite" aria-pressed="false" title="Rotation douce autour de l’archipel" aria-label="Activer ou couper la rotation douce">
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15.8 3.6v2.8H13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="cam-btn cam-son" id="cam-son" aria-pressed="false" title="Ambiance sonore (M · muet par défaut)" aria-label="Activer ou couper l’ambiance sonore">
+      <svg class="icone-son-off" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M4 8v4h3l4 3.5v-11L7 8H4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 8l3.5 4M17.5 8L14 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg class="icone-son-on" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M4 8v4h3l4 3.5v-11L7 8H4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 7.5a3.8 3.8 0 0 1 0 5M16.2 5.3a6.8 6.8 0 0 1 0 9.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <span class="cam-aide" tabindex="0" role="note" aria-label="Raccourcis caméra">?
+      <span class="cam-bulle donnee">Glisser : tourner · Clic droit / Maj : déplacer · Molette : zoomer vers le curseur · Double-clic ou nom de lieu : s’approcher · ZQSD / Flèches (+ Maj) : voler · A / E : pivoter · R : vue globale · V : lieu suivant · M : ambiance sonore</span>
+    </span>
+  </nav>
 
   <!-- P2 · Écran d'écriture (bible §8.1 et §8.2, charte §1 et §4.1). En bas, par-dessus la future scène 3D (O1). -->
   <div class="bas-ecran">

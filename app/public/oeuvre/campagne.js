@@ -26,24 +26,35 @@ import { ordreDeChaine } from './sculpture.js';
 
 export const CULTURES = ['ble', 'lavande', 'tournesol', 'pre', 'foin', 'labour'];
 export const ESPECES_ANIMAUX = ['mouton', 'vache', 'cheval'];
-export const PLAFONDS_CAMPAGNE = { champs: 18, troupeaux: 3, passants: 36, jardins: 96, bancs: 2, groupes: 8, rondes: 3, linges: 10 };
+export const PLAFONDS_CAMPAGNE = {
+  champs: 18, troupeaux: 3, passants: 36, jardins: 96, bancs: 2, groupes: 8, rondes: 4, linges: 12,
+  charrettes: 6, papillons: 32, oiseaux: 12, lanternesRue: 8, bancsPlace: 4,
+};
 export const SEUILS_CAMPAGNE = { troupeau: 30, parTroupeau: 90, dauphins: 25, secondBanc: 120, baleine: 40 };
 
 /**
  * Emprise au sol (rayon, u logiques) de ce qui ne doit pas se chevaucher : maison (× l'échelle du modèle),
- * chapelle, moulin, phare, tronc et houppier d'un arbre (× son échelle), mobilier de la place, habitant, bêtes
- * (demi-longueur du corps).
+ * chapelle, mairie, moulin, phare, tronc et houppier d'un arbre (× son échelle), mobilier de la place,
+ * habitant, bêtes (demi-longueur du corps).
  */
 export const RAYONS = {
-  maison: 0.17, chapelle: 0.3, moulin: 0.26, phare: 0.3, tronc: 0.05, houppier: 0.2, rocher: 0.12,
-  fontaine: 0.1, puits: 0.08, etal: 0.1, habitant: 0.03, mouton: 0.034, vache: 0.062, cheval: 0.076, chien: 0.026, // bêtes à l'échelle des gens (D-070)
+  maison: 0.17, chapelle: 0.3, mairie: 0.3, moulin: 0.26, phare: 0.3, tronc: 0.05, houppier: 0.2, rocher: 0.12,
+  fontaine: 0.1, puits: 0.08, etal: 0.1, habitant: 0.03, charrette: 0.055, mouton: 0.034, vache: 0.062, cheval: 0.076, chien: 0.026, // bêtes à l'échelle des gens (D-070)
 };
-/** Facteur d'emprise de chaque modèle de maison (maisons.js : pêcheur, à étage, longère, à auvent). */
-const EMPRISE_MODELE = [1, 1.05, 1.3, 1.15];
+/** Facteur d'emprise de chaque modèle de maison (maisons.js : pêcheur, étage, longère, croupe, colombage, boutique, manoir). */
+const EMPRISE_MODELE = [1, 1.05, 1.32, 1.15, 1.08, 1.12, 1.24];
 export const rayonMaison = (m) => RAYONS.maison * (m.echelle ?? 1) * (EMPRISE_MODELE[m.modele] ?? 1);
 
-/** Largeur, profondeur et avancée devant la façade (auvent) de chaque modèle de maison, en u du monde (maisons.js). */
-const DIMS_MODELE = [[1.05, 0.72, 0], [1.0, 0.8, 0], [1.7, 0.68, 0], [1.04, 0.9, 0.29]];
+/** Largeur, profondeur et avancée devant la façade (perron / auvent) de chaque modèle de maison, en u du monde (maisons.js). */
+const DIMS_MODELE = [
+  [1.05, 0.72, 0.14], // 0 pecheur
+  [1.00, 0.80, 0.14], // 1 etage
+  [1.88, 0.68, 0.14], // 2 longere (centrée avec appentis)
+  [1.04, 0.90, 0.29], // 3 croupe (auvent)
+  [1.02, 0.86, 0.16], // 4 colombage (encorbellement)
+  [1.10, 0.82, 0.26], // 5 boutique (auvent rayé)
+  [1.24, 0.92, 0.18], // 6 manoir (tourelle)
+];
 const MONDE = 3.4; // u du monde par u logique (ECHELLE_MONDE)
 
 /** Point (x, z) dans le repère de la maison m : u le long de la façade, v vers l'avant. */
@@ -89,25 +100,85 @@ export function traverseMaison(m, a, b, marge = 0) {
 export function filtrerDecors(decors, village, campagne) {
   if (!village) return { arbres: decors.arbres, rochers: decors.rochers, phares: decors.phares, balises: decors.balises };
   const batis = [
-    ...village.maisons.map((m) => ({ x: m.x, z: m.z, r: 0.34 * (m.modele === 2 ? 1.35 : 1) })),
-    ...(village.chapelle ? [{ x: village.chapelle.x, z: village.chapelle.z, r: 0.5 }] : []),
-    ...(village.moulin ? [{ x: village.moulin.x, z: village.moulin.z, r: 0.42 }] : []),
+    ...village.maisons.map((m) => ({ x: m.x, z: m.z, r: Math.max(rayonMaison(m), 0.34 * (m.modele === 2 ? 1.35 : 1)) })),
+    ...(village.chapelle ? [{ x: village.chapelle.x, z: village.chapelle.z, r: Math.max(RAYONS.chapelle, 0.5) }] : []),
+    ...(village.mairie ? [{ x: village.mairie.x, z: village.mairie.z, r: Math.max(RAYONS.mairie, 0.48) }] : []),
+    ...(village.moulin ? [{ x: village.moulin.x, z: village.moulin.z, r: Math.max(RAYONS.moulin, 0.42) }] : []),
     ...village.places.map((p) => ({ x: p.x, z: p.z, r: p.r + 0.08 })),
   ];
   const surBati = (x, z, marge) => batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + marge);
   const surChemin = (x, z, marge) => village.chemins.some((c) => distanceSegment(x, z, ...c.a, ...c.b) < c.largeur * 0.8 + marge);
+  const surPont = (x, z, marge) => (village.ponts ?? []).some((p) => distanceSegment(x, z, ...p.a, ...p.b) < 0.2 + marge);
   const obstacles = obstaclesPort(village);
   const surPort = (x, z, marge = 0) => obstacles.some((o) => distanceSegment(x, z, ...o.a, ...o.b) < 0.3 + marge);
   const contrePhare = (x, z, r) => decors.phares.some((p) => Math.hypot(x - p.x, z - p.z) < RAYONS.phare + r);
   const champs = campagne?.champs ?? [];
   const dansUnChamp = (x, z, marge) => champs.some((c) => distanceChamp(c, x, z) <= marge);
+  const rondes = campagne?.vie?.rondes ?? [];
+  const dansUneRonde = (x, z, marge) => rondes.some((rd) => Math.hypot(rd.x - x, rd.z - z) < rd.r + marge);
+  const arbres = decors.arbres.filter((a) => {
+    const houp = RAYONS.houppier * (a.echelle ?? 1);
+    return !surBati(a.x, a.z, Math.max(0.08, houp * 0.65))
+      && !surChemin(a.x, a.z, 0.06)
+      && !surPont(a.x, a.z, RAYONS.tronc + 0.04)
+      && !surPort(a.x, a.z, 0.1)
+      && !surUneRue(campagne, a.x, a.z, RAYONS.tronc + 0.05)
+      && !dansUnChamp(a.x, a.z, 0.12)
+      && !dansUneRonde(a.x, a.z, RAYONS.tronc + 0.06)
+      && !contrePhare(a.x, a.z, houp + 0.02);
+  });
+  const rochers = decors.rochers.filter((r) => !surBati(r.x, r.z, 0.15)
+    && !surChemin(r.x, r.z, 0.05)
+    && !surPont(r.x, r.z, 0.05)
+    && !surPort(r.x, r.z)
+    && !surUneRue(campagne, r.x, r.z, 0.09)
+    && !dansUnChamp(r.x, r.z, 0.08)
+    && !contrePhare(r.x, r.z, 0.1)
+    && !arbres.some((a) => Math.hypot(a.x - r.x, a.z - r.z) < 0.14 * (r.echelle ?? 1) + RAYONS.tronc));
+
+  // Dégage chaque balise qui tomberait dans un phare, une maison, un édifice, un arbre, un rocher, un pont,
+  // un champ ou une rue : elle est glissée déterministement au point libre le plus proche (D-075).
+  const balises = [];
+  const baliseLibre = (x, z) => {
+    if (contrePhare(x, z, 0.18)) return false;
+    if (village.maisons.some((m) => traverseMaison(m, [x, z], [x, z], 0.12))) return false;
+    if (surBati(x, z, 0.12)) return false;
+    if (surPont(x, z, 0.1)) return false;
+    if (surPort(x, z, 0.08)) return false;
+    if (surUneRue(campagne, x, z, 0.11)) return false;
+    if (dansUnChamp(x, z, 0.07)) return false;
+    if (dansUneRonde(x, z, 0.08)) return false;
+    if (arbres.some((a) => Math.hypot(a.x - x, a.z - z) < 0.22)) return false;
+    if (rochers.some((r) => Math.hypot(r.x - x, r.z - z) < 0.16 * (r.echelle ?? 1) + 0.08)) return false;
+    if (balises.some((o) => Math.hypot(o.x - x, o.z - z) < 0.18)) return false;
+    return true;
+  };
+  for (const b of decors.balises ?? []) {
+    if (baliseLibre(b.x, b.z)) {
+      balises.push(b);
+      continue;
+    }
+    let place = null;
+    for (const ray of [0.24, 0.38, 0.54, 0.74, 0.98, 1.28, 1.65, 2.1]) {
+      for (let k = 0; k < 16; k++) {
+        const a = (b.phase ?? 0) + (k / 16) * Math.PI * 2;
+        const nx = b.x + Math.cos(a) * ray;
+        const nz = b.z + Math.sin(a) * ray;
+        if (Math.hypot(nx, nz) > 16.8) continue;
+        if (baliseLibre(nx, nz)) {
+          place = { ...b, x: nx, z: nz };
+          break;
+        }
+      }
+      if (place) break;
+    }
+    balises.push(place ?? b);
+  }
   return {
-    arbres: decors.arbres.filter((a) => !surBati(a.x, a.z, 0.06) && !surChemin(a.x, a.z, 0.05) && !surPort(a.x, a.z, 0.1)
-      && !dansUnChamp(a.x, a.z, 0.12) && !contrePhare(a.x, a.z, RAYONS.houppier * (a.echelle ?? 1))),
-    rochers: decors.rochers.filter((r) => !surBati(r.x, r.z, 0.15) && !surChemin(r.x, r.z, 0.05) && !surPort(r.x, r.z)
-      && !dansUnChamp(r.x, r.z, 0.08) && !contrePhare(r.x, r.z, 0.1)),
+    arbres,
+    rochers,
     phares: decors.phares,
-    balises: decors.balises,
+    balises,
   };
 }
 
@@ -122,6 +193,7 @@ export function filtreVegetation(village, campagne) {
   const batis = [
     ...village.maisons.map((m) => ({ x: m.x, z: m.z, r: 0.34 * (m.modele === 2 ? 1.35 : 1) })),
     ...(village.chapelle ? [{ x: village.chapelle.x, z: village.chapelle.z, r: 0.5 }] : []),
+    ...(village.mairie ? [{ x: village.mairie.x, z: village.mairie.z, r: 0.48 }] : []),
     ...(village.moulin ? [{ x: village.moulin.x, z: village.moulin.z, r: 0.42 }] : []),
     ...village.places.map((p) => ({ x: p.x, z: p.z, r: p.r + 0.08 })),
   ];
@@ -360,16 +432,14 @@ function coinsMaison(m, marge) {
 }
 
 /**
- * Rues et habitants (D-070). Un graphe « à vue » relie les seuils, les coins des maisons, le tour de la place
- * et des obstacles, les bouts de chemin (port, têtes de pont) : un lien ne traverse ni maison (rectangle de son
- * plan au sol), ni champ, ni obstacle (`genants` : fontaine, étals, puits, clients, troncs, rochers).
- * - Les rues : de chaque porte, le plus court chemin jusqu'à la place, au port ou à une tête de pont la plus
- *   proche (un arbre de chemins partagés, comme de vraies rues), plus les liaisons d'origine du village (place
- *   → port, tête de pont → maison). Elles sont arrondies aux coudes et tracées en terre battue (rues.js).
- * - Les habitants : chacun sort par sa porte et va, par les rues seulement, jusqu'à un but (place, port, tête
- *   de pont, porte d'un voisin) tiré par un hachage, puis revient : un aller-retour sans fin (faune.js).
+ * Rues, habitants et charrettes (D-070+). Un graphe « à vue » relie les seuils, les coins des maisons, le tour
+ * de la place et des obstacles, les édifices, le port et les têtes de pont : chaque lien reste sur terre sèche
+ * sans falaise et ne traverse ni maison, ni champ, ni obstacle.
+ * - Les rues sont dédupliquées en chaînes maximales sans superposition (zéro z-fighting), classées en rues
+ *   pavées (artères de la ville) et chemins de terre (ruelles, hameaux, sentiers).
+ * - Les habitants et les charrettes circulent uniquement sur ce réseau de rues.
  */
-function vieDesRues(village, genants, place, champs) {
+function vieDesRues(etat, village, genants, place, champs) {
   const M = MARGE_PASSANT;
   const M2 = M + 0.012;
   const { noeuds, cle } = grapheChemins(village.chemins);
@@ -380,28 +450,75 @@ function vieDesRues(village, genants, place, champs) {
   const etapes = village.maisons.map((m) => ({ p: seuil(m), maison: m, but: true }));
   const etapeDuNoeud = new Map();
   for (const e of etapes) etapeDuNoeud.set(cle([e.maison.x, e.maison.z]), e);
-  const ajouter = (p, but = false) => {
+  const ajouter = (p, but = false, extra = {}) => {
     if (dansUneMaison(p) || dansUnObstacle(p)) return null;
-    const e = { p, but };
+    if (echantillonner(etat, p[0], p[1]).h < 0.06) return null;
+    const e = { p, but, ...extra };
     etapes.push(e);
     return e;
   };
-  for (const n of noeuds.values()) {
-    if (maisonEn.has(cle([n.x, n.z]))) continue;
-    const e = ajouter(pousser([n.x, n.z], genants), true);
-    if (e) etapeDuNoeud.set(cle([n.x, n.z]), e);
+  // seuils des édifices (chapelle, mairie, moulin)
+  for (const [ed, rEd] of [[village.chapelle, RAYONS.chapelle + 0.08], [village.mairie, RAYONS.mairie + 0.08], [village.moulin, RAYONS.moulin + 0.08]]) {
+    if (!ed) continue;
+    const e = ajouter(pousser([ed.x + Math.sin(ed.rot) * rEd, ed.z + Math.cos(ed.rot) * rEd], genants), true, { edifice: true });
+    if (e) etapeDuNoeud.set(cle([ed.x, ed.z]), e);
   }
-  if (place) for (let k = 0; k < 8; k++) ajouter(pousser([place.x + Math.cos(k * 0.785 + 0.2) * 0.22, place.z + Math.sin(k * 0.785 + 0.2) * 0.22], genants), true);
+  for (const n of noeuds.values()) {
+    const k = cle([n.x, n.z]);
+    if (maisonEn.has(k) || etapeDuNoeud.has(k)) continue;
+    const e = ajouter(pousser([n.x, n.z], genants), true);
+    if (e) etapeDuNoeud.set(k, e);
+  }
+  // points relais sur les longs chemins d'origine (vers le moulin ou un pont) pour qu'ils deviennent de vraies rues
+  for (const c of village.chemins) {
+    const l = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]);
+    if (l > 1.25 && l < 3.4) {
+      const nbRelais = Math.ceil(l / 1.1);
+      for (let k = 1; k < nbRelais; k++) {
+        const px = c.a[0] + ((c.b[0] - c.a[0]) * k) / nbRelais;
+        const pz = c.a[1] + ((c.b[1] - c.a[1]) * k) / nbRelais;
+        ajouter(pousser([px, pz], genants), false);
+      }
+    }
+  }
+  if (place) for (let k = 0; k < 8; k++) ajouter(pousser([place.x + Math.cos(k * 0.785 + 0.2) * 0.22, place.z + Math.sin(k * 0.785 + 0.2) * 0.22], genants), true, { surPlace: true });
   for (const m of village.maisons) for (const c of coinsMaison(m, M2)) ajouter(c);
   const pres = (o) => village.maisons.some((m) => Math.hypot(m.x - o.x, m.z - o.z) < 1.4);
   for (const o of genants) {
     if (!pres(o)) continue;
-    for (let k = 0; k < 6; k++) ajouter([o.x + Math.cos(k * 1.047 + 0.5) * (o.r + M2) * 1.08, o.z + Math.sin(k * 1.047 + 0.5) * (o.r + M2) * 1.08]);
+    const nbPts = o.r >= 0.28 ? 8 : 6;
+    for (let k = 0; k < nbPts; k++) {
+      const a = (k / nbPts) * Math.PI * 2 + 0.4;
+      ajouter([o.x + Math.cos(a) * (o.r + M2) * 1.12, o.z + Math.sin(a) * (o.r + M2) * 1.12]);
+    }
   }
   etapes.forEach((e, i) => {
     e.i = i;
+    e.h = echantillonner(etat, e.p[0], e.p[1]).h;
     e.voisins = [];
   });
+  const profilSol = (a, b, ha, hb, d) => {
+    const n = Math.max(2, Math.ceil(d / 0.1));
+    let maxP = 0;
+    let bosse = 0;
+    const hMaxBout = Math.max(ha, hb);
+    const hMinBout = Math.min(ha, hb);
+    for (let k = 1; k < n; k++) {
+      const x = a[0] + ((b[0] - a[0]) * k) / n;
+      const z = a[1] + ((b[1] - a[1]) * k) / n;
+      const h = echantillonner(etat, x, z).h;
+      const p = pente(etat, x, z);
+      if (h < 0.05 || p > 0.72) return null;
+      if (p > maxP) maxP = p;
+      // pénalise les bosses inutiles (monter une colline pour redescendre juste derrière)
+      if (h > hMaxBout) bosse = Math.max(bosse, h - hMaxBout);
+      if (h < hMinBout) bosse = Math.max(bosse, hMinBout - h);
+    }
+    const dh = Math.abs(hb - ha);
+    // coût relief : privilégie fortement les courbes de niveau et évite les escalades
+    const w = d + 4.2 * dh + 6.5 * bosse + 1.6 * d * Math.max(0, maxP - 0.24);
+    return { d, w };
+  };
   for (let i = 0; i < etapes.length; i++) {
     for (let j = i + 1; j < etapes.length; j++) {
       const a = etapes[i].p;
@@ -411,13 +528,15 @@ function vieDesRues(village, genants, place, champs) {
       if (village.maisons.some((m) => traverseMaison(m, a, b, M))) continue;
       if (genants.some((o) => distanceSegment(o.x, o.z, ...a, ...b) < o.r + M)) continue;
       if (champs.some((c) => distanceChampSegment(c, a, b) < 0.03)) continue;
-      etapes[i].voisins.push([etapes[j], d]);
-      etapes[j].voisins.push([etapes[i], d]);
+      const prof = profilSol(a, b, etapes[i].h, etapes[j].h, d);
+      if (!prof) continue;
+      etapes[i].voisins.push([etapes[j], prof.d, prof.w]);
+      etapes[j].voisins.push([etapes[i], prof.d, prof.w]);
     }
   }
   const arete = (a, b) => (a.i < b.i ? `${a.i}|${b.i}` : `${b.i}|${a.i}`);
   /** Plus courts chemins (Dijkstra) depuis `sources`, par les liens permis ; arrêt à `vers` s'il est donné. */
-  const dijkstra = (sources, { vers = null, permis = null, limite = 4, cout = null } = {}) => {
+  const dijkstra = (sources, { vers = null, permis = null, limite = 8, cout = null } = {}) => {
     const dist = new Map(sources.map((s) => [s, 0]));
     const avant = new Map();
     const ouverts = new Set(sources);
@@ -429,9 +548,9 @@ function vieDesRues(village, genants, place, champs) {
         vers = ici;
         break;
       }
-      for (const [v, d] of ici.voisins) {
+      for (const [v, d, w] of ici.voisins) {
         if (permis && !permis.has(arete(ici, v))) continue;
-        const nd = dist.get(ici) + (cout ? cout(ici, v, d) : d);
+        const nd = dist.get(ici) + (cout ? cout(ici, v, d, w) : d);
         if (nd < (dist.get(v) ?? Infinity) && nd < limite) {
           dist.set(v, nd);
           avant.set(v, ici);
@@ -446,43 +565,160 @@ function vieDesRues(village, genants, place, champs) {
     while (avant.has(res[res.length - 1])) res.push(avant.get(res[res.length - 1]));
     return res;
   };
-  // ---- les rues ----
+  // ---- les rues (collecte d'arêtes uniques + fréquentation, en suivant le relief doux) ----
   const aretes = new Set();
-  const rues = [];
-  const tracer = (liste) => {
+  const usage = new Map();
+  const paires = new Map();
+  const enregistrer = (liste, poids = 1) => {
     if (liste.length < 2) return;
-    for (let k = 1; k < liste.length; k++) aretes.add(arete(liste[k - 1], liste[k]));
-    rues.push(arrondir(liste.map((e) => e.p)));
+    for (let k = 1; k < liste.length; k++) {
+      const u = liste[k - 1];
+      const v = liste[k];
+      const cleA = arete(u, v);
+      aretes.add(cleA);
+      usage.set(cleA, (usage.get(cleA) ?? 0) + poids);
+      if (!paires.has(cleA)) paires.set(cleA, [u, v]);
+    }
   };
-  // de chaque porte, la rue la plus courte vers un carrefour (place, port, tête de pont) ; un bout de rue déjà
-  // tracé coûte 2,5 fois moins : les rues se rejoignent au lieu de courir côte à côte (un arbre, comme un vrai
-  // village). Les maisons les plus proches d'un carrefour d'abord : leurs rues sont le tronc des suivantes.
   const carrefours = etapes.filter((e) => e.but && !e.maison);
   for (const c of carrefours) c.carrefour = true;
   if (carrefours.length) {
-    const proche = dijkstra(carrefours);
+    const proche = dijkstra(carrefours, { limite: 14, cout: (a, b, d, w) => w });
     const portes = etapes.filter((e) => e.maison && proche.dist.has(e)).sort((a, b) => proche.dist.get(a) - proche.dist.get(b));
-    const cout = (a, b, d) => (aretes.has(arete(a, b)) ? d * 0.4 : d);
+    const cout = (a, b, d, w) => (aretes.has(arete(a, b)) ? w * 0.42 : w);
     for (const e of portes) {
-      const r = dijkstra([e], { vers: true, cout, limite: 6 });
-      if (r.arrivee && r.arrivee !== true) tracer(remonter(r.arrivee, r.avant));
+      const r = dijkstra([e], { vers: true, cout, limite: 14 });
+      if (r.arrivee && r.arrivee !== true) enregistrer(remonter(r.arrivee, r.avant), 1);
     }
   }
   for (const c of village.chemins) {
     const A = etapeDuNoeud.get(cle(c.a));
     const B = etapeDuNoeud.get(cle(c.b));
     if (!A || !B || A === B || (A.maison && B.maison)) continue;
-    const r = dijkstra([A], { vers: B, limite: 6 });
-    if (r.dist.has(B)) tracer(remonter(B, r.avant));
+    const r = dijkstra([A], { vers: B, limite: 14, cout: (a, b, d, w) => (aretes.has(arete(a, b)) ? w * 0.5 : w) });
+    if (r.dist.has(B)) enregistrer(remonter(B, r.avant), 2);
   }
-  // ---- les habitants, par les rues seulement ----
+  // déduplication : extrait des chaînes maximales sans croisement (chaque arête tracée une seule fois → zéro z-fighting)
+  const estVille = village.lieux?.[0]?.rang === 'ville';
+  const estPave = (u, v, cleA) => {
+    if (!estVille || !place) return false;
+    const mx = (u.p[0] + v.p[0]) / 2;
+    const mz = (u.p[1] + v.p[1]) / 2;
+    if (Math.hypot(mx - place.x, mz - place.z) > 2.65) return false;
+    return (usage.get(cleA) ?? 0) >= 2 || u.surPlace || v.surPlace || u.edifice || v.edifice || Math.hypot(mx - place.x, mz - place.z) < 1.35;
+  };
+  const adj = new Map();
+  for (const [cleA, [u, v]] of paires) {
+    const pave = estPave(u, v, cleA);
+    if (!adj.has(u)) adj.set(u, []);
+    if (!adj.has(v)) adj.set(v, []);
+    adj.get(u).push({ v, cleA, pave });
+    adj.get(v).push({ v: u, cleA, pave });
+  }
+  // évite un minuscule tronçon de terre coincé entre deux rues pavées
+  if (estVille) {
+    for (const [u, ls] of adj) {
+      for (const l of ls) {
+        if (l.pave) continue;
+        const dist = Math.hypot(u.p[0] - l.v.p[0], u.p[1] - l.v.p[1]);
+        const uPave = ls.some((o) => o.pave);
+        const vPave = (adj.get(l.v) ?? []).some((o) => o.pave);
+        if ((uPave && vPave && dist < 0.35) || ((uPave || vPave) && dist < 0.1)) {
+          l.pave = true;
+          const inv = (adj.get(l.v) ?? []).find((o) => o.cleA === l.cleA);
+          if (inv) inv.pave = true;
+        }
+      }
+    }
+  }
+  const segmentPropre = (a, b) => !village.maisons.some((m) => traverseMaison(m, a, b, 0.012))
+    && !genants.some((o) => distanceSegment(o.x, o.z, ...a, ...b) < o.r + 0.008)
+    && !champs.some((c) => distanceChampSegment(c, a, b) < 0.015);
+  const arrondirSur = (pts, r = 0.055) => {
+    if (pts.length < 3) return pts;
+    const res = [pts[0]];
+    const pousser = (q) => {
+      const p = res[res.length - 1];
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.008) res.push(q);
+    };
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const c = pts[i + 1];
+      const l1 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
+      let ray = Math.min(r, l1 * 0.42, l2 * 0.42);
+      let ok = false;
+      while (ray >= 0.012) {
+        const p0 = [b[0] + ((a[0] - b[0]) / l1) * ray, b[1] + ((a[1] - b[1]) / l1) * ray];
+        const p2 = [b[0] + ((c[0] - b[0]) / l2) * ray, b[1] + ((c[1] - b[1]) / l2) * ray];
+        const arc = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const w0 = (1 - t) * (1 - t);
+          const w1 = 2 * t * (1 - t);
+          const w2 = t * t;
+          return [w0 * p0[0] + w1 * b[0] + w2 * p2[0], w0 * p0[1] + w1 * b[1] + w2 * p2[1]];
+        });
+        if (arc.every((q, k) => k === 0 || segmentPropre(arc[k - 1], q))) {
+          for (const q of arc) pousser(q);
+          ok = true;
+          break;
+        }
+        ray *= 0.5;
+      }
+      if (!ok) pousser(b);
+    }
+    const fin = pts[pts.length - 1];
+    if (res.length === 1 || Math.hypot(fin[0] - res[res.length - 1][0], fin[1] - res[res.length - 1][1]) > 1e-4) res.push(fin);
+    return res;
+  };
+  const rues = [];
+  const ruesMeta = [];
+  const vu = new Set();
+  const estNoeudArret = (n) => {
+    const ls = adj.get(n);
+    if (!ls || ls.length !== 2) return true;
+    return ls[0].pave !== ls[1].pave;
+  };
+  const suivreChaine = (depart, lien) => {
+    vu.add(lien.cleA);
+    const chaine = [depart, lien.v];
+    let prec = depart;
+    let cur = lien.v;
+    while (!estNoeudArret(cur)) {
+      const next = adj.get(cur).find((l) => l.v !== prec && !vu.has(l.cleA));
+      if (!next) break;
+      vu.add(next.cleA);
+      chaine.push(next.v);
+      prec = cur;
+      cur = next.v;
+    }
+    rues.push(arrondirSur(chaine.map((e) => e.p), 0.055));
+    ruesMeta.push({ pave: lien.pave, largeur: lien.pave ? 0.12 : LARGEUR_RUE });
+  };
+  for (const [n, ls] of adj) {
+    if (!estNoeudArret(n)) continue;
+    for (const l of ls) if (!vu.has(l.cleA)) suivreChaine(n, l);
+  }
+  for (const [n, ls] of adj) {
+    for (const l of ls) if (!vu.has(l.cleA)) suivreChaine(n, l);
+  }
+  // carrefours arrondis (disques de raccord aux embranchements)
+  const jonctions = [];
+  for (const [n, ls] of adj) {
+    if (ls.length < 3 && !n.carrefour) continue;
+    const pave = ls.some((l) => l.pave);
+    jonctions.push({ x: n.p[0], z: n.p[1], pave, r: pave ? 0.078 : 0.062, deg: ls.length });
+  }
+  // ---- les habitants et les charrettes, par les rues seulement ----
   const reseau = { rues };
   const libre = (a, b) => {
+    const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (dist > 1.55) return false;
     if (village.maisons.some((m) => traverseMaison(m, a, b, M))) return false;
     if (genants.some((o) => distanceSegment(o.x, o.z, ...a, ...b) < o.r + M)) return false;
-    const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.02));
+    const n = Math.max(2, Math.ceil(dist / 0.02));
     for (let k = 1; k < n; k++) {
-      if (!surUneRue(reseau, a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, LARGEUR_RUE / 2 + 0.01)) return false;
+      if (!surUneRue(reseau, a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, 0.042)) return false;
     }
     return true;
   };
@@ -505,43 +741,122 @@ function vieDesRues(village, genants, place, champs) {
     const uz = q[1] - a[1];
     const vx = b[0] - q[0];
     const vz = b[1] - q[1];
-    return (ux * vx + uz * vz) / (Math.hypot(ux, uz) * Math.hypot(vx, vz) || 1) < -0.5; // demi-tour de plus de 120°
+    return (ux * vx + uz * vz) / (Math.hypot(ux, uz) * Math.hypot(vx, vz) || 1) < -0.5;
   });
-  const buts = etapes.filter((e) => e.but);
+  const arrondirSurRue = (pts, r = 0.055) => {
+    if (pts.length < 3) return pts;
+    const res = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const c = pts[i + 1];
+      const l1 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
+      let ray = Math.min(r, l1 * 0.42, l2 * 0.42);
+      let ok = false;
+      while (ray >= 0.012) {
+        const p0 = [b[0] + ((a[0] - b[0]) / l1) * ray, b[1] + ((a[1] - b[1]) / l1) * ray];
+        const p2 = [b[0] + ((c[0] - b[0]) / l2) * ray, b[1] + ((c[1] - b[1]) / l2) * ray];
+        const arc = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const w0 = (1 - t) * (1 - t);
+          const w1 = 2 * t * (1 - t);
+          const w2 = t * t;
+          return [w0 * p0[0] + w1 * b[0] + w2 * p2[0], w0 * p0[1] + w1 * b[1] + w2 * p2[1]];
+        });
+        if (arc.every((q) => surUneRue(reseau, q[0], q[1], 0.044)) && arc.every((q, k) => k === 0 || segmentPropre(arc[k - 1], q))) {
+          res.push(...arc);
+          ok = true;
+          break;
+        }
+        ray *= 0.5;
+      }
+      if (!ok) res.push(b);
+    }
+    res.push(pts[pts.length - 1]);
+    return res;
+  };
+  const longueurPoly = (points) => {
+    let L = 0;
+    for (let e = 1; e < points.length; e++) L += Math.hypot(points[e][0] - points[e - 1][0], points[e][1] - points[e - 1][1]);
+    return L;
+  };
+  const buts = etapes.filter((e) => e.but && adj.has(e));
   const nb = Math.min(PLAFONDS_CAMPAGNE.passants, Math.round(village.maisons.length * 0.75));
   const passants = [];
   for (let k = 0; k < nb; k++) {
     const m = village.maisons[k % village.maisons.length];
     const depart = etapes.find((e) => e.maison === m);
-    if (!depart?.voisins.length) continue;
-    // un but entre 0,6 et 3 u de chez soi, tiré au hasard (hachage), joignable par les rues
-    const possibles = buts.filter((e) => e !== depart && Math.hypot(e.p[0] - depart.p[0], e.p[1] - depart.p[1]) > 0.6 && Math.hypot(e.p[0] - depart.p[0], e.p[1] - depart.p[1]) < 3);
+    if (!depart || !adj.has(depart)) continue;
+    const possibles = buts.filter((e) => e !== depart && Math.hypot(e.p[0] - depart.p[0], e.p[1] - depart.p[1]) > 0.5 && Math.hypot(e.p[0] - depart.p[0], e.p[1] - depart.p[1]) < 3.2);
     let corde = null;
-    for (let essai = 0; essai < 8 && !corde && possibles.length; essai++) {
+    for (let essai = 0; essai < 10 && !corde && possibles.length; essai++) {
       const but = possibles[Math.floor(hacher(k * 13 + essai, m.x + m.z, 60) * possibles.length)];
-      const r = dijkstra([depart], { vers: but, permis: aretes, limite: 4 });
+      const r = dijkstra([depart], { vers: but, permis: aretes, limite: 4.5 });
       if (!r.dist.has(but) || r.dist.get(but) < 0.35) continue;
       const c = tirer(remonter(but, r.avant).reverse().map((e) => e.p));
       if (!epingle(c)) corde = c;
     }
     if (!corde) continue;
     const u = (n) => hacher(m.x + k, m.z - k, 61 + n);
-    const points = arrondir(corde);
-    let longueur = 0;
-    for (let e = 1; e < points.length; e++) longueur += Math.hypot(points[e][0] - points[e - 1][0], points[e][1] - points[e - 1][1]);
+    const points = arrondirSurRue(corde);
+    const longueur = longueurPoly(points);
     passants.push({
       points,
       longueur,
-      vitesse: 0.065 + 0.03 * u(0), // u logiques par seconde (~0,22 à 0,32 dans le monde)
+      vitesse: 0.065 + 0.03 * u(0),
       phase: u(1) * longueur * 2,
       habit: Math.floor(u(2) * 8),
       taille: 0.9 + 0.2 * u(3),
       chapeau: u(4) < 0.35,
-      noctambule: u(5) < 0.3, // sort encore la nuit, sa lanterne à la main
+      noctambule: u(5) < 0.3,
     });
   }
-  // les chemins d'origine qui ne sont pas devenus des rues (vers un pont, le port, un hameau) restent peints ;
-  // ceux de maison à maison, remplacés par les rues, disparaissent
+  // ---- charrettes : traversent chaque ville et chaque village par les plus longs axes de rues ----
+  const charrettes = [];
+  for (let l = 0; l < village.lieux.length && charrettes.length < PLAFONDS_CAMPAGNE.charrettes; l++) {
+    const lieu = village.lieux[l];
+    const butsLieu = buts.filter((e) => Math.hypot(e.p[0] - lieu.x, e.p[1] - lieu.z) <= lieu.rayon + 1.4);
+    if (butsLieu.length < 2) continue;
+    const trajets = [];
+    for (let i = 0; i < butsLieu.length; i++) {
+      const r = dijkstra([butsLieu[i]], { permis: aretes, limite: 5.5 });
+      for (let j = i + 1; j < butsLieu.length; j++) {
+        const d = r.dist.get(butsLieu[j]);
+        if (!d || d < (lieu.principal ? 0.85 : 0.42)) continue;
+        const brut = remonter(butsLieu[j], r.avant).reverse().map((e) => e.p);
+        const c = tirer(brut);
+        if (epingle(c)) continue;
+        const points = arrondirSurRue(c, 0.06);
+        const L = longueurPoly(points);
+        if (L < (lieu.principal ? 0.8 : 0.4)) continue;
+        // bonus si le trajet passe près du cœur du lieu (place/port)
+        const dCentre = Math.min(...points.map((q) => Math.hypot(q[0] - lieu.x, q[1] - lieu.z)));
+        const score = L + (dCentre < 0.7 ? 0.6 : 0);
+        trajets.push({ points, longueur: L, score, a: butsLieu[i].p, b: butsLieu[j].p });
+      }
+    }
+    trajets.sort((p, q) => q.score - p.score);
+    const maxParLieu = lieu.principal && lieu.rang === 'ville' ? 2 : 1;
+    const prisLieu = [];
+    for (const tr of trajets) {
+      if (prisLieu.length >= maxParLieu || charrettes.length >= PLAFONDS_CAMPAGNE.charrettes) break;
+      // deuxième charrette en ville sur un axe distinct
+      if (prisLieu.some((o) => Math.hypot(o.a[0] - tr.a[0], o.a[1] - tr.a[1]) < 0.7 && Math.hypot(o.b[0] - tr.b[0], o.b[1] - tr.b[1]) < 0.7)) continue;
+      const idx = charrettes.length;
+      const u = (n) => hacher(tr.a[0] + idx, tr.b[1] - l, 150 + n);
+      charrettes.push({
+        points: tr.points,
+        longueur: tr.longueur,
+        vitesse: 0.046 + 0.014 * u(0),
+        phase: u(1) * tr.longueur * 2,
+        chargement: Math.floor(u(2) * 4), // 0 sacs de grain, 1 tonneaux, 2 caisses/poissons, 3 foin
+        habit: Math.floor(u(3) * 8),
+        chapeau: u(4) < 0.65,
+        lieu: l,
+      });
+      prisLieu.push(tr);
+    }
+  }
   const maisons = new Set(village.maisons.map((m) => cle([m.x, m.z])));
   const horsRues = village.chemins.filter((c) => {
     if (maisons.has(cle(c.a)) && maisons.has(cle(c.b))) return false;
@@ -549,7 +864,7 @@ function vieDesRues(village, genants, place, champs) {
     for (let t = 0.1; t < 0.95; t += 0.1) if (surUneRue(reseau, c.a[0] + (c.b[0] - c.a[0]) * t, c.a[1] + (c.b[1] - c.a[1]) * t, 0.15)) couvert++;
     return couvert < 6;
   });
-  return { passants, rues, horsRues };
+  return { passants, rues, ruesMeta, jonctions, horsRues, charrettes };
 }
 
 /**
@@ -615,8 +930,9 @@ function vieMarine(etat, N) {
 
 const VIDE = () => ({
   champs: [], animaux: [], bergers: [], passants: [], pecheurs: [], jardins: [], lieux: [],
-  marche: { etals: [], badauds: [], fontaine: null, puits: null }, dauphins: [], baleine: null, chiens: [], rues: [],
-  cheminsHorsRues: [], vie: { marchands: [], groupes: [], rondes: [], linges: [] },
+  marche: { etals: [], badauds: [], fontaine: null, puits: null }, dauphins: [], baleine: null, chiens: [],
+  rues: [], ruesMeta: [], jonctions: [], cheminsHorsRues: [],
+  vie: { marchands: [], groupes: [], rondes: [], linges: [], charrettes: [], papillons: [], oiseaux: [], bancs: [], lanternes: [], assis: [], guirlandes: [] },
 });
 
 /** Distance d'un champ à un segment [a, b] (échantillonné tous les 0,04 u). */
@@ -786,20 +1102,63 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
     }
     res.marche.etals = etals;
     const genantsPlace = [...batis.filter((o) => o.r < 0.3), { x: place.x, z: place.z, r: RAYONS.fontaine }, ...etals.map((e) => ({ x: e.x, z: e.z, r: RAYONS.etal }))];
+    // Points d'intérêt vivants autour de la place (devant chaque étal + points de vue sur la fontaine)
+    const arretsPlace = [];
     for (const e of etals) {
-      // un ou deux clients devant chaque étal, côté fontaine
-      for (let c = 0; c < 1 + (hacher(e.x, e.z, 65) < 0.5 ? 1 : 0); c++) {
-        const lat = (c === 0 ? -1 : 1) * 0.05;
-        const x = e.x + Math.sin(e.cap) * 0.14 + Math.cos(e.cap) * lat;
-        const z = e.z + Math.cos(e.cap) * 0.14 - Math.sin(e.cap) * lat;
+      for (const lat of [-0.045, 0.045]) {
+        const x = e.x + Math.sin(e.cap) * 0.135 + Math.cos(e.cap) * lat;
+        const z = e.z + Math.cos(e.cap) * 0.135 - Math.sin(e.cap) * lat;
         if (genantsPlace.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + RAYONS.habitant)) continue;
-        res.marche.badauds.push({ x, z, cap: e.cap + Math.PI, habit: Math.floor(hacher(e.x + c, e.z, 66) * 8) });
+        arretsPlace.push({ x, z, cap: e.cap + Math.PI, role: 'etal' });
       }
-      // le marchand derrière son étal, face à ses clients (D-070)
-      const x = e.x - Math.sin(e.cap) * 0.1;
-      const z = e.z - Math.cos(e.cap) * 0.1;
-      if (!batis.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + RAYONS.habitant) && !village.maisons.some((m) => traverseMaison(m, [x, z], [x, z], RAYONS.habitant))) {
+      // le marchand derrière son étal, face à ses clients (hors réserve de la place et hors son propre étal)
+      const x = e.x - Math.sin(e.cap) * 0.132;
+      const z = e.z - Math.cos(e.cap) * 0.132;
+      if (echantillonner(etat, x, z).h > 0.1
+        && !batis.some((o) => o.r < 0.3 && Math.hypot(o.x - x, o.z - z) < o.r + RAYONS.habitant)
+        && !village.maisons.some((m) => traverseMaison(m, [x, z], [x, z], RAYONS.habitant))
+        && !genantsPlace.some((o) => (Math.abs(o.x - e.x) > 1e-6 || Math.abs(o.z - e.z) > 1e-6) && Math.hypot(o.x - x, o.z - z) < o.r + RAYONS.habitant)) {
         res.vie.marchands.push({ x, z, cap: e.cap, habit: Math.floor(hacher(e.x, e.z + 1, 66) * 8) });
+      }
+    }
+    // Ajoute 4 arrêts de contemplation / discussion au bord de la fontaine
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + 0.45 + hacher(place.x, place.z, 63);
+      const rf = 0.158;
+      const fx = place.x + Math.cos(a) * rf;
+      const fz = place.z + Math.sin(a) * rf;
+      if (!genantsPlace.some((o) => Math.hypot(o.x - fx, o.z - fz) < o.r + RAYONS.habitant)) {
+        arretsPlace.push({ x: fx, z: fz, cap: Math.atan2(place.x - fx, place.z - fz), role: 'fontaine' });
+      }
+    }
+    // Flâneurs de la place (8 à 10 visiteurs qui circulent d'étal en étal et autour de la fontaine, D-078)
+    const nbFlaneurs = Math.min(10, arretsPlace.length);
+    for (let i = 0; i < nbFlaneurs; i++) {
+      const premier = arretsPlace[i];
+      const circuit = [premier];
+      for (let s = 1; s <= 3; s++) {
+        const idx = (i + s * (1 + (i % 3))) % arretsPlace.length;
+        const cand = arretsPlace[idx];
+        if (!circuit.some((q) => Math.hypot(q.x - cand.x, q.z - cand.z) < 0.04)) circuit.push(cand);
+      }
+      res.marche.badauds.push({
+        x: premier.x,
+        z: premier.z,
+        cap: premier.cap,
+        habit: Math.floor(hacher(premier.x + i, premier.z, 66) * 8),
+        chapeau: hacher(premier.x, premier.z + i, 67) < 0.32,
+        centre: [place.x, place.z],
+        arrets: circuit,
+        vitesse: 0.052 + 0.022 * hacher(i, place.x, 68),
+        phase: i * 4.7 + hacher(premier.x, premier.z, 69) * 8,
+      });
+    }
+    // Guirlandes festives de fanions tendues entre les étals autour de la place (D-078)
+    if (etals.length >= 2) {
+      for (let k = 0; k < etals.length; k++) {
+        const a = etals[k];
+        const b = etals[(k + 1) % etals.length];
+        res.vie.guirlandes.push({ a: [a.x, a.z], b: [b.x, b.z], graine: k });
       }
     }
   } else if (place) {
@@ -809,12 +1168,16 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
     const [ax, az] = p.ponton.a;
     const [bx, bz] = p.ponton.b;
     const l = Math.hypot(bx - ax, bz - az) || 1;
-    // au bout du ponton, assis face au large
-    res.pecheurs.push({ x: bx - ((bx - ax) / l) * 0.08, z: bz - ((bz - az) / l) * 0.08, cap: Math.atan2(bx - ax, bz - az) });
+    const ux = (bx - ax) / l;
+    const uz = (bz - az) / l;
+    // au bout exact du ponton, jambes pendantes au-dessus de l'eau (bout + dir utilisés en coordonnées monde)
+    res.pecheurs.push({ x: bx - ux * 0.08, z: bz - uz * 0.08, bout: [bx, bz], dir: [ux, uz], cap: Math.atan2(ux, uz) });
   }
   const genants = [
     ...(village.chapelle ? [{ x: village.chapelle.x, z: village.chapelle.z, r: RAYONS.chapelle }] : []),
+    ...(village.mairie ? [{ x: village.mairie.x, z: village.mairie.z, r: RAYONS.mairie }] : []),
     ...(village.moulin ? [{ x: village.moulin.x, z: village.moulin.z, r: RAYONS.moulin }] : []),
+    ...phares.map((p) => ({ x: p.x, z: p.z, r: RAYONS.phare + 0.14 })),
     ...(res.marche.fontaine ? [{ ...res.marche.fontaine, r: RAYONS.fontaine }] : []),
     ...(res.marche.puits ? [{ ...res.marche.puits, r: RAYONS.puits }] : []),
     ...res.marche.etals.map((e) => ({ x: e.x, z: e.z, r: RAYONS.etal })),
@@ -823,10 +1186,13 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
     ...troncs,
     ...rocs,
   ];
-  const vie = vieDesRues(village, genants, place, res.champs);
+  const vie = vieDesRues(etat, village, genants, place, res.champs);
   res.passants = vie.passants;
   res.rues = vie.rues;
+  res.ruesMeta = vie.ruesMeta;
+  res.jonctions = vie.jonctions;
   res.cheminsHorsRues = vie.horsRues;
+  res.vie.charrettes = vie.charrettes;
   for (const m of village.maisons) {
     if (res.jardins.length >= PLAFONDS_CAMPAGNE.jardins) break;
     const fx = Math.sin(m.rot);
@@ -842,50 +1208,66 @@ export function calculerCampagne(etat, village, messages = [], decors = null) {
       res.jardins.push({ x, z, rot: u * 6.283, espece: u < 0.6 ? 'tulipe' : u < 0.85 ? 'marguerite' : 'lavande', couleur: Math.floor(hacher(x, z, 69) * 5), echelle: 0.8 + 0.3 * u });
     }
   }
-  vieDesVilles(res, village, genants, libre);
+  vieDesVilles(etat, res, village, genants, troncs, rocs, phares, place);
   return res;
 }
 
 /**
- * Vie des villes (D-070), hors des rues (les passants n'y passent jamais), des maisons, des champs, des
- * jardins, des bêtes et du mobilier :
- * - des voisins qui bavardent, à deux ou trois, au bord d'une rue ;
- * - des enfants qui courent en rond dans l'herbe, près de chaque lieu d'au moins 5 maisons ;
- * - du linge qui sèche sur une corde, derrière certaines maisons.
+ * Vie des villes et des campagnes (D-070+), hors des rues, des maisons, des champs, des jardins et des bêtes :
+ * - voisins qui bavardent au bord des rues (ville et villages) ;
+ * - enfants qui courent en ronde dans l'herbe près de chaque lieu d'au moins 4 maisons ;
+ * - linge qui sèche sur une corde derrière ou à côté de certaines maisons (emprise orientée) ;
+ * - réverbères aux carrefours pavés, bancs sur la place, papillons dans les fleurs, oiseaux sur la place.
  */
-function vieDesVilles(res, village, genants, libre) {
+function vieDesVilles(etat, res, village, genants, troncs, rocs, phares, place) {
   const pris = [];
   const occupe = (x, z, r) => pris.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
-  const loinDeTout = (x, z, r, rue) => libre(x, z, r, 0.45)
-    && !genants.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r)
-    && !village.maisons.some((m) => traverseMaison(m, [x, z], [x, z], r))
-    && !surUneRue(res, x, z, rue)
-    && !res.jardins.some((j) => Math.hypot(j.x - x, j.z - z) < r + 0.03)
-    && !res.animaux.some((b) => Math.hypot(b.x - x, b.z - z) < r + b.errance + RAYONS[b.espece])
-    && !res.bergers.some((b) => Math.hypot(b.x - x, b.z - z) < r + RAYONS.habitant)
-    && !res.chiens.some((c) => Math.hypot(c.x - x, c.z - z) < r + c.r + 0.06)
-    && !occupe(x, z, r);
+  const solLibre = (x, z, r, rue, { penteMax = 0.45, hMin = 0.2, horsPlace = true } = {}) => {
+    const s = echantillonner(etat, x, z);
+    if (s.h < hMin || s.volc >= 0.15 || pente(etat, x, z) >= penteMax) return false;
+    if (horsPlace && place && Math.hypot(place.x - x, place.z - z) < place.r + r) return false;
+    if (troncs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false;
+    if (rocs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false;
+    if (phares.some((p) => Math.hypot(p.x - x, p.z - z) < RAYONS.phare + r)) return false;
+    if (genants.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false;
+    if (village.maisons.some((m) => traverseMaison(m, [x, z], [x, z], r))) return false;
+    if (rue > 0 && surUneRue(res, x, z, rue)) return false;
+    if (res.champs.some((c) => distanceChamp(c, x, z) < r + 0.02)) return false;
+    if (res.jardins.some((j) => Math.hypot(j.x - x, j.z - z) < r + 0.02)) return false;
+    if (res.animaux.some((b) => Math.hypot(b.x - x, b.z - z) < r + b.errance + RAYONS[b.espece])) return false;
+    if (res.bergers.some((b) => Math.hypot(b.x - x, b.z - z) < r + RAYONS.habitant)) return false;
+    if (res.chiens.some((c) => Math.hypot(c.x - x, c.z - z) < r + c.r + 0.06)) return false;
+    if (occupe(x, z, r)) return false;
+    return true;
+  };
   const pres = (x, z, d) => village.maisons.some((m) => Math.hypot(m.x - x, m.z - z) < d);
-  // le côté d'une rue : à 0,17 de son axe au moins (un passant qui s'écarte n'y touche personne)
-  const BORD = 0.17;
+
+  // 1. Voisins qui bavardent au bord des rues (à 0,16 u de l'axe : hors de portée des passants et charrettes)
+  const BORD = 0.16;
   const candidats = [];
   res.rues.forEach((r, k) => {
-    for (let i = 1; i < r.length - 1; i += 3) {
+    for (let i = 1; i < r.length - 1; i += 2) {
       const [x, z] = r[i];
       const dx = r[i + 1][0] - r[i - 1][0];
       const dz = r[i + 1][1] - r[i - 1][1];
       const l = Math.hypot(dx, dz) || 1;
-      for (const cote of [-1, 1]) candidats.push({ x: x - (dz / l) * (BORD + 0.03) * cote, z: z + (dx / l) * (BORD + 0.03) * cote, cap: Math.atan2(dx, dz), u: hacher(x * 3 + cote, z + k, 130) });
+      for (const cote of [-1, 1]) {
+        candidats.push({
+          x: x - (dz / l) * (BORD + 0.035) * cote,
+          z: z + (dx / l) * (BORD + 0.035) * cote,
+          cap: Math.atan2(dx, dz),
+          u: hacher(x * 3 + cote, z + k, 130),
+        });
+      }
     }
   });
   candidats.sort((a, b) => a.u - b.u);
-  // voisins qui bavardent
-  const nbGroupes = Math.min(PLAFONDS_CAMPAGNE.groupes, Math.round(village.maisons.length / 5));
+  const nbGroupes = Math.min(PLAFONDS_CAMPAGNE.groupes, Math.max(2, Math.round(village.maisons.length / 4)));
   for (const c of candidats) {
     if (res.vie.groupes.length >= nbGroupes) break;
     const R = 0.05;
-    if (!pres(c.x, c.z, 0.9) || !loinDeTout(c.x, c.z, R + RAYONS.habitant, BORD)) continue;
-    const n = c.u < 0.55 ? 2 : 3;
+    if (!pres(c.x, c.z, 0.95) || !solLibre(c.x, c.z, R + RAYONS.habitant, BORD)) continue;
+    const n = c.u < 0.5 ? 2 : 3;
     const membres = [];
     for (let k = 0; k < n; k++) {
       const a = c.cap + (k / n) * Math.PI * 2 + 0.4;
@@ -894,46 +1276,142 @@ function vieDesVilles(res, village, genants, libre) {
       membres.push({ x, z, cap: Math.atan2(c.x - x, c.z - z), habit: Math.floor(hacher(x, z, 131) * 8), taille: 0.92 + 0.16 * hacher(x, z, 132), chapeau: hacher(x, z, 133) < 0.3 });
     }
     res.vie.groupes.push({ x: c.x, z: c.z, membres });
-    pris.push({ x: c.x, z: c.z, r: R + RAYONS.habitant + 0.05 });
+    pris.push({ x: c.x, z: c.z, r: R + RAYONS.habitant + 0.08 });
   }
-  // enfants qui jouent : une ronde par lieu d'au moins 5 maisons, dans l'herbe près des maisons
-  const lieux = new Map();
+
+  // 2. Enfants qui jouent en ronde : recherche en spirale dans l'herbe autour de chaque lieu d'au moins 4 maisons
+  for (let li = 0; li < village.lieux.length && res.vie.rondes.length < PLAFONDS_CAMPAGNE.rondes; li++) {
+    const lieu = village.lieux[li];
+    if (lieu.maisons < 4) continue;
+    let trouve = false;
+    for (const R of [0.095, 0.08]) {
+      const clearR = R + 0.045;
+      for (let dist = 0.45; dist <= lieu.rayon + 0.45 && !trouve; dist += 0.15) {
+        for (let k = 0; k < 18 && !trouve; k++) {
+          const a = (k / 18) * Math.PI * 2 + hacher(lieu.x, lieu.z, 134) * 6.28;
+          const x = lieu.x + Math.cos(a) * dist;
+          const z = lieu.z + Math.sin(a) * dist;
+          if (!pres(x, z, 1.05)) continue;
+          if (!solLibre(x, z, clearR, 0.16, { penteMax: 0.38 })) continue;
+          res.vie.rondes.push({
+            x, z, r: R, n: 3, phase: hacher(x, z, 134) * 10, lieu: li,
+            habits: [0, 1, 2].map((j) => Math.floor(hacher(x + j * 1.3, z, 135) * 8)),
+          });
+          pris.push({ x, z, r: clearR + 0.06 });
+          trouve = true;
+        }
+      }
+      if (trouve) break;
+    }
+  }
+
+  // 3. Linge qui sèche sur une corde derrière ou sur le côté des maisons (cadre orienté exact, sans auto-collision)
   for (const m of village.maisons) {
-    const l = lieux.get(m.hameau) ?? { x: 0, z: 0, n: 0 };
-    l.x += m.x;
-    l.z += m.z;
-    l.n++;
-    lieux.set(m.hameau, l);
-  }
-  for (const [h, l] of [...lieux].sort((a, b) => b[1].n - a[1].n)) {
-    if (l.n < 5 || res.vie.rondes.length >= PLAFONDS_CAMPAGNE.rondes) continue;
-    const cx = l.x / l.n;
-    const cz = l.z / l.n;
-    const R = 0.075;
-    const proches = candidats
-      .filter((c) => Math.hypot(c.x - cx, c.z - cz) < 1.4)
-      .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
-    for (const c of proches) {
-      // un peu plus loin de la rue que les bavards : ils courent
-      const x = c.x + (c.x - cx) * 0;
-      if (!loinDeTout(x, c.z, R + 0.06, BORD + 0.03)) continue;
-      res.vie.rondes.push({ x, z: c.z, r: R, n: 3, phase: hacher(x, c.z, 134) * 10, hameau: h, habits: [0, 1, 2].map((k) => Math.floor(hacher(x + k, c.z, 135) * 8)) });
-      pris.push({ x, z: c.z, r: R + 0.06 });
+    if (res.vie.linges.length >= PLAFONDS_CAMPAGNE.linges) break;
+    if (hacher(m.x, m.z, 136) > 0.58) continue;
+    const { hw, arriere } = cadreMaison(m);
+    const fx = Math.sin(m.rot);
+    const fz = Math.cos(m.rot);
+    const rx = Math.cos(m.rot);
+    const rz = -Math.sin(m.rot);
+    // essaie derrière la maison, puis côté droit, puis côté gauche
+    const essais = [
+      [m.x - fx * (arriere + 0.085), m.z - fz * (arriere + 0.085), m.rot],
+      [m.x + rx * (hw + 0.085), m.z + rz * (hw + 0.085), m.rot + Math.PI / 2],
+      [m.x - rx * (hw + 0.085), m.z - rz * (hw + 0.085), m.rot + Math.PI / 2],
+    ];
+    for (const [x, z, rot] of essais) {
+      const demiL = 0.068;
+      const pA = [x + Math.cos(rot) * demiL, z - Math.sin(rot) * demiL];
+      const pB = [x - Math.cos(rot) * demiL, z + Math.sin(rot) * demiL];
+      if (!solLibre(x, z, 0.055, 0.1, { penteMax: 0.45, hMin: 0.18 })) continue;
+      if (village.maisons.some((o) => traverseMaison(o, pA, pB, 0.025))) continue;
+      if (surUneRue(res, pA[0], pA[1], 0.075) || surUneRue(res, pB[0], pB[1], 0.075)) continue;
+      if (echantillonner(etat, pA[0], pA[1]).h < 0.16 || echantillonner(etat, pB[0], pB[1]).h < 0.16) continue;
+      res.vie.linges.push({ x, z, rot, couleurs: hacher(x, z, 137) });
+      pris.push({ x, z, r: 0.1 });
       break;
     }
   }
-  // linge qui sèche derrière certaines maisons (à l'opposé de la porte)
-  for (const m of village.maisons) {
-    if (res.vie.linges.length >= PLAFONDS_CAMPAGNE.linges) break;
-    if (hacher(m.x, m.z, 136) > 0.35) continue;
-    const fx = Math.sin(m.rot);
-    const fz = Math.cos(m.rot);
-    const d = rayonMaison(m) + 0.09;
-    const x = m.x - fx * d;
-    const z = m.z - fz * d;
-    if (!loinDeTout(x, z, 0.12, 0.1)) continue;
-    res.vie.linges.push({ x, z, rot: m.rot + Math.PI / 2, couleurs: hacher(x, z, 137) });
-    pris.push({ x, z, r: 0.12 });
+
+  // 4. Réverbères de rue au bord des rues pavées de la ville (allumés le soir)
+  const candLanternes = [...(res.jonctions ?? []).filter((j) => j.pave).map((j) => [j.x, j.z])];
+  res.rues.forEach((r, ri) => {
+    if (!res.ruesMeta?.[ri]?.pave) return;
+    for (let i = 1; i < r.length - 1; i += 3) candLanternes.push(r[i]);
+  });
+  for (const [jx, jz] of candLanternes) {
+    if (res.vie.lanternes.length >= PLAFONDS_CAMPAGNE.lanternesRue) break;
+    if (res.vie.lanternes.some((l) => Math.hypot(l.x - jx, l.z - jz) < 0.62)) continue;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + hacher(jx, jz, 140) * 1.5;
+      const lx = jx + Math.cos(a) * 0.105;
+      const lz = jz + Math.sin(a) * 0.105;
+      if (!solLibre(lx, lz, 0.025, 0.072, { horsPlace: false, hMin: 0.14 })) continue;
+      res.vie.lanternes.push({ x: lx, z: lz, rot: a });
+      pris.push({ x: lx, z: lz, r: 0.045 });
+      break;
+    }
+  }
+
+  // 5. Bancs de bois autour de la place (entre les étals, face à la fontaine ou au puits) + villageois assis dessus
+  if (place) {
+    const baseAngle = hacher(place.x, place.z, 63) * 1.2;
+    for (let k = 0; k < 4 && res.vie.bancs.length < PLAFONDS_CAMPAGNE.bancsPlace; k++) {
+      const a = ((k + 0.5) / 4) * Math.PI * 2 + baseAngle;
+      for (const ray of [place.r * 0.88, place.r * 0.72]) {
+        const bx = place.x + Math.cos(a) * ray;
+        const bz = place.z + Math.sin(a) * ray;
+        if (!solLibre(bx, bz, 0.038, 0.06, { horsPlace: false, hMin: 0.14 })) continue;
+        const rot = Math.atan2(place.x - bx, place.z - bz);
+        res.vie.bancs.push({ x: bx, z: bz, rot });
+        pris.push({ x: bx, z: bz, r: 0.075 });
+        // 1 ou 2 habitants assis tranquillement sur ce banc à regarder la place et bavarder (D-078)
+        const nbAssis = hacher(bx, bz, 150) < 0.6 ? 2 : 1;
+        for (let s = 0; s < nbAssis; s++) {
+          const lat = nbAssis === 1 ? 0 : (s === 0 ? -0.072 : 0.072);
+          res.vie.assis.push({
+            x: bx, z: bz, rot, lat,
+            habit: Math.floor(hacher(bx + s, bz, 151) * 8),
+            chapeau: hacher(bx, bz + s, 152) < 0.35,
+            phase: hacher(bx + s * 2, bz, 153) * 20,
+            voisin: nbAssis === 2 ? (s === 0 ? 1 : -1) : 0,
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  // 6. Papillons qui volettent au-dessus des champs fleuris (lavande, tournesols, blé) et des jardins
+  for (const c of res.champs) {
+    if (!['lavande', 'tournesol', 'ble'].includes(c.culture)) continue;
+    const nb = c.culture === 'lavande' ? 4 : c.culture === 'tournesol' ? 3 : 2;
+    for (let k = 0; k < nb && res.vie.papillons.length < PLAFONDS_CAMPAGNE.papillons; k++) {
+      const a = (hacher(c.x + k, c.z, 141) - 0.5) * c.long * 0.75;
+      const b = (hacher(c.x, c.z + k, 142) - 0.5) * c.large * 0.75;
+      const [px, pz] = pointDuChamp(c, a, b);
+      res.vie.papillons.push({ x: px, z: pz, r: 0.08 + 0.06 * hacher(px, pz, 143), phase: hacher(px, pz, 144) * 20, couleur: Math.floor(hacher(px, pz, 145) * 5) });
+    }
+  }
+  for (let i = 0; i < res.jardins.length && res.vie.papillons.length < PLAFONDS_CAMPAGNE.papillons; i += 4) {
+    const j = res.jardins[i];
+    res.vie.papillons.push({ x: j.x, z: j.z, r: 0.06, phase: hacher(j.x, j.z, 144) * 20, couleur: Math.floor(hacher(j.x, j.z, 145) * 5) });
+  }
+
+  // 7. Petits oiseaux / pigeons vifs qui courent, picorent et volettent autour de la fontaine et sur la place
+  if (place) {
+    for (let k = 0; k < 9 && res.vie.oiseaux.length < PLAFONDS_CAMPAGNE.oiseaux; k++) {
+      const a = (k / 9) * Math.PI * 2 + 0.3;
+      const r = 0.145 + 0.12 * hacher(place.x + k, place.z, 146);
+      const ox = place.x + Math.cos(a) * r;
+      const oz = place.z + Math.sin(a) * r;
+      if (genants.some((o) => Math.hypot(o.x - ox, o.z - oz) < o.r + 0.02)) continue;
+      res.vie.oiseaux.push({
+        x: ox, z: oz, cap: a + Math.PI * 0.7, phase: hacher(ox, oz, 147) * 15,
+        centre: [place.x, place.z], rayon: r,
+      });
+    }
   }
 }
 

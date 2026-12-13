@@ -3,7 +3,7 @@
 //
 // Plafonds stricts (bible §6.4) :
 // - Balises de nœuds : 60 max (les 60 messages les plus récents, double encodage forme + couleur WCAG AAA)
-// - Arbres low-poly  : 80 max (messages `joie`, sur herbe douce < 28°, hors volcan)
+// - Arbres low-poly  : 440 max (messages `joie` + massifs forestiers organiques sur collines et côtes, hors volcan)
 // - Phares côtiers   : 8 max (messages `calme`, sur rivages et caps dégagés, couleur du nœud), à 6 u l'un de l'autre :
 //   un phare par cap, pas une forêt de phares (D-066)
 // - Voiliers         : 12 max (messages `joie` si tirage ③ < 0,33, sur l'eau des bras de mer, fanion du nœud)
@@ -15,7 +15,7 @@ import { pointImpact, ordreDeChaine } from './sculpture.js';
 
 export const PLAFONDS = {
   balises: 60,
-  arbres: 80,
+  arbres: 440, // D-073 : vrais massifs forestiers denses sur toutes les îles (4 essences × 3 LOD instanciés)
   phares: 8, // D-066 : 20 au départ, trop nombreux (2 phares côte à côte sur certains caps)
   voiliers: 12,
   rochers: 44, // côtes et crêtes (jamais sur le volcan)
@@ -134,18 +134,20 @@ export function calculerDecors(etat, messages) {
 
     if (!v || v.masquer) continue;
 
-    // 2. Arbres low-poly (`joie`, 1 à 3 sur herbe douce < 28°, hors volcan)
+    // 2. Arbres low-poly (`joie`, 1 à 3 germes de bosquets sur herbe douce, hors volcan)
     if (v.emotion === 'joie' && arbres.length < PLAFONDS.arbres) {
       let poses = 0;
       for (let k = 0; k < essaisArbres.length && poses < nbArbresVoulu && arbres.length < PLAFONDS.arbres; k++) {
         const e = essaisArbres[k];
         const x = cx + Math.cos(e.a) * e.d;
         const z = cz + Math.sin(e.a) * e.d;
-        if (Math.hypot(x, z) > 16.2 || !loinVolcan(x, z, 2.5)) continue;
+        if (Math.hypot(x, z) > 16.4 || !loinVolcan(x, z, 2.5)) continue;
         const s = echantillonner(etat, x, z);
-        if (s.h < 0.36 || s.h > 1.65 || s.volc >= 0.25) continue;
-        if (pente(etat, x, z) >= 0.52) continue;
-        if (!loinDe(arbres, x, z, 1.05)) continue;
+        if (s.h < 0.32 || s.h > 1.85 || s.volc >= 0.25) continue;
+        const p = pente(etat, x, z);
+        if (p >= 0.6) continue;
+        if (s.h < 0.5 && facteurPlage(x, z, p) > 0.35) continue;
+        if (!loinDe(arbres, x, z, 0.62)) continue;
         arbres.push({ x, z, h: s.h, echelle: e.echelle, rot: e.rot });
         poses++;
       }
@@ -185,19 +187,42 @@ export function calculerDecors(etat, messages) {
     }
   }
 
-  // Complément d'arbres si les messages `joie` tombés en mer n'ont pas suffi, proportionnel à la surface verte
+  // Massifs forestiers organiques (D-073) : étend les germes `joie` en vrais bosquets denses puis peuple
+  // les grandes taches boisées (bruit fBM) sur toutes les îles, en gardant des clairières ensoleillées.
   if (arbres.length < PLAFONDS.arbres && ordonnes.length > 0) {
-    const cible = Math.min(PLAFONDS.arbres, Math.max(arbres.length, Math.round(ordonnes.length * 0.45)));
+    const cible = Math.min(PLAFONDS.arbres, Math.max(arbres.length, Math.round(ordonnes.length * 1.55)));
     const tirerComp = mulberry32(0x20260301);
-    for (let essai = 0; essai < 900 && arbres.length < cible; essai++) {
+    const ajouterSiBoisable = (x, z, distArbres, echelle, rot) => {
+      if (Math.hypot(x, z) > 16.4 || !loinVolcan(x, z, 2.5)) return false;
+      const s = echantillonner(etat, x, z);
+      if (s.h < 0.30 || s.h > 1.88 || s.volc >= 0.25) return false;
+      const p = pente(etat, x, z);
+      if (p >= 0.62) return false;
+      if (s.h < 0.52 && facteurPlage(x, z, p) > 0.35) return false;
+      if (!loinDe(arbres, x, z, distArbres) || !loinDe(phares, x, z, 1.38)) return false;
+      arbres.push({ x, z, h: s.h, echelle, rot });
+      return true;
+    };
+    // Passe 1 : densifie en vrais massifs serrés autour des arbres issus des messages `joie`
+    const cibleBosquets = Math.min(cible, Math.round(cible * 0.64));
+    for (let essai = 0; essai < 3400 && arbres.length < cibleBosquets && arbres.length > 0; essai++) {
+      const parent = arbres[Math.floor(tirerComp() * arbres.length)];
+      const a = tirerComp() * Math.PI * 2;
+      const d = 0.36 + tirerComp() * 1.45;
+      const ech = 0.64 + tirerComp() * 0.74;
+      const rot = tirerComp() * Math.PI * 2;
+      ajouterSiBoisable(parent.x + Math.cos(a) * d, parent.z + Math.sin(a) * d, 0.35, ech, rot);
+    }
+    // Passe 2 : grandes forêts sur toutes les îles dans les zones boisées fBM (clairières préservées)
+    for (let essai = 0; essai < 5500 && arbres.length < cible; essai++) {
       const x = (tirerComp() - 0.5) * 33;
       const z = (tirerComp() - 0.5) * 33;
-      if (!loinVolcan(x, z, 2.5)) continue;
-      const s = echantillonner(etat, x, z);
-      if (s.h < 0.38 || s.h > 1.55 || s.volc >= 0.25) continue;
-      if (pente(etat, x, z) >= 0.5) continue;
-      if (!loinDe(arbres, x, z, 1.15) || !loinDe(phares, x, z, 1.4)) continue;
-      arbres.push({ x, z, h: s.h, echelle: 0.72 + tirerComp() * 0.55, rot: tirerComp() * Math.PI * 2 });
+      const uClair = tirerComp();
+      const ech = 0.66 + tirerComp() * 0.74;
+      const rot = tirerComp() * Math.PI * 2;
+      const bois = fbm(0.24 * x - 3.7, 0.24 * z + 6.1);
+      if (bois < -0.04 && uClair > 0.16) continue;
+      ajouterSiBoisable(x, z, bois >= -0.04 ? 0.36 : 1.15, ech, rot);
     }
   }
 

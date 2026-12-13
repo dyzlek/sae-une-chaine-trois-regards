@@ -1,15 +1,13 @@
-// O3 · Maisons, chapelle et moulin du village (village.js) en low-poly « maquette peinte », LOD à 3 niveaux :
-//   - LOD0 (proche) : soubassement de pierre, murs, pignons, toit à deux pans débordant, faîtage, cheminées,
-//     porte et marche, fenêtres encadrées à volets ;
-//   - LOD1 (moyen)  : mêmes volumes, fenêtres et porte sans cadre ni volets ;
-//   - LOD2 (loin)   : murs et toit seulement (même silhouette).
+// O3 · Maisons, chapelle, moulin et mairie du village (village.js) en low-poly « maquette peinte », LOD à 3 niveaux :
+//   - LOD0 (proche) : soubassement de pierre profond, perron ancré au sol, murs, pignons, colombages/chaînes
+//     d'angle/auvents/balcons, toit débordant, faîtage, cheminées, fenêtres encadrées à volets ;
+//   - LOD1 (moyen)  : mêmes volumes et perron ancré, fenêtres et porte simplifiées ;
+//   - LOD2 (loin)   : silhouette de base (murs, toit, tourelle/clocher).
 // Passage d'un niveau à l'autre en fondu tramé (fondu-lod.js), comme les arbres.
 //
-// Une géométrie par modèle et par niveau → 1 InstancedMesh chacun. Les couleurs varient par maison sans
-// multiplier les maillages : chaque face porte sa « part » (attribut aPart : 0 fixe, 1 mur, 2 toit, 3 volets
-// et porte, 4 vitre) et chaque instance ses couleurs de mur, de toit et de volets (attributs d'instance).
-// Les volets prennent la couleur du nœud du message qui a bâti la maison ; les vitres s'allument le soir
-// (uniforme uNuit, réglé par la lumière du ciel). Fumée des cheminées et ailes du moulin animées.
+// Une géométrie par modèle et par niveau → 1 InstancedMesh chacun. Chaque face porte sa « part » (attribut
+// aPart : 0 fixe, 1 mur, 2 toit, 3 volets/porte/auvent, 4 vitre) et chaque instance ses couleurs de mur,
+// de toit et de volets. Les vitres s'allument le soir (uniforme uNuit). Fumée des cheminées et ailes du moulin animées.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,8 +20,14 @@ import { creerFumeeDouce } from './fumee.js';
 /** Bandes de fondu (distance caméra, u) : LOD0 ↔ LOD1 puis LOD1 ↔ LOD2 (fondu-lod.js). */
 export const BANDES_MAISONS = { bande1: [36, 50], bande2: [84, 106] };
 
-/** Modèles : 0 pêcheur, 1 étage, 2 longère, 3 croupe (maisons) ; 4 chapelle ; 5 moulin. */
-export const MODELES = ['pecheur', 'etage', 'longere', 'croupe', 'chapelle', 'moulin'];
+/** Nombre de modèles de maisons d'habitation (0..6) ; les édifices uniques commencent à 7. */
+export const NB_MODELES_MAISONS = 7;
+
+/** Modèles : 0..6 maisons (pêcheur, étage, longère, croupe, colombage, boutique, manoir) ; 7 chapelle, 8 moulin, 9 mairie. */
+export const MODELES = ['pecheur', 'etage', 'longere', 'croupe', 'colombage', 'boutique', 'manoir', 'chapelle', 'moulin', 'mairie'];
+
+/** Avancée devant le centre jusqu'au seuil de la porte (u du monde), pour caler l'altitude sur le sol devant la porte. */
+const AVANCE_PORTE = [0.46, 0.50, 0.44, 0.58, 0.52, 0.54, 0.56, 1.05, 0.56, 0.62];
 
 // palettes par style (0 nord : chaux, granit, ardoise ; 1 entre-deux ; 2 sud : ocres et terre cuite)
 const MURS = [
@@ -37,12 +41,18 @@ const TOITS = [
   [0xb5532e, 0xc4683e, 0xa9472b, 0xcf7a4a],
 ];
 const PIERRE = 0x8b877f;
+const PIERRE_CLAIRE = 0xa8a296;
 const PIERRE_SOMBRE = 0x6e6a63;
-const BOIS = 0x6a4529;
+const BOIS = 0x5c3b22;
 const BOIS_CLAIR = 0x8a6440;
 const CADRE = 0xf4f1ea;
 const VITRE = 0x2e3f52;
 const TOILE = 0xeee6d2;
+const FER = 0x2e3034;
+const FEUILLAGE = 0x4e7c3e;
+const FLEUR = 0xd45a46;
+
+const FOND_SOUB = -0.40; // profondeur d'ancrage des soubassements, perrons et poteaux (jamais dans le vide)
 
 // ==================== géométrie ====================
 
@@ -89,9 +99,9 @@ function boite(w, h, d, x, y, z, hex, part = 0, { rotY = 0, varie = 0, graine = 
 }
 
 /** Prisme de pignon : base W × D à y0, faîtage le long de x à y0 + R. */
-function pignon(W, D, R, y0, hex, part) {
-  const xa = -W / 2;
-  const xb = W / 2;
+function pignon(W, D, R, y0, hex, part, ox = 0) {
+  const xa = ox - W / 2;
+  const xb = ox + W / 2;
   const za = -D / 2;
   const zb = D / 2;
   const yt = y0 + R;
@@ -107,23 +117,22 @@ function pignon(W, D, R, y0, hex, part) {
 }
 
 /** Toit à deux pans (faîtage le long de x) : deux plaques épaisses qui débordent, et un faîtage. */
-function toitDeuxPans(W, D, R, y0, { debord = 0.07, epaisseur = 0.045, hex = 0xffffff, part = 2, faitage = true, varie = 0.05 } = {}) {
+function toitDeuxPans(W, D, R, y0, { debord = 0.07, epaisseur = 0.045, hex = 0xffffff, part = 2, faitage = true, varie = 0.05, ox = 0 } = {}) {
   const a = Math.atan2(R, D / 2);
   const L = Math.hypot(R, D / 2);
   const res = [];
   for (const s of [1, -1]) {
     const g = new THREE.BoxGeometry(W + 2 * debord, epaisseur, L + debord);
     g.rotateX(s * a);
-    // milieu du pan, décalé vers l'égout (débord) et vers l'extérieur (épaisseur)
     const cy = y0 + R / 2 - Math.sin(a) * debord / 2 + Math.cos(a) * epaisseur / 2;
     const cz = s * (D / 4 + Math.cos(a) * debord / 2 + Math.sin(a) * epaisseur / 2);
-    g.translate(0, cy, cz);
+    g.translate(ox, cy, cz);
     res.push(piece(g, hex, part, varie, s > 0 ? 3 : 4));
   }
   if (faitage) {
     const f = new THREE.BoxGeometry(W + 2 * debord + 0.02, 0.06, 0.06);
     f.rotateX(Math.PI / 4);
-    f.translate(0, y0 + R + epaisseur * 0.7, 0);
+    f.translate(ox, y0 + R + epaisseur * 0.7, 0);
     res.push(piece(f, hex, part, 0));
   }
   return res;
@@ -137,15 +146,10 @@ function toitCroupe(W, D, R, y0, { debord = 0.08, hex = 0xffffff, part = 2 } = {
   const r = Math.max(0, w - d);
   const yt = y0 + R;
   const v = [
-    // avant (z+)
     -w, yb, d, w, yb, d, r, yt, 0, -w, yb, d, r, yt, 0, -r, yt, 0,
-    // arrière (z-)
     w, yb, -d, -w, yb, -d, -r, yt, 0, w, yb, -d, -r, yt, 0, r, yt, 0,
-    // croupe droite (x+)
     w, yb, d, w, yb, -d, r, yt, 0,
-    // croupe gauche (x-)
     -w, yb, -d, -w, yb, d, -r, yt, 0,
-    // dessous (fermé)
     -w, yb, -d, w, yb, -d, w, yb, d, -w, yb, -d, w, yb, d, -w, yb, d,
   ];
   const g = new THREE.BufferGeometry();
@@ -161,10 +165,10 @@ function cheminee(x, y0, h, z, niveau) {
 }
 
 /**
- * Fenêtre sur la face avant (z = zf), centrée en (x, y), tournée ensuite de `rotY` autour de l'axe vertical
- * (0 avant, π arrière, ±π/2 pignons). LOD0 : cadre, vitre, volets ; LOD1 : vitre seule.
+ * Fenêtre sur la face avant (z = zf), centrée en (x, y), tournée ensuite de `rotY` autour de l'axe vertical.
+ * LOD0 : cadre, vitre, appui, volets (optionnel : jardinière fleurie) ; LOD1 : vitre seule.
  */
-function fenetre(x, y, w, h, zf, rotY, niveau, { volets = true } = {}) {
+function fenetre(x, y, w, h, zf, rotY, niveau, { volets = true, fleurs = false } = {}) {
   const res = [];
   const g = (p) => {
     if (rotY) {
@@ -176,9 +180,15 @@ function fenetre(x, y, w, h, zf, rotY, niveau, { volets = true } = {}) {
   if (niveau === 0) {
     g(boite(w + 0.045, h + 0.045, 0.02, x, y, zf + 0.006, CADRE));
     g(boite(w, h, 0.02, x, y, zf + 0.014, VITRE, 4));
-    g(boite(w + 0.07, 0.025, 0.05, x, y - h / 2 - 0.03, zf + 0.02, CADRE)); // appui
+    g(boite(w + 0.07, 0.025, 0.05, x, y - h / 2 - 0.03, zf + 0.02, CADRE));
     if (volets) {
       for (const s of [-1, 1]) g(boite(w * 0.5, h + 0.02, 0.018, x + s * (w * 0.75 + 0.03), y, zf + 0.016, 0xffffff, 3));
+    }
+    if (fleurs) {
+      g(boite(w + 0.03, 0.036, 0.048, x, y - h / 2 - 0.004, zf + 0.035, BOIS_CLAIR));
+      g(boite(w + 0.01, 0.026, 0.038, x, y - h / 2 + 0.024, zf + 0.036, FEUILLAGE));
+      g(boite(0.032, 0.024, 0.032, x - w * 0.25, y - h / 2 + 0.036, zf + 0.04, FLEUR));
+      g(boite(0.03, 0.024, 0.032, x + w * 0.22, y - h / 2 + 0.034, zf + 0.04, 0xe8b83a));
     }
   } else {
     g(boite(w, h, 0.02, x, y, zf + 0.008, VITRE, 4));
@@ -186,12 +196,23 @@ function fenetre(x, y, w, h, zf, rotY, niveau, { volets = true } = {}) {
   return res;
 }
 
-/** Porte (et sa marche de pierre au LOD0) sur la face avant. */
-function porte(x, w, h, zf, niveau, rotY = 0) {
+/**
+ * Porte avec vrai perron de pierre ancré jusqu'au fond du soubassement (`FOND_SOUB`) :
+ * même sur une légère pente, aucune porte ni marche ne flotte jamais dans le vide.
+ */
+function porte(x, w, h, zf, niveau, rotY = 0, { doubleMarche = true } = {}) {
   const res = [boite(w, h, 0.025, x, 0.08 + h / 2, zf + 0.008, 0xffffff, 3)];
+  // palier haut du perron, descend jusqu'à FOND_SOUB (ancré dans le sol en LOD0 et LOD1)
+  const h1 = 0.08 - FOND_SOUB;
+  res.push(boite(w + 0.14, h1, 0.13, x, FOND_SOUB + h1 / 2, zf + 0.06, PIERRE, 0, { varie: niveau === 0 ? 0.05 : 0, graine: 5 }));
   if (niveau === 0) {
-    res.push(boite(w + 0.05, 0.03, 0.03, x, 0.08 + h + 0.02, zf + 0.012, CADRE));
-    res.push(boite(w + 0.12, 0.06, 0.14, x, 0.05, zf + 0.06, PIERRE, 0, { varie: 0.05, graine: 5 }));
+    res.push(boite(w + 0.06, 0.032, 0.034, x, 0.08 + h + 0.022, zf + 0.014, CADRE));
+    // petite dalle claire sur le palier + marche basse ancrée
+    res.push(boite(w + 0.16, 0.022, 0.14, x, 0.075, zf + 0.062, PIERRE_CLAIRE));
+    if (doubleMarche) {
+      const h2 = 0.028 - FOND_SOUB;
+      res.push(boite(w + 0.2, h2, 0.09, x, FOND_SOUB + h2 / 2, zf + 0.165, PIERRE_SOMBRE, 0, { varie: 0.05, graine: 6 }));
+    }
   }
   if (rotY) for (const p of res) {
     p.rotateY(rotY);
@@ -200,13 +221,25 @@ function porte(x, w, h, zf, niveau, rotY = 0) {
   return res;
 }
 
-/** Corps commun : soubassement de pierre, murs, pignons. */
-function corps(W, D, Hw, R, niveau) {
+/** Chaînes d'angle en pierre (LOD0) sur les 4 coins verticaux d'un corps W × D. */
+function chainesAngle(W, D, Hw, ox = 0) {
+  const res = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      res.push(boite(0.055, Hw - 0.08, 0.055, ox + sx * (W / 2 - 0.01), 0.08 + (Hw - 0.08) / 2, sz * (D / 2 - 0.01), PIERRE_CLAIRE, 0, { varie: 0.04, graine: sx * 3 + sz }));
+    }
+  }
+  return res;
+}
+
+/** Corps commun : soubassement de pierre profond (jusqu'à FOND_SOUB), murs, pignons. */
+function corps(W, D, Hw, R, niveau, ox = 0) {
+  const hSoub = 0.08 - FOND_SOUB;
   const res = [
-    boite(W + 0.04, 0.42, D + 0.04, 0, -0.13, 0, PIERRE, 0, { varie: niveau === 0 ? 0.05 : 0, graine: 2 }),
-    boite(W, Hw - 0.08, D, 0, 0.08 + (Hw - 0.08) / 2, 0, 0xffffff, 1),
+    boite(W + 0.04, hSoub, D + 0.04, ox, FOND_SOUB + hSoub / 2, 0, PIERRE, 0, { varie: niveau === 0 ? 0.05 : 0, graine: 2 }),
+    boite(W, Hw - 0.08, D, ox, 0.08 + (Hw - 0.08) / 2, 0, 0xffffff, 1),
   ];
-  if (R > 0) res.push(pignon(W, D, R, Hw, 0xffffff, 1));
+  if (R > 0) res.push(pignon(W, D, R, Hw, 0xffffff, 1, ox));
   return res;
 }
 
@@ -223,17 +256,20 @@ function pecheur(n) {
     pieces.push(...ch.pieces);
     sorties.push(ch.sortie);
     pieces.push(...porte(-0.08, 0.17, 0.32, D / 2, n));
-    pieces.push(...fenetre(0.27, 0.32, 0.15, 0.17, D / 2, 0, n));
+    pieces.push(...fenetre(0.27, 0.32, 0.15, 0.17, D / 2, 0, n, { fleurs: true }));
     pieces.push(...fenetre(-0.36, 0.32, 0.13, 0.15, D / 2, 0, n, { volets: false }));
     pieces.push(...fenetre(0.1, 0.32, 0.15, 0.17, D / 2, Math.PI, n));
-    if (n === 0) pieces.push(...fenetre(0, Hw + 0.1, 0.1, 0.12, W / 2, Math.PI / 2, n, { volets: false }));
+    if (n === 0) {
+      pieces.push(...fenetre(0, Hw + 0.1, 0.1, 0.12, W / 2, Math.PI / 2, n, { volets: false }));
+      pieces.push(...chainesAngle(W, D, Hw));
+    }
   } else {
     sorties.push([0.36, Hw + 0.64, -0.05]);
   }
   return { geo: mergeGeometries(pieces), sorties };
 }
 
-// ---------- 1 · maison à étage ----------
+// ---------- 1 · maison à étage (avec balconnet) ----------
 function etage(n) {
   const W = 1.0;
   const D = 0.8;
@@ -250,12 +286,16 @@ function etage(n) {
     pieces.push(...porte(0.0, 0.18, 0.34, D / 2, n));
     pieces.push(...fenetre(-0.3, 0.33, 0.14, 0.17, D / 2, 0, n));
     pieces.push(...fenetre(0.3, 0.33, 0.14, 0.17, D / 2, 0, n));
-    for (const x of [-0.3, 0, 0.3]) pieces.push(...fenetre(x, 0.74, 0.13, 0.17, D / 2, 0, n));
+    for (const x of [-0.3, 0, 0.3]) pieces.push(...fenetre(x, 0.74, 0.13, 0.17, D / 2, 0, n, { fleurs: x === 0 }));
     for (const x of [-0.25, 0.25]) pieces.push(...fenetre(x, 0.74, 0.13, 0.17, D / 2, Math.PI, n));
     pieces.push(...fenetre(0.2, 0.33, 0.13, 0.15, D / 2, Math.PI, n, { volets: false }));
     if (n === 0) {
-      // bandeau de pierre entre les étages
-      pieces.push(boite(W + 0.02, 0.035, D + 0.02, 0, 0.55, 0, PIERRE));
+      pieces.push(boite(W + 0.03, 0.035, D + 0.03, 0, 0.54, 0, PIERRE_CLAIRE));
+      pieces.push(...chainesAngle(W, D, Hw));
+      // petit balcon en fer forgé sous la fenêtre centrale de l'étage
+      pieces.push(boite(0.26, 0.025, 0.09, 0, 0.61, D / 2 + 0.045, PIERRE_CLAIRE));
+      pieces.push(boite(0.26, 0.015, 0.015, 0, 0.7, D / 2 + 0.085, FER));
+      for (const bx of [-0.12, 0, 0.12]) pieces.push(boite(0.014, 0.09, 0.014, bx, 0.655, D / 2 + 0.085, FER));
     }
   } else {
     sorties.push([0.42, Hw + 0.57, 0]);
@@ -263,49 +303,53 @@ function etage(n) {
   return { geo: mergeGeometries(pieces), sorties };
 }
 
-// ---------- 2 · longère (avec appentis) ----------
+// ---------- 2 · longère centrée avec appentis ancré ----------
 function longere(n) {
-  const W = 1.7;
+  const W = 1.48;
   const D = 0.68;
   const Hw = 0.52;
-  const R = 0.5;
-  const pieces = [...corps(W, D, Hw, R, n), ...toitDeuxPans(W, D, R, Hw, { varie: n === 0 ? 0.07 : 0, faitage: n < 2 })];
+  const R = 0.48;
+  const ox = -0.18; // centré avec l'appentis (total ≈ 1,88 u symétrique)
+  const pieces = [...corps(W, D, Hw, R, n, ox), ...toitDeuxPans(W, D, R, Hw, { varie: n === 0 ? 0.07 : 0, faitage: n < 2, ox })];
   const sorties = [];
-  // appentis sur le pignon droit
-  pieces.push(boite(0.42, 0.38, 0.5, W / 2 + 0.21, 0.19, -0.04, 0xffffff, 1));
-  const appentis = new THREE.BoxGeometry(0.5, 0.04, 0.6);
+  // appentis sur le pignon droit, avec son propre soubassement profond jusqu'à FOND_SOUB
+  const ax = ox + W / 2 + 0.2;
+  const hSoub = 0.08 - FOND_SOUB;
+  pieces.push(boite(0.42, hSoub, 0.54, ax, FOND_SOUB + hSoub / 2, -0.04, PIERRE, 0, { varie: n === 0 ? 0.05 : 0, graine: 8 }));
+  pieces.push(boite(0.4, 0.34, 0.5, ax, 0.08 + 0.17, -0.04, 0xffffff, 1));
+  const appentis = new THREE.BoxGeometry(0.48, 0.04, 0.6);
   appentis.rotateZ(-0.38);
-  appentis.translate(W / 2 + 0.23, 0.47, -0.04);
+  appentis.translate(ax + 0.02, 0.47, -0.04);
   pieces.push(piece(appentis, 0xffffff, 2, 0, 7));
   if (n < 2) {
     for (const s of [-1, 1]) {
-      const ch = cheminee(s * 0.78, Hw + 0.08, 0.5, 0, n);
+      const ch = cheminee(ox + s * 0.66, Hw + 0.08, 0.5, 0, n);
       pieces.push(...ch.pieces);
       sorties.push(ch.sortie);
     }
-    pieces.push(...porte(-0.25, 0.17, 0.32, D / 2, n));
-    pieces.push(...porte(0.45, 0.24, 0.3, D / 2, n)); // porte de grange
-    pieces.push(...fenetre(-0.58, 0.32, 0.14, 0.16, D / 2, 0, n));
-    pieces.push(...fenetre(0.08, 0.32, 0.14, 0.16, D / 2, 0, n));
-    pieces.push(...fenetre(-0.3, 0.32, 0.14, 0.16, D / 2, Math.PI, n, { volets: false }));
+    pieces.push(...porte(ox - 0.22, 0.17, 0.32, D / 2, n));
+    pieces.push(...porte(ox + 0.38, 0.24, 0.31, D / 2, n, 0, { doubleMarche: false })); // porte de grange
+    pieces.push(...fenetre(ox - 0.5, 0.32, 0.14, 0.16, D / 2, 0, n, { fleurs: true }));
+    pieces.push(...fenetre(ox + 0.06, 0.32, 0.14, 0.16, D / 2, 0, n));
+    pieces.push(...fenetre(-ox + 0.2, 0.32, 0.14, 0.16, D / 2, Math.PI, n, { volets: false }));
     if (n === 0) {
       // lucarne dans le toit
-      pieces.push(boite(0.2, 0.2, 0.2, -0.25, Hw + 0.12, D / 2 - 0.12, 0xffffff, 1));
+      pieces.push(boite(0.2, 0.2, 0.2, ox - 0.22, Hw + 0.12, D / 2 - 0.12, 0xffffff, 1));
       pieces.push(...toitDeuxPans(0.2, 0.22, 0.1, Hw + 0.22, { debord: 0.03, epaisseur: 0.03, faitage: false, varie: 0 }).map((p) => {
         p.rotateY(Math.PI / 2);
-        p.translate(-0.25, 0, D / 2 - 0.12);
+        p.translate(ox - 0.22, 0, D / 2 - 0.12);
         p.computeVertexNormals();
         return p;
       }));
-      pieces.push(...fenetre(-0.25, Hw + 0.12, 0.1, 0.11, D / 2 - 0.02, 0, n, { volets: false }));
+      pieces.push(...fenetre(ox - 0.22, Hw + 0.12, 0.1, 0.11, D / 2 - 0.02, 0, n, { volets: false }));
     }
   } else {
-    sorties.push([-0.78, Hw + 0.62, 0]);
+    sorties.push([ox - 0.66, Hw + 0.62, 0]);
   }
   return { geo: mergeGeometries(pieces), sorties };
 }
 
-// ---------- 3 · maison à toit en croupe (avec auvent) ----------
+// ---------- 3 · maison à toit en croupe (avec auvent ancré) ----------
 function croupe(n) {
   const W = 1.04;
   const D = 0.9;
@@ -318,17 +362,24 @@ function croupe(n) {
     pieces.push(...ch.pieces);
     sorties.push(ch.sortie);
     pieces.push(...porte(0.12, 0.19, 0.36, D / 2, n));
-    pieces.push(...fenetre(-0.24, 0.4, 0.15, 0.22, D / 2, 0, n));
+    pieces.push(...fenetre(-0.24, 0.4, 0.15, 0.22, D / 2, 0, n, { fleurs: true }));
     pieces.push(...fenetre(0.0, 0.42, 0.15, 0.2, D / 2, Math.PI, n));
     pieces.push(...fenetre(0.12, 0.42, 0.15, 0.2, W / 2, Math.PI / 2, n));
     pieces.push(...fenetre(-0.05, 0.42, 0.15, 0.2, W / 2, -Math.PI / 2, n));
     if (n === 0) {
-      // auvent sur poteaux de bois au-dessus de la porte
-      const auvent = new THREE.BoxGeometry(0.5, 0.03, 0.3);
+      // auvent sur poteaux de bois posés sur socles de pierre ancrés jusqu'à FOND_SOUB
+      const auvent = new THREE.BoxGeometry(0.52, 0.032, 0.3);
       auvent.rotateX(0.25);
       auvent.translate(0.12, 0.56, D / 2 + 0.14);
       pieces.push(piece(auvent, 0xffffff, 2));
-      for (const s of [-1, 1]) pieces.push(boite(0.035, 0.5, 0.035, 0.12 + s * 0.22, 0.29, D / 2 + 0.26, BOIS));
+      const hSoc = 0.08 - FOND_SOUB;
+      for (const s of [-1, 1]) {
+        const px = 0.12 + s * 0.22;
+        const pz = D / 2 + 0.26;
+        pieces.push(boite(0.036, 0.48, 0.036, px, 0.31, pz, BOIS));
+        pieces.push(boite(0.07, hSoc, 0.07, px, FOND_SOUB + hSoc / 2, pz, PIERRE));
+      }
+      pieces.push(...chainesAngle(W, D, Hw));
     }
   } else {
     sorties.push([-0.28, Hw + 0.5, -0.16]);
@@ -336,39 +387,172 @@ function croupe(n) {
   return { geo: mergeGeometries(pieces), sorties };
 }
 
-// ---------- 4 · chapelle (clocher en façade, flèche) ----------
+// ---------- 4 · maison à colombages et encorbellement ----------
+function colombage(n) {
+  const W0 = 0.9;
+  const D0 = 0.76;
+  const H0 = 0.52;
+  const W1 = 1.02;
+  const D1 = 0.86;
+  const Hw = 1.0;
+  const R = 0.48;
+  const hSoub = 0.08 - FOND_SOUB;
+  const pieces = [
+    boite(W0 + 0.04, hSoub, D0 + 0.04, 0, FOND_SOUB + hSoub / 2, 0, PIERRE, 0, { varie: n === 0 ? 0.05 : 0, graine: 12 }),
+    boite(W0, H0 - 0.08, D0, 0, 0.08 + (H0 - 0.08) / 2, 0, PIERRE_CLAIRE, 0, { varie: n === 0 ? 0.04 : 0, graine: 13 }),
+    boite(W1, Hw - H0, D1, 0, H0 + (Hw - H0) / 2, 0, 0xffffff, 1),
+    pignon(W1, D1, R, Hw, 0xffffff, 1),
+    ...toitDeuxPans(W1, D1, R, Hw, { debord: 0.09, varie: n === 0 ? 0.06 : 0, faitage: n < 2 }),
+  ];
+  const sorties = [];
+  if (n < 2) {
+    const ch = cheminee(-0.34, Hw + 0.14, 0.46, -0.06, n);
+    pieces.push(...ch.pieces);
+    sorties.push(ch.sortie);
+    pieces.push(...porte(-0.14, 0.17, 0.34, D0 / 2, n));
+    pieces.push(...fenetre(0.22, 0.32, 0.14, 0.16, D0 / 2, 0, n));
+    pieces.push(...fenetre(-0.24, 0.75, 0.14, 0.17, D1 / 2, 0, n, { fleurs: true }));
+    pieces.push(...fenetre(0.24, 0.75, 0.14, 0.17, D1 / 2, 0, n));
+    pieces.push(...fenetre(0, 0.75, 0.15, 0.17, D1 / 2, Math.PI, n));
+    if (n === 0) {
+      // poutres d'encorbellement (sablières, poteaux d'angle, corbeaux)
+      pieces.push(boite(W1 + 0.03, 0.04, D1 + 0.03, 0, H0 + 0.01, 0, BOIS));
+      pieces.push(boite(W1 + 0.02, 0.032, D1 + 0.02, 0, Hw - 0.015, 0, BOIS));
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          pieces.push(boite(0.038, Hw - H0, 0.038, sx * (W1 / 2 - 0.008), (H0 + Hw) / 2, sz * (D1 / 2 - 0.008), BOIS));
+        }
+        // corbeaux en bois soutenant l'encorbellement
+        pieces.push(boite(0.04, 0.06, 0.09, sx * 0.34, H0 - 0.03, D0 / 2 + 0.02, BOIS));
+      }
+      // meneau central et diagonales de colombage sur la façade avant
+      pieces.push(boite(0.032, Hw - H0, 0.022, 0, (H0 + Hw) / 2, D1 / 2 + 0.004, BOIS));
+      for (const s of [-1, 1]) {
+        const diag = new THREE.BoxGeometry(0.026, 0.34, 0.018);
+        diag.rotateZ(s * 0.62);
+        diag.translate(s * 0.42, H0 + 0.24, D1 / 2 + 0.005);
+        pieces.push(piece(diag, BOIS));
+      }
+      // fenêtre de pignon
+      pieces.push(...fenetre(0, Hw + 0.14, 0.1, 0.13, W1 / 2, Math.PI / 2, n, { volets: false }));
+    }
+  } else {
+    sorties.push([-0.34, Hw + 0.64, -0.06]);
+  }
+  return { geo: mergeGeometries(pieces), sorties };
+}
+
+// ---------- 5 · boutique / échoppe de ville (auvent rayé, vitrine, enseigne) ----------
+function boutique(n) {
+  const W = 1.08;
+  const D = 0.82;
+  const Hw = 0.94;
+  const R = 0.36;
+  const pieces = [...corps(W, D, Hw, R, n), ...toitDeuxPans(W, D, R, Hw, { varie: n === 0 ? 0.06 : 0, faitage: n < 2 })];
+  const sorties = [];
+  if (n < 2) {
+    const ch = cheminee(0.36, Hw + 0.06, 0.45, -0.08, n);
+    pieces.push(...ch.pieces);
+    sorties.push(ch.sortie);
+    // devanture de boutique en bois teinté (part 3), grande vitrine allumée le soir, porte à droite
+    pieces.push(boite(W * 0.92, 0.38, 0.03, 0, 0.27, D / 2 + 0.006, 0xffffff, 3));
+    pieces.push(boite(0.46, 0.24, 0.025, -0.18, 0.28, D / 2 + 0.016, VITRE, 4));
+    pieces.push(...porte(0.28, 0.18, 0.34, D / 2, n));
+    // auvent rayé au-dessus de la devanture (visible LOD0 & LOD1)
+    const nbBandes = n === 0 ? 6 : 2;
+    for (let k = 0; k < nbBandes; k++) {
+      const bw = (W * 0.94) / nbBandes;
+      const bx = -W * 0.47 + (k + 0.5) * bw;
+      const band = new THREE.BoxGeometry(bw + 0.002, 0.022, 0.26);
+      band.rotateX(0.34);
+      band.translate(bx, 0.5, D / 2 + 0.12);
+      pieces.push(piece(band, k % 2 === 0 ? 0xffffff : TOILE, k % 2 === 0 ? 3 : 0));
+    }
+    // fenêtres de l'étage
+    for (const x of [-0.28, 0.28]) pieces.push(...fenetre(x, 0.72, 0.14, 0.17, D / 2, 0, n, { fleurs: x < 0 }));
+    pieces.push(...fenetre(0, 0.72, 0.15, 0.17, D / 2, Math.PI, n));
+    if (n === 0) {
+      // bandeau et enseigne suspendue en fer forgé
+      pieces.push(boite(W + 0.02, 0.032, D + 0.02, 0, 0.52, 0, PIERRE_CLAIRE));
+      pieces.push(boite(0.016, 0.016, 0.22, -W / 2 + 0.02, 0.56, D / 2 + 0.11, FER));
+      pieces.push(boite(0.018, 0.11, 0.13, -W / 2 + 0.02, 0.48, D / 2 + 0.16, BOIS_CLAIR));
+      pieces.push(...chainesAngle(W, D, Hw));
+    }
+  } else {
+    sorties.push([0.36, Hw + 0.55, -0.08]);
+  }
+  return { geo: mergeGeometries(pieces), sorties };
+}
+
+// ---------- 6 · manoir côtier / maison bourgeoise à tourelle ----------
+function manoir(n) {
+  const W = 1.18;
+  const D = 0.88;
+  const Hw = 0.98;
+  const R = 0.36;
+  const pieces = [...corps(W, D, Hw, 0, n), ...toitCroupe(W, D, R, Hw)];
+  // tourelle d'angle octogonale à l'avant-gauche, ancrée jusqu'à FOND_SOUB
+  const tx = -W / 2 + 0.04;
+  const tz = D / 2 - 0.06;
+  const seg = [8, 6, 5][n];
+  const hTourelle = Hw + 0.26 - FOND_SOUB;
+  pieces.push(piece(new THREE.CylinderGeometry(0.24, 0.26, 0.08 - FOND_SOUB, seg).translate(tx, FOND_SOUB + (0.08 - FOND_SOUB) / 2, tz), PIERRE, 0, n === 0 ? 0.05 : 0, 15));
+  pieces.push(piece(new THREE.CylinderGeometry(0.22, 0.23, Hw + 0.2 - 0.08, seg).translate(tx, 0.08 + (Hw + 0.2 - 0.08) / 2, tz), 0xffffff, 1));
+  pieces.push(piece(new THREE.ConeGeometry(0.29, 0.52, seg).translate(tx, Hw + 0.2 + 0.25, tz), 0xffffff, 2, n === 0 ? 0.05 : 0, 16));
+  const sorties = [];
+  if (n < 2) {
+    const ch = cheminee(0.36, Hw + 0.06, 0.48, -0.14, n);
+    pieces.push(...ch.pieces);
+    sorties.push(ch.sortie);
+    pieces.push(...porte(0.14, 0.2, 0.36, D / 2, n));
+    pieces.push(...fenetre(0.42, 0.34, 0.13, 0.18, D / 2, 0, n));
+    for (const x of [0.1, 0.42]) pieces.push(...fenetre(x, 0.74, 0.13, 0.18, D / 2, 0, n));
+    pieces.push(...fenetre(tx, 0.82, 0.09, 0.15, tz + 0.22, 0, n, { volets: false }));
+    for (const x of [-0.24, 0.24]) pieces.push(...fenetre(x, 0.74, 0.14, 0.18, D / 2, Math.PI, n));
+    pieces.push(...fenetre(0.05, 0.74, 0.14, 0.18, W / 2, Math.PI / 2, n));
+    if (n === 0) {
+      pieces.push(boite(W + 0.03, 0.036, D + 0.03, 0, 0.54, 0, PIERRE_CLAIRE));
+      pieces.push(boite(0.018, 0.14, 0.018, tx, Hw + 0.74, tz, FER)); // épi de faîtage
+      pieces.push(...chainesAngle(W, D, Hw));
+    }
+  } else {
+    sorties.push([0.36, Hw + 0.58, -0.14]);
+  }
+  void hTourelle;
+  return { geo: mergeGeometries(pieces), sorties };
+}
+
+// ---------- 7 · chapelle (clocher en façade, flèche, contreforts ancrés) ----------
 function chapelle(n) {
   const W = 0.86;
   const D = 1.55;
   const Hw = 0.82;
   const R = 0.55;
-  // nef : faîtage le long de z (façade en z+), donc on construit le long de x puis on tourne
   const nef = [...corps(D, W, Hw, R, n), ...toitDeuxPans(D, W, R, Hw, { varie: n === 0 ? 0.05 : 0, faitage: n < 2 })];
   for (const p of nef) {
     p.rotateY(Math.PI / 2);
     p.computeVertexNormals();
   }
   const pieces = [...nef];
-  // clocher carré en façade, flèche à 4 pans
   const T = 0.44;
   const zt = D / 2 - 0.05;
-  pieces.push(boite(T + 0.05, 0.42, T + 0.05, 0, -0.13, zt, PIERRE));
+  const hSoub = 0.08 - FOND_SOUB;
+  pieces.push(boite(T + 0.05, hSoub, T + 0.05, 0, FOND_SOUB + hSoub / 2, zt, PIERRE));
   pieces.push(boite(T, 1.75, T, 0, 0.08 + 1.75 / 2, zt, 0xffffff, 1));
-  const fleche = new THREE.ConeGeometry(T * 0.76, 0.8, 4, 1);
+  const fleche = new THREE.ConeGeometry(T * 0.76, 0.82, 4, 1);
   fleche.rotateY(Math.PI / 4);
-  fleche.translate(0, 1.83 + 0.4, zt);
+  fleche.translate(0, 1.83 + 0.41, zt);
   pieces.push(piece(fleche, 0xffffff, 2, 0.04, 3));
   if (n < 2) {
-    // abat-sons du clocher (4 faces), porte, rosace, baies de la nef
     for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       const b = boite(0.16, 0.26, 0.02, 0, 1.52, T / 2 + 0.005, 0x2a2420);
-      b.rotateY(r); // autour de l'axe du clocher, puis à sa place
+      b.rotateY(r);
       b.translate(0, 0, zt);
       b.computeVertexNormals();
       pieces.push(b);
     }
-    pieces.push(...porte(0, 0.2, 0.42, zt + T / 2, n));
-    const rosace = new THREE.CylinderGeometry(0.075, 0.075, 0.02, n === 0 ? 10 : 6);
+    pieces.push(...porte(0, 0.22, 0.42, zt + T / 2, n));
+    const rosace = new THREE.CylinderGeometry(0.08, 0.08, 0.02, n === 0 ? 10 : 6);
     rosace.rotateX(Math.PI / 2);
     rosace.translate(0, 1.05, zt + T / 2 + 0.012);
     pieces.push(piece(rosace, VITRE, 4));
@@ -378,33 +562,84 @@ function chapelle(n) {
       }
     }
     if (n === 0) {
-      // croix au sommet de la flèche
-      pieces.push(boite(0.025, 0.2, 0.025, 0, 2.72, zt, 0x3a3a3a));
-      pieces.push(boite(0.11, 0.025, 0.025, 0, 2.76, zt, 0x3a3a3a));
-      // contreforts
-      for (const s of [-1, 1]) for (const z of [-0.6, -0.05]) pieces.push(boite(0.09, 0.5, 0.14, s * (W / 2 + 0.04), 0.25, z, PIERRE));
+      pieces.push(boite(0.025, 0.22, 0.025, 0, 2.74, zt, FER));
+      pieces.push(boite(0.12, 0.025, 0.025, 0, 2.78, zt, FER));
+      // cloche dorée visible dans l'ouverture du clocher
+      pieces.push(piece(new THREE.ConeGeometry(0.055, 0.08, 6).translate(0, 1.5, zt), 0xcfa44a));
+      // contreforts ancrés jusqu'au fond
+      const hContre = 0.56 - FOND_SOUB;
+      for (const s of [-1, 1]) for (const z of [-0.6, -0.05]) pieces.push(boite(0.1, hContre, 0.14, s * (W / 2 + 0.04), FOND_SOUB + hContre / 2, z, PIERRE));
     }
   }
   return { geo: mergeGeometries(pieces), sorties: [] };
 }
 
-// ---------- 5 · moulin à vent (tour de pierre blanchie, chapeau conique) ----------
+// ---------- 8 · moulin à vent (tour de pierre blanchie, chapeau conique, galerie) ----------
 const MOYEU_MOULIN = [0, 1.48, 0.47];
 function moulin(n) {
   const pieces = [];
   const seg = [10, 8, 6][n];
-  pieces.push(piece(new THREE.CylinderGeometry(0.5, 0.52, 0.3, seg).translate(0, -0.05, 0), PIERRE, 0, n === 0 ? 0.05 : 0, 4));
+  const hSoub = 0.1 - FOND_SOUB;
+  pieces.push(piece(new THREE.CylinderGeometry(0.5, 0.53, hSoub, seg).translate(0, FOND_SOUB + hSoub / 2, 0), PIERRE, 0, n === 0 ? 0.05 : 0, 4));
   pieces.push(piece(new THREE.CylinderGeometry(0.36, 0.47, 1.45, seg).translate(0, 0.1 + 0.725, 0), 0xffffff, 1, 0, 0));
   pieces.push(piece(new THREE.ConeGeometry(0.44, 0.55, seg).translate(0, 1.55 + 0.27, 0), 0xffffff, 2, n === 0 ? 0.05 : 0, 6));
-  // arbre moteur qui sort du chapeau
   pieces.push(piece(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6).rotateX(Math.PI / 2).translate(0, MOYEU_MOULIN[1], 0.33), BOIS));
   if (n < 2) {
     pieces.push(...porte(0, 0.2, 0.38, 0.465, n));
     pieces.push(...fenetre(0, 0.85, 0.1, 0.13, 0.425, 0, n, { volets: false }));
     pieces.push(...fenetre(0, 1.2, 0.09, 0.12, 0.395, Math.PI / 2, n, { volets: false }));
     if (n === 0) {
-      // galerie de bois à mi-hauteur
+      // galerie de bois à mi-hauteur avec poteaux de garde-corps
       pieces.push(piece(new THREE.CylinderGeometry(0.58, 0.58, 0.04, seg).translate(0, 0.62, 0), BOIS_CLAIR, 0, 0.06, 8));
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        pieces.push(boite(0.024, 0.16, 0.024, Math.cos(a) * 0.55, 0.71, Math.sin(a) * 0.55, BOIS));
+      }
+    }
+  }
+  return { geo: mergeGeometries(pieces), sorties: [] };
+}
+
+// ---------- 9 · mairie / maison commune à beffroi et horloge ----------
+function mairie(n) {
+  const W = 1.32;
+  const D = 0.92;
+  const Hw = 0.96;
+  const R = 0.36;
+  const pieces = [...corps(W, D, Hw, 0, n), ...toitCroupe(W, D, R, Hw)];
+  // beffroi central au sommet du toit
+  const B = 0.34;
+  pieces.push(boite(B, 0.56, B, 0, Hw + R + 0.16, 0.06, 0xffffff, 1));
+  const toitB = new THREE.ConeGeometry(B * 0.82, 0.36, 4, 1);
+  toitB.rotateY(Math.PI / 4);
+  toitB.translate(0, Hw + R + 0.44 + 0.18, 0.06);
+  pieces.push(piece(toitB, 0xffffff, 2, 0.04, 19));
+  if (n < 2) {
+    // grand perron et porte double en façade
+    pieces.push(...porte(0, 0.26, 0.38, D / 2, n));
+    for (const x of [-0.42, 0.42]) {
+      pieces.push(...fenetre(x, 0.34, 0.15, 0.2, D / 2, 0, n));
+      pieces.push(...fenetre(x, 0.74, 0.15, 0.2, D / 2, 0, n));
+    }
+    pieces.push(...fenetre(0, 0.74, 0.17, 0.22, D / 2, 0, n, { fleurs: true }));
+    for (const x of [-0.36, 0, 0.36]) pieces.push(...fenetre(x, 0.74, 0.14, 0.18, D / 2, Math.PI, n, { volets: false }));
+    for (const s of [-1, 1]) pieces.push(...fenetre(0, 0.74, 0.14, 0.18, W / 2, s * Math.PI / 2, n, { volets: false }));
+    // cadran d'horloge sur la façade du beffroi
+    const cadran = new THREE.CylinderGeometry(0.11, 0.11, 0.025, n === 0 ? 10 : 6);
+    cadran.rotateX(Math.PI / 2);
+    cadran.translate(0, Hw + R + 0.26, 0.06 + B / 2 + 0.008);
+    pieces.push(piece(cadran, CADRE));
+    if (n === 0) {
+      // aiguilles de l'horloge, fronton au-dessus de l'entrée, bandeau et drapeau/mât
+      pieces.push(boite(0.014, 0.07, 0.015, 0, Hw + R + 0.29, 0.06 + B / 2 + 0.022, FER));
+      pieces.push(boite(0.055, 0.014, 0.015, 0.022, Hw + R + 0.26, 0.06 + B / 2 + 0.022, FER));
+      pieces.push(boite(W + 0.03, 0.04, D + 0.03, 0, 0.54, 0, PIERRE_CLAIRE));
+      pieces.push(...chainesAngle(W, D, Hw));
+      // petit fronton d'entrée et colonnes
+      pieces.push(boite(0.42, 0.04, 0.12, 0, 0.5, D / 2 + 0.05, PIERRE_CLAIRE));
+      // mât et girouette au sommet du beffroi
+      pieces.push(boite(0.02, 0.26, 0.02, 0, Hw + R + 0.92, 0.06, FER));
+      pieces.push(boite(0.13, 0.07, 0.014, 0.065, Hw + R + 0.99, 0.06, 0xffffff, 3));
     }
   }
   return { geo: mergeGeometries(pieces), sorties: [] };
@@ -430,9 +665,9 @@ function ailesMoulin() {
   return g;
 }
 
-const CONSTRUCTEURS = [pecheur, etage, longere, croupe, chapelle, moulin];
+const CONSTRUCTEURS = [pecheur, etage, longere, croupe, colombage, boutique, manoir, chapelle, moulin, mairie];
 
-/** Géométrie d'un modèle (0..5) à un niveau (0..2), pied en (0, 0, 0), façade vers +z ; et sorties de fumée. */
+/** Géométrie d'un modèle (0..9) à un niveau (0..2), pied en (0, 0, 0), façade vers +z ; et sorties de fumée. */
 export function construireMaison(modele, niveau) {
   const r = CONSTRUCTEURS[modele](niveau);
   r.geo.computeBoundingSphere();
@@ -517,7 +752,7 @@ export function creerSystemeMaisons() {
   const base = materiauMaisons(uNuit);
   const materiaux = [0, 1, 2].map((n) => materiauFondu(base, n, BANDES_MAISONS));
 
-  const plafond = (modele) => (modele >= 4 ? 1 : PLAFONDS_VILLAGE.maisons);
+  const plafond = (modele) => (modele >= NB_MODELES_MAISONS ? 1 : PLAFONDS_VILLAGE.maisons);
   const sortiesModele = [];
   const meshs = CONSTRUCTEURS.map((_, modele) => [0, 1, 2].map((n) => {
     const { geo, sorties } = construireMaison(modele, n);
@@ -535,15 +770,11 @@ export function creerSystemeMaisons() {
     return m;
   }));
 
-  // ailes du moulin (une seule instance au plus), toujours au même niveau de détail
   const ailes = new THREE.Mesh(ailesMoulin(), new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }));
   ailes.castShadow = true;
   ailes.visible = false;
   groupe.add(ailes);
 
-  // fumée des cheminées (une partie des maisons seulement, village.js) : 12 bouffées par cheminée, des
-  // particules douces toujours face à la caméra (bord en dégradé, contour un peu bosselé) qui se fondent en un
-  // panache continu couché par le vent ; opacité par bouffée (aOpacite), plus sombre la nuit (uLumiere)
   const PAR_CHEMINEE = 12;
   const capFumee = PLAFONDS_VILLAGE.maisons * PAR_CHEMINEE;
   const { mesh: fumee, opacites, uLumiere: uLumiereFumee } = creerFumeeDouce(capFumee, 0xdedbd5);
@@ -556,7 +787,7 @@ export function creerSystemeMaisons() {
   const dummy = new THREE.Object3D();
   const derniereCam = new THREE.Vector3(Infinity, Infinity, Infinity);
   let instances = [];
-  let sources = []; // sorties de fumée dans le monde
+  let sources = [];
   let moulinMonde = null;
 
   function reconstruire() {
@@ -584,53 +815,58 @@ export function creerSystemeMaisons() {
   }
 
   /**
-   * Pose les maisons, la chapelle et le moulin de `village` (calculerVillage, coordonnées logiques).
-   * @param yTerrain (lx, lz) → hauteur du sol dans le monde (terrasses comprises)
+   * Pose les maisons, la chapelle, le moulin et la mairie de `village` (coordonnées logiques).
+   * Chaque bâtiment s'ancre sur le plus bas entre son centre et le sol devant sa porte (borné), pour que
+   * le perron et la porte posent toujours sur la terre visible sans flotter.
    */
   function poser(village, echelleMonde, yTerrain, cameraPos) {
     const liste = [];
     for (const m of village.maisons) liste.push({ ...m, couleurs: couleursMaison(m) });
-    if (village.chapelle) liste.push({ ...village.chapelle, modele: 4, echelle: 1, lumiere: 0.8, couleurs: { mur: 0xeee8da, toit: TOITS[0][0], volet: BOIS } });
-    if (village.moulin) liste.push({ ...village.moulin, modele: 5, echelle: 1, lumiere: 0, couleurs: { mur: 0xf2eee4, toit: 0x6b5038, volet: BOIS } });
+    if (village.chapelle) liste.push({ ...village.chapelle, modele: 7, echelle: 1, lumiere: 0.8, couleurs: { mur: 0xeee8da, toit: TOITS[0][0], volet: BOIS } });
+    if (village.moulin) liste.push({ ...village.moulin, modele: 8, echelle: 1, lumiere: 0, couleurs: { mur: 0xf2eee4, toit: 0x6b5038, volet: BOIS } });
+    if (village.mairie) {
+      const fondateur = village.lieux?.[0]?.fondateur ?? 'noeud-c';
+      const coulFond = couleursMaison({ noeud: fondateur, style: 1, teinte: 0.2 }).volet;
+      liste.push({ ...village.mairie, modele: 9, echelle: 1, lumiere: 0.9, couleurs: { mur: 0xf0e7d4, toit: TOITS[0][1], volet: coulFond } });
+    }
     instances = liste.map((m) => {
       const x = m.x * echelleMonde;
       const z = m.z * echelleMonde;
-      const y = yTerrain(m.x, m.z) - 0.02;
+      const ech = m.echelle ?? 1;
+      const yC = yTerrain(m.x, m.z);
+      const dP = ((AVANCE_PORTE[m.modele] ?? 0.48) * ech) / echelleMonde;
+      const yP = yTerrain(m.x + Math.sin(m.rot) * dP, m.z + Math.cos(m.rot) * dP);
+      // cale le seuil sur le sol devant la porte sans enterrer la maison sur l'arrière
+      const y = Math.max(yC - 0.14, Math.min(yC, yP + 0.02)) - 0.015;
       const dist = cameraPos ? Math.hypot(cameraPos.x - x, cameraPos.y - y, cameraPos.z - z) : 100;
       return {
-        x, y, z, rot: m.rot, modele: m.modele, echelle: m.echelle ?? 1, lumiere: m.lumiere ?? 0, couleurs: m.couleurs,
+        x, y, z, rot: m.rot, modele: m.modele, echelle: ech, lumiere: m.lumiere ?? 0, couleurs: m.couleurs,
         fume: Boolean(m.fume), niveau: niveauDominant(dist, BANDES_MAISONS), niveaux: niveauxVisibles(dist, BANDES_MAISONS),
       };
     });
-    // sorties de fumée (modèle LOD0, dans le monde)
     sources = [];
     const v = new THREE.Vector3();
     for (const a of instances) {
-      if (!a.fume || a.modele >= 4) continue;
+      if (!a.fume || a.modele >= NB_MODELES_MAISONS || !sortiesModele[a.modele]?.length) continue;
       dummy.position.set(a.x, a.y, a.z);
       dummy.rotation.set(0, a.rot, 0);
       dummy.scale.setScalar(a.echelle);
       dummy.updateMatrix();
-      // un seul feu par maison : la première cheminée
       v.set(...sortiesModele[a.modele][0]).applyMatrix4(dummy.matrix);
       const graine = Math.abs(a.x * 0.37 + a.z * 0.61);
       sources.push({ x: v.x, y: v.y, z: v.z, phase: graine % 1, force: 0.7 + 0.3 * ((graine * 7.3) % 1) });
     }
     sources = sources.slice(0, capFumee / PAR_CHEMINEE);
     fumee.count = sources.length * PAR_CHEMINEE;
-    const mo = instances.find((a) => a.modele === 5);
+    const mo = instances.find((a) => a.modele === 8);
     moulinMonde = mo ?? null;
     ailes.visible = Boolean(mo);
     reconstruire();
     if (cameraPos) derniereCam.copy(cameraPos);
   }
 
-  /**
-   * Fumée : chaque bouffée sort étroite et assez dense, monte en ralentissant, se couche dans le vent commun
-   * (plus fort en hauteur), gonfle et s'efface ; un peu de turbulence. Ailes du moulin qui tournent.
-   */
   function animer(temps) {
-    const DUREE = 8; // secondes de vie d'une bouffée
+    const DUREE = 8;
     for (let i = 0; i < sources.length; i++) {
       const s = sources[i];
       for (let k = 0; k < PAR_CHEMINEE; k++) {
@@ -644,7 +880,7 @@ export function creerSystemeMaisons() {
           s.z + VENT.z * derive + Math.cos(temps * 0.7 + k * 2.3 + i) * remous,
         );
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(0.2 + 0.95 * p ** 0.75); // diamètre de la particule (son cœur est plus petit)
+        dummy.scale.setScalar(0.2 + 0.95 * p ** 0.75);
         dummy.updateMatrix();
         fumee.setMatrixAt(i * PAR_CHEMINEE + k, dummy.matrix);
         opacites.setX(i * PAR_CHEMINEE + k, 0.62 * s.force * smooth(0, 0.05, p) * (1 - p) ** 1.5);
@@ -686,7 +922,7 @@ export function creerSystemeMaisons() {
   /** Part de fenêtres allumées : 0 en plein jour, 1 la nuit. */
   function reglerNuit(v) {
     uNuit.value = v;
-    uLumiereFumee.value = 1 - 0.62 * v; // la nuit, la fumée est grise, pas blanche
+    uLumiereFumee.value = 1 - 0.62 * v;
   }
 
   function statsLOD() {
@@ -694,9 +930,10 @@ export function creerSystemeMaisons() {
     for (const a of instances) n[a.niveau]++;
     return {
       total: instances.length,
-      maisons: instances.filter((a) => a.modele < 4).length,
-      chapelle: instances.some((a) => a.modele === 4),
-      moulin: instances.some((a) => a.modele === 5),
+      maisons: instances.filter((a) => a.modele < NB_MODELES_MAISONS).length,
+      chapelle: instances.some((a) => a.modele === 7),
+      moulin: instances.some((a) => a.modele === 8),
+      mairie: instances.some((a) => a.modele === 9),
       lod0: n[0], lod1: n[1], lod2: n[2],
     };
   }

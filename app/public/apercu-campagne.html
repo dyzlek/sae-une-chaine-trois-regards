@@ -24,12 +24,13 @@
 import * as THREE from 'three';
 import { materiauVivant, ajouterAnim } from '/oeuvre/materiaux.js';
 import {
-  geometrieMouton, geometrieVache, geometrieCheval, geometrieChien, geometrieHabitant, geometriePecheur, geometrieBerger,
-  geometrieDauphin, geometrieBaleine,
+  geometrieMouton, geometrieVache, geometrieCheval, geometrieChien, geometrieHabitant, geometrieMarchand,
+  geometrieCharrette, geometrieRoue, geometriePapillon, geometrieOiseau,
+  geometriePecheur, geometrieBerger, geometrieDauphin, geometrieBaleine,
 } from '/oeuvre/faune.js';
 import {
   geometrieBle, geometrieLavande, geometrieTournesol, geometrieBalle, geometrieEpouvantail, geometrieEtal,
-  geometrieFontaine, geometriePuits, geometrieSillon, geometriePiquet, geometrieLisses,
+  geometrieFontaine, geometriePuits, geometrieLinge, geometrieSillon, geometriePiquet, geometrieLisses,
 } from '/oeuvre/cultures.js';
 import { geometrieFleur } from '/oeuvre/ambiance.js';
 import { ESPECES_FLEURS } from '/oeuvre/vegetation.js';
@@ -92,9 +93,10 @@ bete('cheval (broute)', geometrieCheval(), 0.2, 0xb8b2a8, [1.5, 0, 0, 0], 0.45);
 bete('chien', geometrieChien(), 1.8, 0xffffff, [0, 1, 0, 0], 0.65);
 poser('habitant', geometrieHabitant(false), {}, 3.1, Y1, 0, { echelle: E, couleur: 0x3f6aa0, anim: [0, 1, 0, 0], corps: { foulee: 0.5 } });
 poser('habitant (chapeau)', geometrieHabitant(true), {}, 4.2, Y1, 0, { echelle: E, couleur: 0xb0583f, anim: [0, 0, 0, 0.5], corps: { foulee: 0.5 } });
-poser('pêcheur', geometriePecheur(), { teinte: false }, 5.6, Y1 + 0.6, 0, { echelle: E, rot: -1.2 });
-poser('berger', geometrieBerger(), { teinte: false }, 7.3, Y1, 0, { echelle: E });
-poser('épouvantail', geometrieEpouvantail(), {}, 8.8, Y1, 0, { echelle: E * 0.8, couleur: 0x3f5f8a });
+poser('marchand', geometrieMarchand(), {}, 5.1, Y1, 0, { echelle: E, couleur: 0x6a8a4a, anim: [0, 0.25, 0, 0.3], corps: { foulee: 0.35 } });
+poser('pêcheur', geometriePecheur(), { teinte: false }, 6.3, Y1 + 0.6, 0, { echelle: E, rot: -1.2 });
+poser('berger', geometrieBerger(), { teinte: false }, 7.8, Y1, 0, { echelle: E });
+poser('épouvantail', geometrieEpouvantail(), {}, 9.1, Y1, 0, { echelle: E * 0.8, couleur: 0x3f5f8a });
 
 // 2. fleurs : 6 espèces, 5 couleurs chacune (×4)
 const Y2 = 2.2;
@@ -116,9 +118,14 @@ poser('balle de foin', geometrieBalle(), { teinte: false }, -1.4, Y3, 0, { echel
 for (let i = 0; i < 3; i++) poser('sillon', geometrieSillon(), {}, -0.4, Y3, -0.5 + i * 0.45, { echelle: F * 0.9, rot: 0, couleur: 0x7b5b3f });
 for (let i = 0; i < 3; i++) poser('piquet', geometriePiquet(), { teinte: false }, 2.3 + i * 0.9, Y3, 0.6, { echelle: F, rot: 0 });
 for (let i = 0; i < 2; i++) poser('lisses', geometrieLisses(), { teinte: false }, 2.3 + i * 0.9, Y3, 0.6, { echelle: [0.9, F, F], rot: 0 });
-poser('étal', geometrieEtal(), {}, 5.2, Y3, 0, { echelle: F, couleur: 0xc8553d, rot: -0.3 });
-poser('fontaine', geometrieFontaine(), { teinte: false }, 7.2, Y3, 0, { echelle: F });
-poser('puits', geometriePuits(), { teinte: false }, 9.0, Y3, 0, { echelle: F, rot: -0.4 });
+poser('étal', geometrieEtal(), {}, 4.6, Y3, 0, { echelle: F, couleur: 0xc8553d, rot: -0.3 });
+poser('fontaine', geometrieFontaine(), { teinte: false }, 6.4, Y3, 0, { echelle: F });
+poser('puits', geometriePuits(), { teinte: false }, 8.0, Y3, 0, { echelle: F, rot: -0.4 });
+poser('linge', geometrieLinge(), { linge: true }, 9.6, Y3, 0, { echelle: F, couleur: 0x4580b5, rot: -0.2 });
+poser('charrette', geometrieCharrette(), {}, -6.5, Y3, 0.6, { echelle: F, couleur: 0xc8553d, rot: -0.5 });
+poser('roue', geometrieRoue(), { teinte: false }, -6.1, Y3 + 0.24, 0.7, { echelle: F, rot: -0.5 });
+poser('papillon', geometriePapillon(), {}, -4.8, Y3 + 0.6, 0.5, { echelle: 5, couleur: 0xf7dc52 });
+poser('oiseau', geometrieOiseau(), { teinte: false }, 6.8, Y3 + 0.02, 0.7, { echelle: 4 });
 
 // 4. mer : dauphin (×2,5) et baleine (×0,6), la ligne d'eau en transparence
 const Y4 = -3.6;

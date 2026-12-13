@@ -1,6 +1,6 @@
 // O1 / O2 · Scène Three.js low-poly de l'œuvre (bible §6, §6.4 ; aube chaude de l'esquisse 1 & relief esquisse 3).
 //
-// - Terrain low-poly haute finesse (`192 × 192` perturbé par Mulberry32, `flatShading: true`) :
+// - Terrain low-poly à finesse adaptative (128 × 128 → 512 × 512 selon le nombre de réponses, perturbé par Mulberry32, `flatShading: true`) :
 //   arête vive du cratère volcanique inversé, basalte anthracite `#2C2C34` et fond de cratère `#FF4500`,
 //   disque de lave émissif interne, plages dorées plates, collines vertes, falaises grises et neiges d'altitude.
 // - Transition douce en 1,5 s (T4 / bible §6.3) entre deux états de la chaîne en direct.
@@ -10,6 +10,11 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAILLE, COTE, COULEURS, fbm, n as bruitTerrain } from './terrain.js';
 import { mulberry32, smoothstep, clamp } from './alea.js';
@@ -32,20 +37,53 @@ import { creerSystemeCultures } from './cultures.js';
 import { creerSystemeFaune } from './faune.js';
 import { creerRues } from './rues.js';
 import { creerEtiquettes } from './etiquettes.js';
+import { creerNavigationCamera } from './camera.js';
+import {
+  calculerNature, creerSystemeNature, preparerNiveauxLacs, appliquerLacs,
+  preparerNiveauxRivieres, appliquerRivieres, dansLac, distanceRiviere,
+} from './nature.js';
+import { creerPaysageSonore } from './son.js';
 import { Y_PONTON } from './port.js';
 
-const ECHELLE_MONDE = 3.4;
-const TAILLE_MONDE = TAILLE * ECHELLE_MONDE; // 122,4 unités (grand archipel aéré)
+const ECHELLE_MONDE_MIN = 3.4;
+const ECHELLE_MONDE_MAX = 5.6;
 export const ECHELLE_HAUTEUR = 3.0;
 export const BROUILLARD_DEFAUT = 0.0013;
 
-/** 192 × 192 segments : cratère net et 8 îles fines tout en restant bien sous la limite CPU/GPU (250×250). */
-const SEGMENTS_TERRAIN = 256;
-const TAILLE_TEX_PROFONDEUR = 256;
+/** Finesse initiale et adaptative du terrain et de la carte de profondeur (128 → 512 selon la chaîne, D-072). */
+const SEGMENTS_MIN = 128;
 const GRAINE_MAILLAGE = 0x1337;
 const RAYON_MER = 1050;
 const RAYON_CIEL = 1200;
 const NB_FUMEE = 22;
+
+/**
+ * Échelle physique de l'archipel (u monde par u logique) selon le nombre de réponses :
+ * démarre à 3,4 (~122 × 122 u) et s'agrandit progressivement avec la chaîne jusqu'à 5,6 (~202 × 202 u,
+ * soit ×2,7 en surface) tout en gardant maisons, arbres, bateaux et habitants à l'échelle humaine (D-073).
+ */
+export function echelleMonde(nbMessages = 0) {
+  const n = Math.max(0, Number(nbMessages) || 0);
+  return ECHELLE_MONDE_MIN + (ECHELLE_MONDE_MAX - ECHELLE_MONDE_MIN) * smoothstep(8, 300, n);
+}
+
+/** Échelle verticale assortie : les sommets grandissent avec l'archipel tout en gardant des pentes douces. */
+function echelleHauteurPour(E) {
+  return ECHELLE_HAUTEUR * Math.pow(E / ECHELLE_MONDE_MIN, 0.55);
+}
+
+/**
+ * Résolution du maillage du terrain (et de la carte de profondeur) selon le nombre de réponses :
+ * plus la chaîne grandit, plus la finesse globale monte, jusqu'en 512 × 512.
+ */
+export function resolutionTerrain(nbMessages = 0) {
+  const n = Math.max(0, Number(nbMessages) || 0);
+  if (n < 15) return 128;
+  if (n < 60) return 192;
+  if (n < 130) return 256;
+  if (n < 220) return 384;
+  return 512;
+}
 
 /** Amplitude des vagues : 0,08 + 0,45 × energie_moy_5 (bible §6.3). */
 export function amplitudeVagues(energieMoyenne5 = 0) {
@@ -270,7 +308,7 @@ function facettesColline(lx, lz) {
   return 0.55 * fbm(lx * 0.58 + 1.2, lz * 0.58 - 0.8) + 0.45 * bruitTerrain(lx * 1.4, lz * 1.4);
 }
 
-function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5, facettesPre = undefined) {
+function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5, facettesPre = undefined, echH = ECHELLE_HAUTEUR) {
   let h = s.h;
 
   // Raffinement haute résolution de l'arête vive du cratère inversé dès la 1re éruption (cône haut et élancé)
@@ -286,14 +324,14 @@ function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5, facettesPre = undefined) 
       }
       const pVolc = smoothstep(3.3, 1.35, d) * smoothstep(0.15, 0.55, s.volc);
       h = h * (1 - pVolc) + Math.max(alt, d > 0.82 ? h : alt) * pVolc;
-      return h * ECHELLE_HAUTEUR;
+      return h * echH;
     }
   }
 
   if (h <= 0) {
     // Sous l'eau : pente très douce en continuité directe avec la plage plate (aucune marche à h = 0)
     const hSousPlage = h * (0.10 + 0.90 * smoothstep(-0.05, -0.85, h));
-    return (h * (1 - plage) + hSousPlage * plage) * ECHELLE_HAUTEUR;
+    return (h * (1 - plage) + hSousPlage * plage) * echH;
   }
 
   // Plages très plates qui glissent en douceur hors de l'eau, puis remontent progressivement vers les collines
@@ -304,30 +342,37 @@ function hauteurLowPoly(lx, lz, s, foyer, plage = 0.5, facettesPre = undefined) 
   const horsPlage = smoothstep(0.45, 0.95, s.h);
   const facettes = facettesPre ?? facettesColline(lx, lz);
   h += horsPlage * 0.16 * facettes;
-  return h * ECHELLE_HAUTEUR;
+  return h * echH;
 }
 
-// ==================== 3. TERRAIN 256 × 256 PERTURBÉ (`flatShading: true`) ====================
+// ==================== 3. TERRAIN ADAPTATIF 128 × 128 → 512 × 512 PERTURBÉ (`flatShading: true`) ====================
 
-function creerTerrain() {
-  const geo = new THREE.PlaneGeometry(TAILLE_MONDE, TAILLE_MONDE, SEGMENTS_TERRAIN, SEGMENTS_TERRAIN);
+function creerGeometrieTerrain(segments, ech = ECHELLE_MONDE_MIN) {
+  const geo = new THREE.PlaneGeometry(TAILLE, TAILLE, segments, segments);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
-  const pas = TAILLE_MONDE / SEGMENTS_TERRAIN;
+  const pas = TAILLE / segments;
   const tirer = mulberry32(GRAINE_MAILLAGE);
-  const bord = TAILLE_MONDE / 2 - pas;
-  // Déplacement léger X/Z déterministe pour casser la grille carrée en triangles low-poly irréguliers
+  const bord = TAILLE / 2 - pas;
+  // Déplacement léger X/Z déterministe en coordonnées logiques, puis mis à l'échelle du monde courant
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
+    let x = pos.getX(i);
+    let z = pos.getZ(i);
     if (Math.abs(x) < bord && Math.abs(z) < bord) {
-      pos.setX(i, x + (tirer() - 0.5) * pas * 0.42);
-      pos.setZ(i, z + (tirer() - 0.5) * pas * 0.42);
+      x += (tirer() - 0.5) * pas * 0.28;
+      z += (tirer() - 0.5) * pas * 0.28;
     }
+    pos.setX(i, x * ech);
+    pos.setZ(i, z * ech);
   }
 
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
   geo.setAttribute('aEmissive', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
+  return geo;
+}
+
+function creerTerrain(segments = SEGMENTS_MIN) {
+  const geo = creerGeometrieTerrain(segments);
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -461,9 +506,12 @@ function creerDecorsO3() {
   groupe.add(cultures.groupe);
   const faune = creerSystemeFaune();
   groupe.add(faune.groupe);
-  // 11. Rues de terre battue (D-070) : de chaque porte à la place, au port ou à une tête de pont
+  // 11. Rues pavées et chemins de terre (D-070+), place pavée, réverbères et bancs
   const rues = creerRues();
-  groupe.add(rues.mesh);
+  groupe.add(rues.groupe);
+  // 12. Forêts vivantes & eau douce (D-077, O7b/O8) : rivières animées, ruines à lanterne, cerfs, champignons, lucioles
+  const nature = creerSystemeNature();
+  groupe.add(nature.groupe);
 
   const tous = [
     fumee, baliseA, baliseB, baliseC, poteaux,
@@ -484,6 +532,7 @@ function creerDecorsO3() {
     cultures,
     rues,
     faune,
+    nature,
   };
 }
 
@@ -551,7 +600,7 @@ function creerOcean(uniformes) {
       uTemps: uniformes.uTemps,
       uAmplitude: uniformes.uAmplitude,
       uCarteProfondeur: uniformes.uCarteProfondeur,
-      uTailleMonde: { value: TAILLE_MONDE },
+      uTailleMonde: uniformes.uTailleMonde,
       uSoleilDir: { value: DIRECTION_SOLEIL.clone() },
       uHorizon: { value: new THREE.Color(AUBE.horizon) },
       uCielReflet: { value: new THREE.Color('#D9BCA0') },
@@ -690,9 +739,15 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false;
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(AUBE.brouillard, BROUILLARD_DEFAUT);
+
+  // O7a · Post-processing Bloom léger (seuil HDR 0,98 : magma, phares, lanternes et lucioles uniquement)
+  let composer = null;
+  let bloomPass = null;
+  let bloomActif = true;
 
   const texCiel = textureCielAube();
   const ciel = domeDeCiel(texCiel);
@@ -706,16 +761,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   pmrem.dispose();
 
   // Caméra panoramique large pour embrasser tout l'archipel à 8 îles et ses bras de mer
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.8, 1500);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.25, 2000);
   camera.position.set(32, 62, 126);
   const controles = new OrbitControls(camera, canvas);
   controles.target.set(0.5, 2.0, -0.5);
-  controles.enableDamping = true;
-  controles.enablePan = false;
-  controles.minDistance = 24;
-  controles.maxDistance = 240;
-  controles.maxPolarAngle = Math.PI * 0.46;
-  controles.update();
 
   const hemi = new THREE.HemisphereLight(AUBE.hemiCiel, AUBE.hemiSol, 0.98);
   scene.add(hemi);
@@ -739,30 +788,65 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   const PERIODE_OMBRE_BATEAUX = 1 / 20;
   let derniereOmbreBateaux = -Infinity;
 
-  const sol = creerTerrain();
+  let segCourant = SEGMENTS_MIN;
+  let echelleCourante = ECHELLE_MONDE_MIN;
+  let depuisEchelle = ECHELLE_MONDE_MIN;
+  let versEchelle = ECHELLE_MONDE_MIN;
+  const sol = creerTerrain(segCourant);
   scene.add(sol);
+
+  let hauteurSol = null;
+  const navigation = creerNavigationCamera({
+    camera,
+    controles,
+    canvas,
+    sol,
+    mouvementReduit,
+    obtenirHauteurSol: (lx, lz) => hauteurSol?.(lx, lz) ?? 0,
+    obtenirEchelle: () => echelleCourante,
+    tailleLogique: TAILLE,
+  });
 
   const decors = creerDecorsO3();
   scene.add(decors.groupe);
-  // noms des lieux, en HTML au-dessus de la scène (D-067)
-  const etiquettes = creerEtiquettes(canvas);
+  // noms des lieux, en HTML au-dessus de la scène (D-067) : cliquables pour s'approcher en douceur (D-074)
+  const etiquettes = creerEtiquettes(canvas, { onClic: (nom) => navigation.allerVersLieu(nom) });
+  // Paysage sonore procédural (D-077, Web Audio API, strictement muet au démarrage)
+  const son = creerPaysageSonore();
+  let etatSon = { lacs: [], rivieres: [], arbres: [], ports: [], nbMessages: 0, nuit: 0.2 };
 
-  const donneesProf = new Uint8Array(TAILLE_TEX_PROFONDEUR * TAILLE_TEX_PROFONDEUR * 4);
-  const carteProfondeur = new THREE.DataTexture(
-    donneesProf,
-    TAILLE_TEX_PROFONDEUR,
-    TAILLE_TEX_PROFONDEUR,
-    THREE.RGBAFormat,
-  );
-  carteProfondeur.magFilter = THREE.LinearFilter;
-  carteProfondeur.minFilter = THREE.LinearFilter;
-  carteProfondeur.wrapS = THREE.ClampToEdgeWrapping;
-  carteProfondeur.wrapT = THREE.ClampToEdgeWrapping;
+  // Monte la chaîne de bloom (HalfFloatType sans MSAA sur le FBO : évite l'invalidation WebGL2 lors
+  // du blend additif d'UnrealBloomPass dans readBuffer) + OutputPass + FXAAPass pour des arêtes nettes.
+  try {
+    composer = new EffectComposer(renderer);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(1, canvas.clientWidth || 1), Math.max(1, canvas.clientHeight || 1)), 0.24, 0.36, 0.98);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+    composer.addPass(new FXAAPass());
+  } catch {
+    composer = null;
+    bloomPass = null;
+    bloomActif = false;
+  }
+
+  function creerCarteProfondeur(taille) {
+    const donnees = new Uint8Array(taille * taille * 4);
+    const tex = new THREE.DataTexture(donnees, taille, taille, THREE.RGBAFormat);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return { donnees, tex };
+  }
+  let { donnees: donneesProf, tex: carteProfondeur } = creerCarteProfondeur(segCourant + 1);
 
   const uniformes = {
     uTemps: { value: 0 },
     uAmplitude: { value: amplitudeVagues() },
     uCarteProfondeur: { value: carteProfondeur },
+    uTailleMonde: { value: TAILLE * echelleCourante },
   };
   const ocean = creerOcean(uniformes);
   scene.add(ocean);
@@ -772,7 +856,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     new THREE.MeshBasicMaterial({ color: COULEURS.abysse }),
   );
   fond.rotation.x = -Math.PI / 2;
-  fond.position.y = -3.4;
+  fond.position.y = -5.2;
   scene.add(fond);
 
   // ---------- Postes de rendu (compteur de /admin) : chaque objet porte le nom de son poste ----------
@@ -795,7 +879,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   marquer([decors.maisons.groupe, decors.port.groupe, decors.ponts.groupe], 'Village et port');
   marquer([decors.cultures.groupe], 'Champs et place');
   marquer([decors.faune.groupe], 'Bêtes, habitants, vie marine');
-  marquer([decors.rues.mesh], 'Rues');
+  marquer([decors.rues.groupe], 'Rues');
+  marquer([decors.nature.groupe], 'Forêts vivantes et rivières');
   const perf = { triangles: 0, appels: 0, fps: 0, msImage: 0, images: 0, depuis: performance.now(), ombresImage: 0, ombresParSeconde: 0 };
 
   // ---------- Dessiner un état du terrain + transition douce T4 (1,5 s) ----------
@@ -810,49 +895,108 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   let volcanActif = null;
   let balisesActives = { a: [], b: [], c: [] };
 
-  const nbPts = sol.geometry.attributes.position.count;
-  const depuisY = new Float32Array(nbPts);
-  const depuisC = new Float32Array(nbPts * 3);
-  const depuisE = new Float32Array(nbPts * 3);
-  const versY = new Float32Array(nbPts);
-  const versC = new Float32Array(nbPts * 3);
-  const versE = new Float32Array(nbPts * 3);
+  let nbPts = sol.geometry.attributes.position.count;
+  let depuisY = new Float32Array(nbPts);
+  let depuisC = new Float32Array(nbPts * 3);
+  let depuisE = new Float32Array(nbPts * 3);
+  let versY = new Float32Array(nbPts);
+  let versC = new Float32Array(nbPts * 3);
+  let versE = new Float32Array(nbPts * 3);
   const DUREE_TRANSITION = 1.5;
   let transitionDebut = null;
+  let dejaRendu = false;
 
-  // Points du sol et de la carte de profondeur : leur position et les bruits qui n'en dépendent
-  // que d'elle sont calculés une seule fois ici, au lieu de l'être à chaque message (même résultat).
-  const pointsSol = (() => {
-    const a = sol.geometry.attributes.position.array;
-    const lx = new Float64Array(nbPts);
-    const lz = new Float64Array(nbPts);
-    const expo = new Float64Array(nbPts);
-    const facettes = new Float64Array(nbPts);
-    for (let i = 0; i < nbPts; i++) {
-      lx[i] = a[3 * i] / ECHELLE_MONDE;
-      lz[i] = a[3 * i + 2] / ECHELLE_MONDE;
-      expo[i] = expositionPlage(lx[i], lz[i]);
-      facettes[i] = facettesColline(lx[i], lz[i]);
+  // Points du sol : leurs coordonnées logiques et bruits statiques sont calculés une seule fois par palier
+  // de résolution (128, 192, 256, 384, 512) et mis en cache pour des changements fluides dans /admin.
+  const cachePointsSol = new Map();
+  function preparerPointsSol(seg, posArray, ech = ECHELLE_MONDE_MIN) {
+    const existant = cachePointsSol.get(seg);
+    if (existant) return existant;
+    const n = (seg + 1) * (seg + 1);
+    const lx = new Float32Array(n);
+    const lz = new Float32Array(n);
+    const expo = new Float32Array(n);
+    const facettes = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = posArray[3 * i] / ech;
+      const z = posArray[3 * i + 2] / ech;
+      lx[i] = x;
+      lz[i] = z;
+      expo[i] = expositionPlage(x, z);
+      facettes[i] = facettesColline(x, z);
     }
-    return { lx, lz, expo, facettes };
-  })();
-  const pointsProf = (() => {
-    const n = TAILLE_TEX_PROFONDEUR * TAILLE_TEX_PROFONDEUR;
-    const lx = new Float64Array(n);
-    const lz = new Float64Array(n);
-    const expo = new Float64Array(n);
-    const facettes = new Float64Array(n);
-    for (let iz = 0; iz < TAILLE_TEX_PROFONDEUR; iz++) {
-      for (let ix = 0; ix < TAILLE_TEX_PROFONDEUR; ix++) {
-        const i = iz * TAILLE_TEX_PROFONDEUR + ix;
-        lx[i] = (ix / (TAILLE_TEX_PROFONDEUR - 1) - 0.5) * TAILLE;
-        lz[i] = (iz / (TAILLE_TEX_PROFONDEUR - 1) - 0.5) * TAILLE;
-        expo[i] = expositionPlage(lx[i], lz[i]);
-        facettes[i] = facettesColline(lx[i], lz[i]);
+    const entree = { lx, lz, expo, facettes };
+    cachePointsSol.set(seg, entree);
+    return entree;
+  }
+  let pointsSol = preparerPointsSol(segCourant, sol.geometry.attributes.position.array, echelleCourante);
+
+  /**
+   * Adapte dynamiquement la finesse du maillage et de la carte de profondeur (128 → 512) quand le
+   * nombre de messages franchit un palier. Ré-échantillonne l'état courant si une transition est demandée.
+   */
+  function assurerResolution(segCible, garderTransition = false) {
+    if (segCible === segCourant) return false;
+    const ancienSeg = segCourant;
+    const ancienPos = sol.geometry.attributes.position.array;
+    const ancienCol = sol.geometry.attributes.color.array;
+    const ancienEmi = sol.geometry.attributes.aEmissive.array;
+
+    const geoNeuve = creerGeometrieTerrain(segCible, echelleCourante);
+    const nouvNbPts = geoNeuve.attributes.position.count;
+    const nDepuisY = new Float32Array(nouvNbPts);
+    const nDepuisC = new Float32Array(nouvNbPts * 3);
+    const nDepuisE = new Float32Array(nouvNbPts * 3);
+    if (garderTransition && dejaRendu) {
+      const wOld = ancienSeg + 1;
+      const wNew = segCible + 1;
+      for (let iz = 0; iz < wNew; iz++) {
+        const fz = (iz / segCible) * ancienSeg;
+        const z0 = Math.min(ancienSeg - 1, Math.floor(fz));
+        const tz = fz - z0;
+        for (let ix = 0; ix < wNew; ix++) {
+          const fx = (ix / segCible) * ancienSeg;
+          const x0 = Math.min(ancienSeg - 1, Math.floor(fx));
+          const tx = fx - x0;
+          const i00 = z0 * wOld + x0;
+          const i10 = i00 + 1;
+          const i01 = i00 + wOld;
+          const i11 = i01 + 1;
+          const w00 = (1 - tx) * (1 - tz);
+          const w10 = tx * (1 - tz);
+          const w01 = (1 - tx) * tz;
+          const w11 = tx * tz;
+          const dst = iz * wNew + ix;
+          nDepuisY[dst] = ancienPos[3 * i00 + 1] * w00 + ancienPos[3 * i10 + 1] * w10 + ancienPos[3 * i01 + 1] * w01 + ancienPos[3 * i11 + 1] * w11;
+          for (let c0 = 0; c0 < 3; c0++) {
+            const dj = 3 * dst + c0;
+            nDepuisC[dj] = ancienCol[3 * i00 + c0] * w00 + ancienCol[3 * i10 + c0] * w10 + ancienCol[3 * i01 + c0] * w01 + ancienCol[3 * i11 + c0] * w11;
+            nDepuisE[dj] = ancienEmi[3 * i00 + c0] * w00 + ancienEmi[3 * i10 + c0] * w10 + ancienEmi[3 * i01 + c0] * w01 + ancienEmi[3 * i11 + c0] * w11;
+          }
+        }
       }
     }
-    return { lx, lz, expo, facettes };
-  })();
+
+    sol.geometry.dispose();
+    sol.geometry = geoNeuve;
+    segCourant = segCible;
+    nbPts = nouvNbPts;
+    depuisY = nDepuisY;
+    depuisC = nDepuisC;
+    depuisE = nDepuisE;
+    versY = new Float32Array(nbPts);
+    versC = new Float32Array(nbPts * 3);
+    versE = new Float32Array(nbPts * 3);
+    pointsSol = preparerPointsSol(segCourant, sol.geometry.attributes.position.array, echelleCourante);
+
+    const ancienneTex = carteProfondeur;
+    const nouvProf = creerCarteProfondeur(segCourant + 1);
+    donneesProf = nouvProf.donnees;
+    carteProfondeur = nouvProf.tex;
+    uniformes.uCarteProfondeur.value = carteProfondeur;
+    ancienneTex.dispose();
+    return true;
+  }
 
   function couleurEtLave(h, warm, volc, river, pente, plage) {
     let er = 0;
@@ -921,35 +1065,110 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   }
 
   /**
-   * Aplatit doucement le maillage visuel en petite terrasse naturelle sous chaque phare (rayons 1,75 → 4,2)
-   * et sous chaque maison, la chapelle, le moulin et la place du village (rayons plus petits).
-   * Nappe d'un lieu habité (D-069) : autour de ses bâtiments, le relief au-dessus de la base du lieu est
-   * écrasé (× k) et ses bosses adoucies ; la ville ne grimpe plus à flanc de colline, maison par maison.
+   * Nappes des lieux habités (D-069 / D-072) : autour de la ville et de chaque hameau (phares voisins
+   * inclus), le relief au-dessus de la base du lieu est adouci (× k) sans jamais créer de falaise artificielle.
    */
-  function appliquerTerrasses(wx, wz, y, terrasses) {
-    if (!terrasses.length || y < -0.35) return y;
+  function appliquerNappes(wx, wz, y, nappes) {
+    if (!nappes.length || y < 0.02) return y;
     let res = y;
-    for (let k = 0; k < terrasses.length; k++) {
-      const t = terrasses[k];
-      if (t.nappe) {
-        if (res < 0.02 || res <= t.base || wx < t.x0 || wx > t.x1 || wz < t.z0 || wz > t.z1) continue;
-        let d2 = Infinity;
-        for (const p of t.pts) d2 = Math.min(d2, (wx - p[0]) ** 2 + (wz - p[1]) ** 2);
-        if (d2 >= t.r1 * t.r1) continue;
-        const f = 1 - smoothstep(t.r0, t.r1, Math.sqrt(d2));
-        res += (t.base + t.k * (res - t.base) - res) * f;
-        continue;
+    for (let k = 0; k < nappes.length; k++) {
+      const t = nappes[k];
+      if (res <= t.base || wx < t.x0 || wx > t.x1 || wz < t.z0 || wz > t.z1) continue;
+      let d2 = Infinity;
+      for (let p = 0; p < t.pts.length; p++) {
+        const dx = wx - t.pts[p][0];
+        const dz = wz - t.pts[p][1];
+        const v = dx * dx + dz * dz;
+        if (v < d2) d2 = v;
       }
-      if (t.sec && y < 0) continue; // une terrasse du village ne comble jamais l'eau (D-066)
-      const r1 = t.r1 ?? 4.2;
-      const dx = wx - t.wx;
-      const dz = wz - t.wz;
-      if (dx >= r1 || dx <= -r1 || dz >= r1 || dz <= -r1) continue; // loin : rien à faire
-      const dist = Math.hypot(dx, dz);
-      if (dist >= r1) continue;
-      const f = 1 - smoothstep(t.r0 ?? 1.75, r1, dist);
-      res += (t.y - res) * f;
+      if (d2 >= t.r1 * t.r1) continue;
+      const f = 1 - smoothstep(t.r0, t.r1, Math.sqrt(d2));
+      res += (t.base + t.k * (res - t.base) - res) * f;
     }
+    return res;
+  }
+
+  /**
+   * Indexe les terrasses locales (phares, bâtiments, places, assises de rues) dans une grille spatiale 32 × 32
+   * afin que le calcul du maillage en 512 × 512 (263 169 sommets) reste quasi instantané.
+   */
+  const GRILLE_T = 32;
+  function preparerTerrasses(nappes, locales, tailleMonde) {
+    const demi = tailleMonde / 2;
+    const invPas = GRILLE_T / tailleMonde;
+    const grille = new Array(GRILLE_T * GRILLE_T).fill(null);
+    let nx0 = Infinity; let nx1 = -Infinity; let nz0 = Infinity; let nz1 = -Infinity;
+    for (const n of nappes) {
+      if (n.x0 < nx0) nx0 = n.x0;
+      if (n.x1 > nx1) nx1 = n.x1;
+      if (n.z0 < nz0) nz0 = n.z0;
+      if (n.z1 > nz1) nz1 = n.z1;
+    }
+    let lx0 = Infinity; let lx1 = -Infinity; let lz0 = Infinity; let lz1 = -Infinity;
+    for (const t of locales) {
+      const r1 = t.r1 ?? 4.2;
+      const x0 = (t.bx !== undefined ? Math.min(t.wx, t.bx) : t.wx) - r1;
+      const x1 = (t.bx !== undefined ? Math.max(t.wx, t.bx) : t.wx) + r1;
+      const z0 = (t.bz !== undefined ? Math.min(t.wz, t.bz) : t.wz) - r1;
+      const z1 = (t.bz !== undefined ? Math.max(t.wz, t.bz) : t.wz) + r1;
+      t.x0 = x0; t.x1 = x1; t.z0 = z0; t.z1 = z1;
+      if (x0 < lx0) lx0 = x0;
+      if (x1 > lx1) lx1 = x1;
+      if (z0 < lz0) lz0 = z0;
+      if (z1 > lz1) lz1 = z1;
+      const cx0 = clamp(Math.floor((x0 + demi) * invPas), 0, GRILLE_T - 1);
+      const cx1 = clamp(Math.floor((x1 + demi) * invPas), 0, GRILLE_T - 1);
+      const cz0 = clamp(Math.floor((z0 + demi) * invPas), 0, GRILLE_T - 1);
+      const cz1 = clamp(Math.floor((z1 + demi) * invPas), 0, GRILLE_T - 1);
+      for (let cz = cz0; cz <= cz1; cz++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          const idx = cz * GRILLE_T + cx;
+          if (!grille[idx]) grille[idx] = [t];
+          else grille[idx].push(t);
+        }
+      }
+    }
+    return { nappes, grille, nx0, nx1, nz0, nz1, lx0, lx1, lz0, lz1, demi, invPas };
+  }
+
+  /**
+   * Aplatit doucement le maillage visuel : d'abord la nappe globale du lieu habité, puis les terrasses
+   * locales (phares, maisons + perrons, chapelle, mairie, moulin, place et assises douces des rues)
+   * fondues par moyenne pondérée (les plateaux des bâtiments priment toujours sur les talus de rues).
+   */
+  function appliquerTerrasses(wx, wz, y, bloc) {
+    if (!bloc || y < -0.35) return y;
+    let res = y;
+    if (res >= 0.02 && wx >= bloc.nx0 && wx <= bloc.nx1 && wz >= bloc.nz0 && wz <= bloc.nz1) {
+      res = appliquerNappes(wx, wz, res, bloc.nappes);
+    }
+    if (wx < bloc.lx0 || wx > bloc.lx1 || wz < bloc.lz0 || wz > bloc.lz1) return res;
+    const cx = clamp(Math.floor((wx + bloc.demi) * bloc.invPas), 0, GRILLE_T - 1);
+    const cz = clamp(Math.floor((wz + bloc.demi) * bloc.invPas), 0, GRILLE_T - 1);
+    const cell = bloc.grille[cz * GRILLE_T + cx];
+    if (!cell) return res;
+    let sommeP = 0;
+    let sommeY = 0;
+    let fMax = 0;
+    const fonduRivage = y > 0 ? smoothstep(0.0, 0.08, y) : 0;
+    for (let k = 0; k < cell.length; k++) {
+      const t = cell[k];
+      if (t.sec && y <= 0) continue; // une terrasse du village ne comble jamais l'eau (D-066)
+      if (wx < t.x0 || wx > t.x1 || wz < t.z0 || wz > t.z1) continue;
+      const r1 = t.r1 ?? 4.2;
+      const dist = t.bx !== undefined
+        ? distanceSegment(wx, wz, t.wx, t.wz, t.bx, t.bz)
+        : Math.hypot(wx - t.wx, wz - t.wz);
+      if (dist >= r1) continue;
+      let f = 1 - smoothstep(t.r0 ?? 1.75, r1, dist);
+      if (t.sec) f *= fonduRivage;
+      if (f <= 0) continue;
+      const w = (f / (1.02 - f)) * (t.poids ?? 1);
+      sommeP += w;
+      sommeY += w * t.y;
+      if (f > fMax) fMax = f;
+    }
+    if (sommeP > 0) res += (sommeY / sommeP - res) * fMax;
     return res;
   }
 
@@ -970,8 +1189,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     return res;
   }
 
-  function darsesDu(village) {
-    const E = ECHELLE_MONDE;
+  function darsesDu(village, E) {
     const seg = (a, b, r0, r1, prof) => ({ ax: a[0] * E, az: a[1] * E, bx: b[0] * E, bz: b[1] * E, r0, r1, prof });
     const res = [];
     for (const p of village?.ports ?? []) {
@@ -994,7 +1212,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     }
     for (const p of village.places) {
       const d = Math.hypot(lx - p.x, lz - p.z);
-      if (d < p.r * 1.15) place = Math.max(place, smoothstep(p.r * 1.15, p.r * 0.75, d));
+      if (d < p.r * 1.05) place = Math.max(place, smoothstep(p.r * 1.05, p.r * 0.72, d));
     }
     return { chemin, place };
   }
@@ -1026,17 +1244,15 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
    * `ys` de ses sommets : on retrouve le triangle (grille déformée de 256 × 256) et on interpole. Les facettes
    * du rendu s'écartent de la hauteur lisse : les rues et les pieds des gens et des bêtes suivent le vrai sol.
    */
-  function hauteurMaillage(ys) {
-    const p = sol.geometry.attributes.position.array;
-    const N = SEGMENTS_TERRAIN;
+  function hauteurMaillage(ys, E) {
+    const P = pointsSol;
+    const N = segCourant;
     const W = N + 1;
-    const pas = TAILLE_MONDE / N;
-    const demi = TAILLE_MONDE / 2;
+    const pas = TAILLE / N;
+    const demi = TAILLE / 2;
     return (lx, lz) => {
-      const wx = lx * ECHELLE_MONDE;
-      const wz = lz * ECHELLE_MONDE;
-      const cx = Math.floor((wx + demi) / pas);
-      const cz = Math.floor((wz + demi) / pas);
+      const cx = Math.floor((lx + demi) / pas);
+      const cz = Math.floor((lz + demi) / pas);
       for (let dz = -1; dz <= 1; dz++) {
         for (let dx = -1; dx <= 1; dx++) {
           const ix = cx + dx;
@@ -1047,13 +1263,13 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
           const c = ix + 1 + W * (iy + 1);
           const d = ix + 1 + W * iy;
           for (const [i, j, k] of [[a, b, d], [b, c, d]]) {
-            const x1 = p[3 * i]; const z1 = p[3 * i + 2];
-            const x2 = p[3 * j]; const z2 = p[3 * j + 2];
-            const x3 = p[3 * k]; const z3 = p[3 * k + 2];
+            const x1 = P.lx[i]; const z1 = P.lz[i];
+            const x2 = P.lx[j]; const z2 = P.lz[j];
+            const x3 = P.lx[k]; const z3 = P.lz[k];
             const det = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3);
             if (Math.abs(det) < 1e-12) continue;
-            const u = ((z2 - z3) * (wx - x3) + (x3 - x2) * (wz - z3)) / det;
-            const v = ((z3 - z1) * (wx - x3) + (x1 - x3) * (wz - z3)) / det;
+            const u = ((z2 - z3) * (lx - x3) + (x3 - x2) * (lz - z3)) / det;
+            const v = ((z3 - z1) * (lx - x3) + (x1 - x3) * (lz - z3)) / det;
             const w = 1 - u - v;
             if (u >= -1e-6 && v >= -1e-6 && w >= -1e-6) return u * ys[i] + v * ys[j] + w * ys[k];
           }
@@ -1062,20 +1278,19 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       return null;
     };
   }
-  let hauteurSol = null;
 
-  function placerDecorsO3(etat, d, terrasses, messages = [], village = null, darses = [], campagne = null) {
+  function placerDecorsO3(etat, d, terrasses, messages = [], village = null, darses = [], campagne = null, E = ECHELLE_MONDE_MIN, echH = ECHELLE_HAUTEUR, libresPre = null, naturePre = null) {
     const foyer = etat.foyerVolcan ?? null;
     if (foyer && foyer.eruptions >= 1) {
       const progression = clamp(0.84 + foyer.eruptions * 0.04, 0.84, 1);
-      const yBord = 3.75 * progression * ECHELLE_HAUTEUR;
-      const yLave = Math.max(foyer.hFond + 0.5, 2.55 * progression) * ECHELLE_HAUTEUR;
-      const rayonInterne = 0.5 * ECHELLE_MONDE * (0.72 + 0.28 * progression);
-      decors.disqueLave.position.set(foyer.x * ECHELLE_MONDE, Math.min(yLave, yBord - 0.65), foyer.z * ECHELLE_MONDE);
+      const yBord = 3.75 * progression * echH;
+      const yLave = Math.max(foyer.hFond + 0.5, 2.55 * progression) * echH;
+      const rayonInterne = 0.5 * E * (0.72 + 0.28 * progression);
+      decors.disqueLave.position.set(foyer.x * E, Math.min(yLave, yBord - 0.65), foyer.z * E);
       decors.disqueLave.scale.setScalar(rayonInterne);
       decors.disqueLave.visible = true;
       decors.fumee.count = NB_FUMEE;
-      volcanActif = { x: foyer.x * ECHELLE_MONDE, y: yBord - 0.25, z: foyer.z * ECHELLE_MONDE };
+      volcanActif = { x: foyer.x * E, y: yBord - 0.25, z: foyer.z * E };
     } else {
       decors.disqueLave.visible = false;
       decors.fumee.count = 0;
@@ -1086,17 +1301,37 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       const s = echantillonnerLogique(etat, lx, lz);
       const p = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
       const pl = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, p) : 0;
-      const yBrut = hauteurLowPoly(lx, lz, s, foyer, pl);
-      return creuserDarses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, appliquerTerrasses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, yBrut, terrasses), darses);
+      const yBrut = hauteurLowPoly(lx, lz, s, foyer, pl, undefined, echH);
+      return creuserDarses(lx * E, lz * E, appliquerTerrasses(lx * E, lz * E, yBrut, terrasses), darses);
     };
     // le sol tel qu'il est dessiné (facettes comprises), pour les rues et les pieds des gens et des bêtes
     const ySol = (lx, lz) => hauteurSol?.(lx, lz) ?? yTerrain(lx, lz);
 
-    // 1. Balises de nœuds (séparées par forme : A pyramide Cyan, B cube Ambre, C losange Violet)
+    // Village : on dégage les arbres, rochers, balises, herbes et fleurs des bâtiments, phares, rues et champs
+    const batis = village ? [
+      ...village.maisons.map((m) => ({ x: m.x, z: m.z, r: 0.34 * (m.modele === 2 ? 1.35 : 1) })),
+      ...(village.chapelle ? [{ x: village.chapelle.x, z: village.chapelle.z, r: 0.5 }] : []),
+      ...(village.mairie ? [{ x: village.mairie.x, z: village.mairie.z, r: 0.48 }] : []),
+      ...(village.moulin ? [{ x: village.moulin.x, z: village.moulin.z, r: 0.42 }] : []),
+      ...village.places.map((p) => ({ x: p.x, z: p.z, r: p.r + 0.08 })),
+    ] : [];
+    const surBati = (x, z, marge = 0) => batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + marge);
+    const surChemin = (x, z, marge = 0) => village?.chemins.some((s) => distanceSegment(x, z, s.a[0], s.a[1], s.b[0], s.b[1]) < s.largeur * 0.8 + marge);
+    // arbres, rochers et balises dégagés des maisons, phares, chemins, rues, ponts, port, champs, lacs et rivières (D-068 / D-075 / D-079)
+    const libres = libresPre ?? filtrerDecors(d, village, campagne, etat);
+    const nature = naturePre ?? calculerNature(etat, village, campagne, { ...d, arbres: libres.arbres, rochers: libres.rochers, balises: libres.balises }, messages);
+    const arbresLibres = (nature.lacs.length || nature.rivieres.length)
+      ? libres.arbres.filter((a) => !dansLac(a.x, a.z, nature.lacs, 0.22) && distanceRiviere(a.x, a.z, nature.rivieres) >= 0.24)
+      : libres.arbres;
+    const rochersLibres = (nature.lacs.length || nature.rivieres.length)
+      ? libres.rochers.filter((r) => !dansLac(r.x, r.z, nature.lacs, 0.18) && distanceRiviere(r.x, r.z, nature.rivieres) >= 0.18)
+      : libres.rochers;
+
+    // 1. Balises de nœuds (dégagées des phares, maisons, arbres, ponts et rues ; double encodage WCAG AAA)
     balisesActives = { a: [], b: [], c: [] };
-    for (const b of d.balises) {
-      const sol = yTerrain(b.x, b.z);
-      const item = { x: b.x * ECHELLE_MONDE, y: Math.max(0, sol), z: b.z * ECHELLE_MONDE, phase: b.phase, eau: sol < 0.02 };
+    for (const b of libres.balises) {
+      const sol = ySol(b.x, b.z);
+      const item = { x: b.x * E, y: Math.max(0, sol), z: b.z * E, phase: b.phase, eau: sol < 0.02 };
       if (b.noeud === 'noeud-a') balisesActives.a.push(item);
       else if (b.noeud === 'noeud-b') balisesActives.b.push(item);
       else balisesActives.c.push(item);
@@ -1106,61 +1341,73 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.baliseC.count = balisesActives.c.length;
     decors.poteaux.count = balisesActives.a.length + balisesActives.b.length + balisesActives.c.length;
 
-    // Village : on dégage les arbres, rochers, herbes et fleurs sous les maisons, sur la place et les chemins
-    const batis = village ? [
-      ...village.maisons.map((m) => ({ x: m.x, z: m.z, r: 0.34 * (m.modele === 2 ? 1.35 : 1) })),
-      ...(village.chapelle ? [{ x: village.chapelle.x, z: village.chapelle.z, r: 0.5 }] : []),
-      ...(village.moulin ? [{ x: village.moulin.x, z: village.moulin.z, r: 0.42 }] : []),
-      ...village.places.map((p) => ({ x: p.x, z: p.z, r: p.r + 0.08 })),
-    ] : [];
-    const surBati = (x, z, marge = 0) => batis.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + marge);
-    const surChemin = (x, z, marge = 0) => village?.chemins.some((s) => distanceSegment(x, z, s.a[0], s.a[1], s.b[0], s.b[1]) < s.largeur * 0.8 + marge);
-    // arbres et rochers dégagés des maisons, chemins, port, champs et phares (campagne.js, D-068)
-    const libres = filtrerDecors(d, village, campagne);
-    const arbresLibres = libres.arbres;
-
     // 2. Arbres : essence selon l'altitude, LOD selon la distance à la caméra
-    decors.arbres.poser(arbresLibres, ECHELLE_MONDE, yTerrain, camera.position);
+    decors.arbres.poser(arbresLibres, E, ySol, camera.position);
 
     // 3. Quatre modèles de phares côtiers avec système LOD selon la distance à la caméra + faisceaux Fresnel
-    decors.phares.poser(d.phares, ECHELLE_MONDE, yTerrain, camera.position);
+    decors.phares.poser(d.phares, E, ySol, camera.position);
 
     // 4. Bateaux : modèle selon le nœud (~25 % de baliseurs), LOD selon la distance, tangage dans animerO3
-    // (chacun suit une boucle douce en eau libre, sinon il reste à l'ancre ; navigation.js)
-    // (ils contournent la digue et le ponton des ports)
     const obstacles = obstaclesPort(village);
     const trajets = d.voiliers.map((_, i) => trajetVoilier(etat, d.voiliers, i, obstacles));
-    decors.bateaux.poser(d.voiliers, ECHELLE_MONDE, camera.position, trajets);
+    decors.bateaux.poser(d.voiliers, E, camera.position, trajets);
 
     // 4 bis. Herbe et fleurs (terre chaude = prairies fleuries), nuages, mouettes au-dessus des phares et bateaux
     const vegetation = calculerVegetation(etat);
     const avecValeurs = messages.filter((m) => m?.values);
+    const filtreVegBase = filtreVegetation(village, campagne);
+    const filtreVeg = (nature.rivieres.length || nature.lacs.length)
+      ? (x, z) => filtreVegBase(x, z) || distanceRiviere(x, z, nature.rivieres, nature.lacs) < 0.24
+      : filtreVegBase;
     decors.ambiance.poser({
       ...vegetation,
       eviter: d.phares,
-      filtre: filtreVegetation(village, campagne),
+      filtre: filtreVeg,
       jardins: campagne?.jardins ?? [],
-      filtreJardins: (x, z) => surChemin(x, z) || surBati(x, z, -0.08),
+      filtreJardins: (x, z) => surChemin(x, z) || surBati(x, z, -0.08) || surUneRue(campagne, x, z, 0.07),
       reperes: [...d.phares, ...d.voiliers, ...(village?.ports.slice(0, 1).map((p) => ({ x: p.x + p.dx * 0.8, z: p.z + p.dz * 0.8 })) ?? [])],
       tristesse: avecValeurs.length ? avecValeurs.filter((m) => m.values.emotion === 'tristesse').length / avecValeurs.length : 0,
       nbMessages: messages.length,
-    }, ECHELLE_MONDE, yTerrain);
+    }, E, ySol);
 
-    // 5. Rochers des côtes et des crêtes (aucun sur le volcan), enfoncés et inclinés selon le sol
-    decors.rochers.poser(libres.rochers, ECHELLE_MONDE, yTerrain);
+    // 5. Rochers des côtes et des crêtes (aucun sur le volcan ni dans un lac), enfoncés et inclinés selon le sol
+    decors.rochers.poser(rochersLibres, E, ySol);
 
-    // 6. Village : maisons, chapelle, moulin (terrasses déjà creusées dans le sol), ports et barques
-    const v = village ?? { maisons: [], chapelle: null, moulin: null, ports: [], barques: [], chemins: [], places: [], ponts: [] };
-    decors.maisons.poser(v, ECHELLE_MONDE, yTerrain, camera.position);
-    decors.port.poser(v, ECHELLE_MONDE, yTerrain);
-    decors.ponts.poser(v, ECHELLE_MONDE, yTerrain);
+    // 6. Village : maisons, chapelle, mairie, moulin (posés sur le maillage réel ySol pour zéro porte dans le vide)
+    const v = village ?? { maisons: [], chapelle: null, mairie: null, moulin: null, ports: [], barques: [], chemins: [], places: [], ponts: [] };
+    decors.maisons.poser(v, E, ySol, camera.position);
+    decors.port.poser(v, E, ySol);
+    decors.ponts.poser(v, E, ySol);
 
-    // 7. Campagne (D-067) : cultures et place, bêtes et habitants, vie marine ; noms des lieux
+    // 7. Rues d'abord pour connaître la hauteur exacte de la chaussée et de la place (D-075 : zéro pied dans le sol)
     const cp = campagne ?? calculerCampagne(etat, null, messages);
-    decors.cultures.poser(cp, ECHELLE_MONDE, yTerrain, (x, z) => surChemin(x, z, 0.03) || surBati(x, z, 0.04) || surUneRue(cp, x, z, 0.07));
-    decors.rues.poser(cp.rues, ECHELLE_MONDE, ySol);
-    decors.faune.poser(cp, ECHELLE_MONDE, ySol, { yPonton: Y_PONTON, amplitude: () => uniformes.uAmplitude.value });
-    etiquettes.poser(v.lieux ?? [], ECHELLE_MONDE, yTerrain);
+    decors.rues.poser(cp.rues, E, ySol, {
+      meta: cp.ruesMeta,
+      jonctions: cp.jonctions,
+      places: v.places,
+      lanternes: cp.vie?.lanternes,
+      bancs: cp.vie?.bancs,
+      ville: v.lieux?.[0]?.rang === 'ville',
+    });
+    const ySurface = (lx, lz) => {
+      const ys = ySol(lx, lz);
+      const yr = decors.rues.hauteur(lx, lz);
+      return yr !== null ? Math.max(ys, yr) : ys;
+    };
+    decors.cultures.poser(cp, E, ySurface, (x, z) => surChemin(x, z, 0.03) || surBati(x, z, 0.04) || surUneRue(cp, x, z, 0.07));
+    decors.faune.poser(cp, E, ySurface, { yPonton: Y_PONTON, amplitude: () => uniformes.uAmplitude.value });
+    decors.nature.poser(nature, E, ySol);
+    marquer([decors.nature.groupe], 'Forêts vivantes et rivières');
+    etiquettes.poser(v.lieux ?? [], E, ySol);
+    navigation.mettreAJourMonde({ lieux: v.lieux ?? [], volcan: volcanActif });
+    etatSon = {
+      lacs: nature.lacs,
+      rivieres: nature.rivieres,
+      arbres: arbresLibres,
+      ports: v.ports ?? [],
+      nbMessages: messages.length,
+      nuit: etatSon.nuit,
+    };
 
     animerO3(mouvementReduit ? 0.35 : uniformes.uTemps.value);
   }
@@ -1224,6 +1471,35 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     decors.port.animer(temps, uniformes.uAmplitude.value);
     decors.cultures.animer(temps);
     decors.faune.animer(temps);
+    decors.nature.animer(temps);
+    if (son.estActif()) {
+      const E = echelleCourante;
+      const clx = camera.position.x / E;
+      const clz = camera.position.z / E;
+      const dRiv = (etatSon.rivieres.length || etatSon.lacs.length)
+        ? distanceRiviere(clx, clz, etatSon.rivieres, etatSon.lacs) * E
+        : Infinity;
+      const dVolc = volcanActif ? Math.hypot(camera.position.x - volcanActif.x, camera.position.z - volcanActif.z) : Infinity;
+      let dPort = Infinity;
+      for (const p of etatSon.ports) {
+        const d = Math.hypot(camera.position.x - p.x * E, camera.position.z - p.z * E);
+        if (d < dPort) dPort = d;
+      }
+      let proches = 0;
+      for (const a of etatSon.arbres) {
+        if (Math.hypot(a.x - clx, a.z - clz) < 3.2) proches++;
+      }
+      son.mettreAJour({
+        altitude: camera.position.y,
+        amplitude: uniformes.uAmplitude.value,
+        nuit: etatSon.nuit,
+        distVolcan: dVolc,
+        distRiviere: dRiv,
+        densiteForet: Math.min(1, proches / 18),
+        distPort: dPort,
+        nbMessages: etatSon.nbMessages,
+      }, temps);
+    }
   }
 
   function poser(t) {
@@ -1234,7 +1510,16 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const posA = pos.array;
     const colA = col.array;
     const emiA = emi.array;
-    for (let i = 0; i < nbPts; i++) posA[3 * i + 1] = depuisY[i] + (versY[i] - depuisY[i]) * k;
+    const ech = depuisEchelle + (versEchelle - depuisEchelle) * k;
+    echelleCourante = ech;
+    const P = pointsSol;
+    for (let i = 0; i < nbPts; i++) {
+      const j = 3 * i;
+      posA[j] = P.lx[i] * ech;
+      posA[j + 1] = depuisY[i] + (versY[i] - depuisY[i]) * k;
+      posA[j + 2] = P.lz[i] * ech;
+    }
+    uniformes.uTailleMonde.value = TAILLE * ech;
     for (let j = 0; j < colA.length; j++) {
       colA[j] = depuisC[j] + (versC[j] - depuisC[j]) * k;
       emiA[j] = depuisE[j] + (versE[j] - depuisE[j]) * k;
@@ -1250,27 +1535,43 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
   }
 
   function afficher(etat, { transition = false, messages = [] } = {}) {
+    const resCible = resolutionTerrain(messages.length);
+    const E = echelleMonde(messages.length);
+    const echH = echelleHauteurPour(E);
+    const tailleMonde = TAILLE * E;
+    const kMonde = E / ECHELLE_MONDE_MIN;
+    const changee = assurerResolution(resCible, transition && !mouvementReduit);
+    depuisEchelle = dejaRendu ? echelleCourante : E;
+    versEchelle = E;
+
+    // Adapte la boîte d'ombre et la brume à la taille réelle de l'archipel (portée caméra gérée par camera.js)
+    const rayonOmbre = Math.ceil(tailleMonde * 0.64);
+    if (soleil.shadow.camera.right !== rayonOmbre) {
+      Object.assign(soleil.shadow.camera, { left: -rayonOmbre, right: rayonOmbre, top: rayonOmbre, bottom: -rayonOmbre });
+      soleil.shadow.camera.updateProjectionMatrix();
+    }
+    scene.fog.density = BROUILLARD_DEFAUT * Math.pow(1 / kMonde, 0.45);
+
     const pos = sol.geometry.attributes.position;
     const col = sol.geometry.attributes.color;
     const emi = sol.geometry.attributes.aEmissive;
     const foyer = etat.foyerVolcan ?? null;
 
-    // Calcule les décors O3 en amont pour terrasser doucement le sol sous chaque phare
+    // Calcule les décors O3 en amont pour terrasser doucement le sol sous les lieux habités, phares, rues et rivières
     const decorsCalcules = calculerDecors(etat, messages);
     const village = calculerVillage(etat, messages, decorsCalcules);
     const campagne = calculerCampagne(etat, village, messages, decorsCalcules);
+    const libres = filtrerDecors(decorsCalcules, village, campagne, etat);
+    const natureCalculee = calculerNature(etat, village, campagne, { ...decorsCalcules, arbres: libres.arbres, rochers: libres.rochers, balises: libres.balises }, messages);
     village.cheminsPeints = campagne.cheminsHorsRues; // les liens de maison à maison sont devenus des rues (D-070)
     const yBrut = (x, z) => {
       const s = echantillonnerLogique(etat, x, z);
       const pe = s.h > -0.45 ? penteLogique(etat, x, z) : 0;
       const pl = s.h > -0.6 && s.h < 1.15 ? facteurPlage(x, z, pe) : 0;
-      return hauteurLowPoly(x, z, s, foyer, pl);
+      return hauteurLowPoly(x, z, s, foyer, pl, undefined, echH);
     };
-    const terrasses = decorsCalcules.phares.map((p) => (
-      { wx: p.x * ECHELLE_MONDE, wz: p.z * ECHELLE_MONDE, y: Math.max(0.32, yBrut(p.x, p.z)) }
-    ));
-    // nappes des lieux habités (D-069) : sous la ville et chaque hameau, le relief est écrasé vers la base du
-    // lieu (le quart le plus bas de ses bâtiments) ; puis les terrasses des maisons se posent sur la nappe
+    // 1. Nappes des lieux habités (D-069 / D-072) : calculées AVANT toute terrasse locale (y compris phares),
+    // en incluant tout phare proche d'un lieu pour ne jamais dresser un piton vertical au milieu de la ville.
     const groupes = new Map();
     for (const m of village.maisons) {
       if (!groupes.has(m.hameau)) groupes.set(m.hameau, []);
@@ -1278,53 +1579,191 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     }
     const nappes = [];
     for (const [j, ms] of groupes) {
-      const pts = [...ms, ...(j < 0 ? [village.chapelle, village.moulin, ...village.places].filter(Boolean) : [])];
+      const pts = [...ms, ...(j < 0 ? [village.chapelle, village.mairie, village.moulin, ...village.places].filter(Boolean) : [])];
+      for (const ph of decorsCalcules.phares) {
+        if (pts.some((q) => Math.hypot(q.x - ph.x, q.z - ph.z) < 2.2)) pts.push(ph);
+      }
       const hs = pts.map((p) => yBrut(p.x, p.z)).sort((a, b) => a - b);
-      const W = pts.map((p) => [p.x * ECHELLE_MONDE, p.z * ECHELLE_MONDE]);
-      const r1 = 3.4;
+      const W = pts.map((p) => [p.x * E, p.z * E]);
+      const r0 = 2.0 * kMonde;
+      const r1 = 5.8 * kMonde;
       nappes.push({
-        nappe: true, base: Math.max(0.14, hs[Math.floor(hs.length * 0.25)]), k: 0.42, pts: W, r0: 1.3, r1,
+        base: Math.max(0.14, hs[Math.floor(hs.length * 0.25)]), k: 0.26, pts: W, r0, r1,
         x0: Math.min(...W.map((p) => p[0])) - r1, x1: Math.max(...W.map((p) => p[0])) + r1,
         z0: Math.min(...W.map((p) => p[1])) - r1, z1: Math.max(...W.map((p) => p[1])) + r1,
       });
     }
-    terrasses.push(...nappes);
-    const yNappe = (x, z) => appliquerTerrasses(x * ECHELLE_MONDE, z * ECHELLE_MONDE, yBrut(x, z), nappes);
-    // terrasses du village : maisons (selon leur taille), chapelle, moulin, place
-    const terrasse = (x, z, r0, r1) => terrasses.push({ wx: x * ECHELLE_MONDE, wz: z * ECHELLE_MONDE, y: Math.max(0.12, yNappe(x, z)), r0, r1, sec: true });
-    const darses = darsesDu(village);
-    for (const m of village.maisons) terrasse(m.x, m.z, m.modele === 2 ? 1.15 : 0.8, m.modele === 2 ? 2.2 : 1.75);
-    if (village.chapelle) terrasse(village.chapelle.x, village.chapelle.z, 1.25, 2.4);
-    if (village.moulin) terrasse(village.moulin.x, village.moulin.z, 0.75, 1.7);
-    for (const p of village.places) terrasse(p.x, p.z, p.r * ECHELLE_MONDE * 0.8, p.r * ECHELLE_MONDE * 1.9);
+    const yNappe = (x, z) => appliquerNappes(x * E, z * E, yBrut(x, z), nappes);
+
+    // 2. Terrasses locales : phares (à la hauteur de la nappe s'ils sont proches d'un lieu), bâtiments, places, rues
+    const locales = decorsCalcules.phares.map((p) => ({
+      wx: p.x * E, wz: p.z * E,
+      y: Math.max(0.32, yNappe(p.x, p.z)), r0: 1.25, r1: 4.8 * Math.sqrt(kMonde), poids: 1,
+    }));
+    const terrasse = (x, z, r0, r1, rot = null, avanceMonde = 0, poids = 1) => {
+      const y = Math.max(0.14, yNappe(x, z));
+      const t = { wx: x * E, wz: z * E, y, r0, r1, sec: true, poids };
+      if (rot !== null && avanceMonde > 0) {
+        t.bx = x * E + Math.sin(rot) * avanceMonde;
+        t.bz = z * E + Math.cos(rot) * avanceMonde;
+      }
+      locales.push(t);
+    };
+    const darses = darsesDu(village, E);
+    for (const m of village.maisons) terrasse(m.x, m.z, m.modele === 2 ? 1.15 : 0.88, m.modele === 2 ? 2.55 : 2.25, m.rot, 0.48, 1);
+    if (village.chapelle) terrasse(village.chapelle.x, village.chapelle.z, 1.28, 2.75, village.chapelle.rot, 0.68, 1);
+    if (village.mairie) terrasse(village.mairie.x, village.mairie.z, 1.2, 2.65, village.mairie.rot, 0.62, 1);
+    if (village.moulin) terrasse(village.moulin.x, village.moulin.z, 0.85, 2.25, village.moulin.rot, 0.42, 1);
+    for (const p of village.places) terrasse(p.x, p.z, p.r * E * 1.24, p.r * E * 2.75, null, 0, 4);
+
+    // Assises de rues : nivellent doucement le dévers latéral sous chaque chaussée (poids 0,24 → les perrons priment)
+    for (const r of campagne.rues) {
+      const echant = [];
+      for (let k = 1; k < r.length; k++) {
+        const [ax, az] = r[k - 1];
+        const [bx, bz] = r[k];
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.18));
+        for (let i = k === 1 ? 0 : 1; i <= n; i++) echant.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]);
+      }
+      if (echant.length < 2) continue;
+      const ys = echant.map(([x, z]) => Math.max(0.14, yNappe(x, z)));
+      for (let passe = 0; passe < 2; passe++) {
+        const prev = ys.slice();
+        for (let i = 1; i < ys.length - 1; i++) ys[i] = 0.25 * prev[i - 1] + 0.5 * prev[i] + 0.25 * prev[i + 1];
+      }
+      for (let i = 1; i < echant.length; i++) {
+        const [ax, az] = echant[i - 1];
+        const [bx, bz] = echant[i];
+        locales.push({
+          wx: ax * E, wz: az * E,
+          bx: bx * E, bz: bz * E,
+          y: (ys[i - 1] + ys[i]) * 0.5, r0: 0.36, r1: 1.55, sec: true, poids: 0.24,
+        });
+      }
+    }
+    const terrasses = preparerTerrasses(nappes, locales, tailleMonde);
+    const yTerrasse = (lx, lz) => appliquerTerrasses(lx * E, lz * E, yBrut(lx, lz), terrasses);
+    preparerNiveauxLacs(natureCalculee.lacs, yTerrasse);
+    preparerNiveauxRivieres(
+      natureCalculee.rivieres,
+      (lx, lz) => appliquerLacs(lx, lz, yTerrasse(lx, lz), natureCalculee.lacs).y,
+      natureCalculee.lacs,
+    );
+
+    // Boîtes englobantes rapides pour les champs, chemins peints et darses (clé de la rapidité en 512 × 512)
+    let chX0 = Infinity; let chX1 = -Infinity; let chZ0 = Infinity; let chZ1 = -Infinity;
+    for (const ch of campagne.champs) {
+      if (ch.x - 0.8 < chX0) chX0 = ch.x - 0.8;
+      if (ch.x + 0.8 > chX1) chX1 = ch.x + 0.8;
+      if (ch.z - 0.8 < chZ0) chZ0 = ch.z - 0.8;
+      if (ch.z + 0.8 > chZ1) chZ1 = ch.z + 0.8;
+    }
+    let vilX0 = Infinity; let vilX1 = -Infinity; let vilZ0 = Infinity; let vilZ1 = -Infinity;
+    for (const s of village.cheminsPeints ?? []) {
+      const l = s.largeur;
+      vilX0 = Math.min(vilX0, s.a[0] - l, s.b[0] - l);
+      vilX1 = Math.max(vilX1, s.a[0] + l, s.b[0] + l);
+      vilZ0 = Math.min(vilZ0, s.a[1] - l, s.b[1] - l);
+      vilZ1 = Math.max(vilZ1, s.a[1] + l, s.b[1] + l);
+    }
+    for (const p of village.places) {
+      const r = p.r * 1.1;
+      vilX0 = Math.min(vilX0, p.x - r); vilX1 = Math.max(vilX1, p.x + r);
+      vilZ0 = Math.min(vilZ0, p.z - r); vilZ1 = Math.max(vilZ1, p.z + r);
+    }
+    let darX0 = Infinity; let darX1 = -Infinity; let darZ0 = Infinity; let darZ1 = -Infinity;
+    for (const d of darses) {
+      darX0 = Math.min(darX0, d.ax - d.r1, d.bx - d.r1);
+      darX1 = Math.max(darX1, d.ax + d.r1, d.bx + d.r1);
+      darZ0 = Math.min(darZ0, d.az - d.r1, d.bz - d.r1);
+      darZ1 = Math.max(darZ1, d.az + d.r1, d.bz + d.r1);
+    }
+    let rivX0 = Infinity; let rivX1 = -Infinity; let rivZ0 = Infinity; let rivZ1 = -Infinity;
+    for (const r of natureCalculee.rivieres) {
+      for (const [rx, rz] of r.points) {
+        rivX0 = Math.min(rivX0, rx - 0.65); rivX1 = Math.max(rivX1, rx + 0.65);
+        rivZ0 = Math.min(rivZ0, rz - 0.65); rivZ1 = Math.max(rivZ1, rz + 0.65);
+      }
+    }
+    let lacX0 = Infinity; let lacX1 = -Infinity; let lacZ0 = Infinity; let lacZ1 = -Infinity;
+    for (const l of natureCalculee.lacs) {
+      const m = l.r * 2.55;
+      lacX0 = Math.min(lacX0, l.x - m); lacX1 = Math.max(lacX1, l.x + m);
+      lacZ0 = Math.min(lacZ0, l.z - m); lacZ1 = Math.max(lacZ1, l.z + m);
+    }
+
     const terreChemin = new THREE.Color('#A88D66');
-    const paves = new THREE.Color('#B8AE9E');
+    const paves = new THREE.Color('#C4BEB2');
+    const pelousePlace = new THREE.Color('#4f8f4b');
+    const litRiviere = new THREE.Color('#484b44');
+    const bergeHumide = new THREE.Color('#436b47');
+    const fondLac = new THREE.Color('#274348');
+    const riveLac = new THREE.Color('#a89e82');
 
     const posA = pos.array;
-    for (let i = 0; i < nbPts; i++) depuisY[i] = posA[3 * i + 1];
-    depuisC.set(col.array);
-    depuisE.set(emi.array);
+    if (!changee) {
+      for (let i = 0; i < nbPts; i++) depuisY[i] = posA[3 * i + 1];
+      depuisC.set(col.array);
+      depuisE.set(emi.array);
+    }
     const P = pointsSol;
+    const aChamps = campagne.champs.length > 0;
+    const aMarqueVil = (village.cheminsPeints?.length ?? 0) > 0 || village.places.length > 0;
+    const aDarses = darses.length > 0;
+    const aRivieres = natureCalculee.rivieres.length > 0;
+    const aLacs = natureCalculee.lacs.length > 0;
 
     for (let i = 0; i < nbPts; i++) {
       const j = 3 * i;
-      const wx = posA[j];
-      const wz = posA[j + 2];
       const lx = P.lx[i];
       const lz = P.lz[i];
+      const wx = lx * E;
+      const wz = lz * E;
       const s = echantillonnerLogique(etat, lx, lz);
       const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
       const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente, P.expo[i]) : 0;
-      versY[i] = creuserDarses(wx, wz, appliquerTerrasses(wx, wz, hauteurLowPoly(lx, lz, s, foyer, plage, P.facettes[i]), terrasses), darses);
+      const yBase = hauteurLowPoly(lx, lz, s, foyer, plage, P.facettes[i], echH);
+      const yT = appliquerTerrasses(wx, wz, yBase, terrasses);
+      const lacInfo = (aLacs && lx >= lacX0 && lx <= lacX1 && lz >= lacZ0 && lz <= lacZ1)
+        ? appliquerLacs(lx, lz, yT, natureCalculee.lacs)
+        : { y: yT, fond: 0, plage: 0, berge: 0, bassin: 0 };
+      const rivInfo = (aRivieres && lx >= rivX0 && lx <= rivX1 && lz >= rivZ0 && lz <= rivZ1)
+        ? appliquerRivieres(lx, lz, lacInfo.y, natureCalculee.rivieres, lacInfo.bassin)
+        : { y: lacInfo.y, lit: 0, berge: 0 };
+      const yR = rivInfo.y;
+      const yFinal = (aDarses && yR < 0 && wx >= darX0 && wx <= darX1 && wz >= darZ0 && wz <= darZ1)
+        ? creuserDarses(wx, wz, yR, darses)
+        : yR;
+      versY[i] = yFinal;
       const { rgb, er, eg, eb } = couleurEtLave(s.h, s.warm, s.volc, s.river, pente, plage);
-      if (campagne.champs.length && s.h > 0.1) {
+      if (lacInfo.fond > 0) rgb.lerp(fondLac, lacInfo.fond * 0.85);
+      if (lacInfo.plage > 0) rgb.lerp(riveLac, lacInfo.plage * 0.72);
+      if (lacInfo.berge > 0) rgb.lerp(bergeHumide, lacInfo.berge * 0.55);
+      if (rivInfo.lit > 0) rgb.lerp(litRiviere, rivInfo.lit * 0.78);
+      else if (rivInfo.berge > 0) rgb.lerp(bergeHumide, rivInfo.berge * 0.62);
+      if (aChamps && s.h > 0.1 && lx >= chX0 && lx <= chX1 && lz >= chZ0 && lz <= chZ1) {
         const ch = marqueChamps(campagne, lx, lz);
         if (ch) rgb.lerp(ch.col, ch.part);
       }
-      if (village.chemins.length && s.h > -0.05) {
+      // Abords soignés de la place (pas de sable/terre boueuse qui mord sur la place du marché)
+      let dansZonePlace = false;
+      for (const pl of village.places) {
+        const dp = Math.hypot(lx - pl.x, lz - pl.z);
+        if (dp < pl.r * 1.35) dansZonePlace = true;
+        if (dp < pl.r * 1.85 && yFinal > 0.22) {
+          if (plage > 0.05) {
+            const kVer = (1 - smoothstep(pl.r * 1.12, pl.r * 1.85, dp)) * Math.min(1, plage * 1.2);
+            rgb.lerp(pelousePlace, kVer * 0.78);
+          }
+          if (dp < pl.r * 1.24) {
+            rgb.lerp(paves, (1 - smoothstep(pl.r * 0.96, pl.r * 1.24, dp)) * 0.7);
+          }
+        }
+      }
+      if (aMarqueVil && s.h > -0.05 && lx >= vilX0 && lx <= vilX1 && lz >= vilZ0 && lz <= vilZ1) {
         const mv = marqueVillage(village, lx, lz);
-        if (mv.chemin > 0) rgb.lerp(terreChemin, mv.chemin * 0.8);
-        if (mv.place > 0) rgb.lerp(paves, mv.place * 0.9);
+        if (!dansZonePlace && mv.chemin > 0 && !surUneRue(campagne, lx, lz, 0.15)) rgb.lerp(terreChemin, mv.chemin * 0.52);
+        if (mv.place > 0) rgb.lerp(paves, mv.place * 0.65);
       }
       versC[j] = rgb.r;
       versC[j + 1] = rgb.g;
@@ -1332,33 +1771,26 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       versE[j] = er;
       versE[j + 1] = eg;
       versE[j + 2] = eb;
-    }
 
-    const Q = pointsProf;
-    for (let i = 0; i < Q.lx.length; i++) {
-      const lx = Q.lx[i];
-      const lz = Q.lz[i];
-      const s = echantillonnerLogique(etat, lx, lz);
-      const pente = s.h > -0.45 ? penteLogique(etat, lx, lz) : 0;
-      const plage = s.h > -0.6 && s.h < 1.15 ? facteurPlage(lx, lz, pente, Q.expo[i]) : 0;
-      const y = creuserDarses(lx * ECHELLE_MONDE, lz * ECHELLE_MONDE, hauteurLowPoly(lx, lz, s, foyer, plage, Q.facettes[i]), darses);
-      const p = i * 4;
-      donneesProf[p] = Math.round(clamp((y + 3.2) / 5.0, 0, 1) * 255);
-      donneesProf[p + 1] = Math.round(clamp(s.volc, 0, 1) * 255);
-      donneesProf[p + 2] = Math.round(clamp(plage, 0, 1) * 255);
-      donneesProf[p + 3] = 255;
+      // Carte de profondeur de l'océan : remplie au fil du maillage (même finesse jusqu'en 512 × 512)
+      const p4 = i * 4;
+      donneesProf[p4] = Math.round(clamp((yFinal + 3.2) / 5.0, 0, 1) * 255);
+      donneesProf[p4 + 1] = Math.round(clamp(s.volc, 0, 1) * 255);
+      donneesProf[p4 + 2] = Math.round(clamp(plage, 0, 1) * 255);
+      donneesProf[p4 + 3] = 255;
     }
     carteProfondeur.needsUpdate = true;
 
-    if (transition && !mouvementReduit) {
+    if (transition && !mouvementReduit && (!changee || dejaRendu)) {
       transitionDebut = horloge.getElapsed();
     } else {
       transitionDebut = null;
       poser(1);
     }
+    dejaRendu = true;
 
-    hauteurSol = hauteurMaillage(versY.slice());
-    placerDecorsO3(etat, decorsCalcules, terrasses, messages, village, darses, campagne);
+    hauteurSol = hauteurMaillage(versY.slice(), E);
+    placerDecorsO3(etat, decorsCalcules, terrasses, messages, village, darses, campagne, E, echH, libres, natureCalculee);
     demanderOmbre();
   }
 
@@ -1368,6 +1800,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     const h = canvas.clientHeight;
     if (!l || !h) return;
     renderer.setSize(l, h, false);
+    composer?.setPixelRatio(renderer.getPixelRatio());
+    composer?.setSize(l, h);
     camera.aspect = l / h;
     camera.zoom = Math.min(1, camera.aspect / 1.2);
     if (camera.aspect < 1) camera.setViewOffset(l, h, 0, h * 0.25, l, h);
@@ -1380,9 +1814,12 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
 
   // ---------- Boucle d'affichage ----------
   const horloge = new THREE.Timer();
+  let tempsPrec = 0;
   renderer.setAnimationLoop((temps) => {
     horloge.update(temps);
     const maintenant = horloge.getElapsed();
+    const dt = Math.max(0.001, Math.min(0.08, maintenant - tempsPrec || 1 / 60));
+    tempsPrec = maintenant;
     if (!mouvementReduit) {
       uniformes.uTemps.value = maintenant;
       animerO3(maintenant);
@@ -1392,7 +1829,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       poser(Math.min(1, t));
       if (t >= 1) transitionDebut = null;
     }
-    controles.update();
+    navigation.mettreAJour(dt);
     etiquettes.mettreAJour(camera, controles.target);
     if (decors.phares.mettreAJourLOD(camera.position)) demanderOmbre();
     if (decors.arbres.mettreAJourLOD(camera.position)) demanderOmbre();
@@ -1405,8 +1842,10 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     if (soleil.shadow.needsUpdate && renderer.shadowMap.enabled) perf.ombresImage++;
     ciel.position.copy(camera.position);
     const t0 = performance.now();
-    renderer.render(scene, camera);
-    // compteur de /admin : ce que le GPU a vraiment dessiné pour cette image (passe d'ombre comprise)
+    renderer.info.reset();
+    if (bloomActif && composer) composer.render();
+    else renderer.render(scene, camera);
+    // compteur de /admin : ce que le GPU a vraiment dessiné pour cette image (passe d'ombre + bloom compris)
     perf.triangles = renderer.info.render.triangles;
     perf.appels = renderer.info.render.calls;
     perf.msImage = perf.msImage * 0.9 + (performance.now() - t0) * 0.1;
@@ -1459,6 +1898,7 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       postes: liste,
       memoire: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programmes: renderer.info.programs?.length ?? 0 },
       ecran: { largeur: taille.x, hauteur: taille.y, ratio: renderer.getPixelRatio() },
+      terrain: { segments: segCourant, profondeur: segCourant + 1, tailleMonde: Math.round(TAILLE * echelleCourante), echelle: +echelleCourante.toFixed(2) },
       ombres: renderer.shadowMap.enabled,
     };
   }
@@ -1470,7 +1910,8 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
     statsLODArbres: () => decors.arbres.statsLOD(),
     statsAmbiance: () => decors.ambiance.stats(),
     statsVillage: () => ({ ...decors.maisons.statsLOD(), ...decors.port.stats(), ...decors.ponts.stats() }),
-    statsCampagne: () => ({ ...decors.cultures.stats(), ...decors.faune.stats(), lieux: etiquettes.noms() }),
+    statsCampagne: () => ({ ...decors.cultures.stats(), ...decors.faune.stats(), ...decors.rues.stats(), lieux: etiquettes.noms() }),
+    statsNature: () => decors.nature.stats(),
     statsRendu,
     /**
      * Banc d'essai pour /admin : dessine `n` images d'affilée puis attend la fin du travail de la
@@ -1515,9 +1956,15 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       demanderOmbre();
       scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
     },
+    /** Coupe ou remet le post-processing Bloom léger (O7a, depuis /admin). */
+    reglerBloom(actif) {
+      bloomActif = Boolean(actif) && Boolean(composer);
+    },
     /** Résolution de rendu : 1 = pixels CSS, 2 = écran Retina. */
     reglerRatio(ratio) {
-      renderer.setPixelRatio(Math.min(Number(ratio) || 1, 2));
+      const r = Math.min(Number(ratio) || 1, 2);
+      renderer.setPixelRatio(r);
+      composer?.setPixelRatio(r);
     },
     reglerVagues(amplitude) {
       uniformes.uAmplitude.value = amplitude;
@@ -1543,20 +1990,32 @@ export function creerScene(canvas, { mouvementReduit = false } = {}) {
       decors.maisons.reglerNuit(nuit);
       decors.port.reglerNuit(nuit);
       decors.ponts.reglerNuit(nuit);
+      decors.rues.reglerNuit(nuit);
       decors.faune.reglerNuit(nuit);
+      decors.nature.reglerNuit(nuit);
       decors.fumee.userData.lumiere.value = 1 - 0.55 * nuit;
+      etatSon.nuit = nuit;
+      if (bloomPass) bloomPass.strength = 0.2 + 0.24 * nuit;
     },
     arreter() {
       renderer.setAnimationLoop(null);
+      son.detruire();
+      navigation.detruire();
       etiquettes.detruire();
       observateur.disconnect();
       controles.dispose();
+      composer?.dispose();
       texCiel.dispose();
+      sol.geometry.dispose();
+      sol.material.dispose();
+      cachePointsSol.clear();
       carteProfondeur.dispose();
       renderer.dispose();
     },
     scene,
     camera,
     controles, // pour les captures et le débogage (window.oeuvre.scene.controles)
+    navigation, // pilotage fluide (vol, lieux, réinitialisation, orbite douce)
+    son, // paysage sonore procédural (muet par défaut, activable au clic ou touche M)
   };
 }

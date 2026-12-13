@@ -639,10 +639,11 @@ export function construireGeometriesBateaux() {
 
 // ==================== sillage ====================
 
-const SILLAGE_DUREE = 8; // s : âge de la plus vieille trace d'écume
+const SILLAGE_DUREE = 9.5; // s : âge de la plus vieille trace d'écume
 const SILLAGE_POINTS = 32; // points par traînée
 const PROUE = 0.95; // distance (monde) du centre du bateau à l'étrave
 const POUPE = 0.85; // et au tableau arrière
+const BULLES_PAR_BATEAU = 12; // gerbes et crêtes d'écume qui pétillent dans le sillage (D-077)
 
 /**
  * Sillage d'un bateau, refait à chaque image à partir de ses positions passées (le trajet est une fonction
@@ -738,6 +739,16 @@ export function creerSystemeBateaux() {
   });
   const sillages = creerSillages(PLAFONDS.voiliers);
   groupe.add(sillages.mesh);
+  // Crêtes et bulles d'écume pétillantes derrière chaque voilier en marche (D-077)
+  const geoEcume = new THREE.IcosahedronGeometry(0.11, 0);
+  geoEcume.scale(1.3, 0.28, 1.3);
+  const matEcume = new THREE.MeshBasicMaterial({ color: 0xf4fcff, transparent: true, opacity: 0.72, depthWrite: false, fog: true });
+  const ecumes = new THREE.InstancedMesh(geoEcume, matEcume, PLAFONDS.voiliers * BULLES_PAR_BATEAU);
+  ecumes.count = 0;
+  ecumes.frustumCulled = false;
+  ecumes.renderOrder = 3;
+  ecumes.userData.detail = 'ecume-sillages';
+  groupe.add(ecumes);
   const pavillons = new THREE.InstancedMesh(geos.pavillon, matPavillon, PLAFONDS.voiliers);
   pavillons.count = 0;
   pavillons.frustumCulled = false;
@@ -801,8 +812,10 @@ export function creerSystemeBateaux() {
     dernierTemps = temps;
     derniereAmplitude = amplitude;
     sillages.commencer();
+    let nEcume = 0;
     if (!instances.length) {
       sillages.finir();
+      ecumes.count = 0;
       return;
     }
     const mer = (x, z) => hauteurMer(x, z, temps, amplitude);
@@ -829,9 +842,31 @@ export function creerSystemeBateaux() {
       dummy.updateMatrix();
       for (const [n, place] of b.places) meshs[b.modele][n].setMatrixAt(place, dummy.matrix);
       if (b.modele === 3) pavillons.setMatrixAt(k++, dummy.matrix);
-      if (enRoute) tracerSillage(b, temps, mer);
+      if (enRoute) {
+        tracerSillage(b, temps, mer);
+        // Bulles et crêtes d'écume le long du sillage qui naissent à la poupe et s'évanouissent en s'élargissant
+        for (let m = 0; m < BULLES_PAR_BATEAU && nEcume < ecumes.instanceMatrix.count; m++) {
+          const cycle = 5.4;
+          const age = (((temps + b.phase * 1.3 + (m / BULLES_PAR_BATEAU) * cycle) % cycle) + cycle) % cycle;
+          const u = age / cycle;
+          const q = positionSurTrajet(b.trajet, temps - age);
+          const nx = q.dz;
+          const nz = -q.dx;
+          const cote = ((m % 3) - 1) * (0.24 + age * 0.24);
+          const ex = q.x * echelle - q.dx * POUPE * 0.85 + nx * cote;
+          const ez = q.z * echelle - q.dz * POUPE * 0.85 + nz * cote;
+          const taille = (1 - u) * (0.55 + 1.15 * Math.sin(u * Math.PI)) * Math.min(1.2, allure + 0.25);
+          dummy.position.set(ex, mer(ex, ez) + 0.065, ez);
+          dummy.rotation.set(0, Math.atan2(q.dx, q.dz) + m * 0.9, 0);
+          dummy.scale.set(taille, taille * 0.7, taille * 1.25);
+          dummy.updateMatrix();
+          ecumes.setMatrixAt(nEcume++, dummy.matrix);
+        }
+      }
     }
     sillages.finir();
+    ecumes.count = nEcume;
+    if (nEcume) ecumes.instanceMatrix.needsUpdate = true;
     for (const niveaux of meshs) for (const m of niveaux) if (m.count) m.instanceMatrix.needsUpdate = true;
     if (pavillons.count) pavillons.instanceMatrix.needsUpdate = true;
   }
@@ -840,7 +875,7 @@ export function creerSystemeBateaux() {
   function tracerSillage(b, temps, mer) {
     const centre = [];
     const bras = [[], []];
-    const largeur = b.modele === 2 ? 1.15 : 1;
+    const largeur = b.modele === 2 ? 1.25 : 1.1;
     for (let j = 0; j < SILLAGE_POINTS; j++) {
       const age = (j / (SILLAGE_POINTS - 1)) ** 1.25 * SILLAGE_DUREE; // points plus serrés près du bateau
       const q = positionSurTrajet(b.trajet, temps - age);
@@ -850,11 +885,12 @@ export function creerSystemeBateaux() {
       const nz = -q.dx;
       const vie = 1 - age / SILLAGE_DUREE;
       const allure = q.vitesse / VITESSE_BATEAU;
-      centre.push([x - q.dx * POUPE, z - q.dz * POUPE, (0.2 + 0.1 * age) * largeur, 0.5 * vie ** 1.6 * allure, nx, nz]);
+      const onde = 1 + 0.14 * Math.sin(age * 4.5 - temps * 3.0 + b.phase);
+      centre.push([x - q.dx * POUPE, z - q.dz * POUPE, (0.24 + 0.12 * age) * largeur * onde, 0.62 * vie ** 1.45 * allure, nx, nz]);
       // bras de Kelvin : écart = vitesse (monde) × âge × tan(19,5°), à partir de l'étrave
-      const ecart = (0.26 + q.vitesse * echelle * age * 0.354) * largeur;
+      const ecart = (0.28 + q.vitesse * echelle * age * 0.354) * largeur;
       for (const [s, liste] of [[1, bras[0]], [-1, bras[1]]]) {
-        liste.push([x + q.dx * PROUE * 0.6 + nx * ecart * s, z + q.dz * PROUE * 0.6 + nz * ecart * s, 0.07 + 0.05 * age, 0.75 * vie ** 1.3 * allure, nx, nz]);
+        liste.push([x + q.dx * PROUE * 0.6 + nx * ecart * s, z + q.dz * PROUE * 0.6 + nz * ecart * s, (0.09 + 0.055 * age) * onde, 0.86 * vie ** 1.25 * allure, nx, nz]);
       }
     }
     sillages.ruban(centre, mer);
@@ -871,9 +907,9 @@ export function creerSystemeBateaux() {
       const pts = [];
       for (let j = 0; j < 4; j++) {
         const u = j / 3;
-        const ox = x + p.dx * (PROUE - u * 1.1) + nx * s * (0.08 + u * 0.32) * largeur;
-        const oz = z + p.dz * (PROUE - u * 1.1) + nz * s * (0.08 + u * 0.32) * largeur;
-        pts.push([ox, oz, 0.05 + 0.05 * u, 0.7 * (1 - u) * allure, p.dx, p.dz]);
+        const ox = x + p.dx * (PROUE - u * 1.15) + nx * s * (0.09 + u * 0.36) * largeur;
+        const oz = z + p.dz * (PROUE - u * 1.15) + nz * s * (0.09 + u * 0.36) * largeur;
+        pts.push([ox, oz, 0.065 + 0.055 * u, 0.82 * (1 - u) * allure, p.dx, p.dz]);
       }
       sillages.ruban(pts, mer);
     }
