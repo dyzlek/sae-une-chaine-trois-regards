@@ -42,6 +42,40 @@ export async function demarrerOeuvre() {
   let etat = etatInitial();
   scene.afficher(etat);
 
+  // Barre discrète de navigation caméra (D-074)
+  const navCam = document.getElementById('nav-camera');
+  if (navCam && scene.navigation) {
+    navCam.hidden = false;
+    const btnReset = document.getElementById('cam-reset');
+    const btnLieu = document.getElementById('cam-lieu');
+    const txtLieu = document.getElementById('cam-lieu-nom');
+    const btnPlus = document.getElementById('cam-plus');
+    const btnMoins = document.getElementById('cam-moins');
+    const btnOrbite = document.getElementById('cam-orbite');
+    const btnSon = document.getElementById('cam-son');
+    btnReset?.addEventListener('click', () => scene.navigation.reinitialiser());
+    btnLieu?.addEventListener('click', () => scene.navigation.lieuSuivant());
+    btnPlus?.addEventListener('click', () => scene.navigation.zoomer(0.7));
+    btnMoins?.addEventListener('click', () => scene.navigation.zoomer(1.42));
+    btnOrbite?.addEventListener('click', () => scene.navigation.basculerOrbite());
+    if (btnSon && scene.son) {
+      btnSon.addEventListener('click', () => scene.son.basculer());
+      scene.son.abonner(({ actif }) => btnSon.setAttribute('aria-pressed', String(Boolean(actif))));
+      window.addEventListener('keydown', (ev) => {
+        if (ev.code !== 'KeyM' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        const t = ev.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+        ev.preventDefault();
+        scene.son.basculer();
+      });
+    }
+    scene.navigation.abonner(({ nom, orbiteAuto, nbLieux }) => {
+      if (btnOrbite) btnOrbite.setAttribute('aria-pressed', String(Boolean(orbiteAuto)));
+      if (btnLieu) btnLieu.disabled = !nbLieux;
+      if (txtLieu) txtLieu.textContent = nom && nom !== 'Vue d’ensemble' ? nom : (nbLieux ? 'Explorer' : 'Océan');
+    });
+  }
+
   const messages = await chargerMessages(base).catch((e) => {
     console.error(e);
     return [];
@@ -55,11 +89,10 @@ export async function demarrerOeuvre() {
   }
 
   let impacts = sculpter(etat, ordreDeChaine(messages));
-  scene.afficher(etat);
+  scene.afficher(etat, { messages });
   majPartTerre(etat);
 
-  // T4 + O2 · La vraie chaîne : app.js relit /api/chaine à chaque événement du flux (nouveau message, valeurs de l'IA,
-  // fourche) et nous la passe. O2 re-sculpte la carte et la scène passe de l'ancienne à la nouvelle en 1,5 s.
+  // T4 + O2 + O3 · La vraie chaîne : app.js relit /api/chaine à chaque événement du flux.
   function rejouer(lus, { transition = true } = {}) {
     etat = etatInitial();
     impacts = sculpter(etat, ordreDeChaine(lus));
@@ -67,7 +100,7 @@ export async function demarrerOeuvre() {
     window.oeuvre.etat = etat;
     window.oeuvre.impacts = impacts;
     window.oeuvre.partDeTerre = () => partDeTerre(etat);
-    scene.afficher(etat, { transition });
+    scene.afficher(etat, { transition, messages: lus });
     majPartTerre(etat);
     window.dispatchEvent(new CustomEvent('oeuvre-a-jour', { detail: { total: lus.length } }));
   }

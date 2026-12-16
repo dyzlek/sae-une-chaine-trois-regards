@@ -113,6 +113,58 @@ main {
 .scene[hidden] { display: none; }
 .entete, main { position: relative; z-index: 1; }
 
+/* O3 · Noms des lieux au-dessus de la scène (etiquettes.js, D-067) : une carte, pas une interface.
+   Nom en Bricolage Grotesque, rang en Recursive Mono, filet jusqu'aux toits ; ombre portée pour rester
+   lisible sur le ciel clair comme sur la mer sombre. Jamais cliquable (sous les panneaux, au-dessus de la scène). */
+.toponymes { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.toponyme {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding-bottom: 20px;
+  transform-origin: 50% 100%;
+  color: var(--sel);
+  text-shadow: 0 1px 2px rgb(8 17 29 / 0.9), 0 0 12px rgb(8 17 29 / 0.55);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 450ms ease;
+  will-change: transform;
+}
+.toponyme[data-visible='1'] { opacity: 1; }
+.toponyme.cliquable[data-visible='1'] { pointer-events: auto; cursor: pointer; }
+.toponyme.cliquable:hover .toponyme-nom { text-decoration: underline; text-underline-offset: 3px; }
+.toponyme.cliquable:hover { filter: brightness(1.14); }
+.toponyme::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1px;
+  height: 17px;
+  background: linear-gradient(rgb(241 245 249 / 0.85), rgb(241 245 249 / 0));
+}
+.toponyme-nom { font-family: var(--titre); font-weight: 700; font-size: 1.1rem; line-height: 1.1; letter-spacing: 0.01em; }
+.toponyme[data-rang='ville'] .toponyme-nom { font-size: 1.5rem; }
+.toponyme[data-rang='hameau'] .toponyme-nom { font-size: 0.92rem; font-weight: 600; }
+.toponyme-rang {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-variation-settings: 'MONO' 1;
+  font-size: 0.68rem;
+  opacity: 0.88;
+}
+/* forme + couleur du nœud qui a fondé le lieu (bible §3.2) : pyramide A, cube B, losange C */
+.toponyme-noeud { display: inline-block; width: 8px; height: 8px; background: var(--c); }
+.toponyme-noeud[data-forme='pyramide'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.toponyme-noeud[data-forme='losange'] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+@media (prefers-reduced-motion: reduce) { .toponyme { transition: none; } }
+
 /* Rappel qu'on regarde une base de test (?base=…) et non la chaîne. */
 .etiquette-base {
   position: fixed;
@@ -373,6 +425,14 @@ h3 { font-size: 0.75rem; margin: 10px 0 4px; }
 .admin-stats dt { font-size: 0.625rem; color: var(--embruns); text-transform: uppercase; letter-spacing: 0.04em; }
 .admin-stats dd { margin: 0; font-size: 0.75rem; color: var(--sel); }
 .admin-detail { margin: 0; font-size: 0.68rem; color: var(--embruns); line-height: 1.35; }
+.admin-perf { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--ecume); }
+.admin-perf h3 { margin: 0; font-weight: 600; }
+.admin-perf label { display: flex; align-items: center; gap: 4px; }
+.admin-postes { width: 100%; border-collapse: collapse; font-size: 0.66rem; color: var(--sel); }
+.admin-postes th { text-align: right; font-weight: 400; color: var(--embruns); padding: 1px 3px; }
+.admin-postes td { text-align: right; padding: 1px 3px; font-variant-numeric: tabular-nums; }
+.admin-postes th:first-child, .admin-postes td:first-child { text-align: left; }
+.admin-postes .barre { display: block; height: 2px; margin-top: 1px; background: var(--sel); opacity: 0.55; }
 .admin-dernier {
   margin: 0;
   padding-top: 4px;
@@ -483,6 +543,88 @@ main > * { width: 100%; }
 .console[data-alerte] .info { color: var(--corail); }
 .console[data-alerte] .info:hover, .console[data-alerte] .info[aria-expanded='true'] { color: var(--corail); background: rgb(244 114 128 / 0.14); }
 .confirmation { background: var(--panneau); backdrop-filter: blur(14px); border-radius: 14px; }
+
+/* O3 · Barre discrète de navigation caméra (D-074) : pilule verre assortie à la console, en bas à droite. */
+.nav-camera {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--panneau);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--ecume);
+  border-radius: 999px;
+}
+.nav-camera[hidden] { display: none; }
+.cam-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sel);
+  font-family: var(--mono);
+  font-variation-settings: 'MONO' 1;
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: background var(--duree, 160ms), color var(--duree, 160ms);
+}
+.cam-btn:hover { background: rgb(255 255 255 / 0.14); }
+.cam-btn:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
+.cam-btn[aria-pressed='true'] { background: var(--sel); color: #0a0a0c; }
+.cam-btn:disabled { opacity: 0.35; cursor: default; }
+.cam-son .icone-son-on { display: none; }
+.cam-son[aria-pressed='true'] .icone-son-off { display: none; }
+.cam-son[aria-pressed='true'] .icone-son-on { display: block; }
+.cam-lieu { padding: 0 10px 0 8px; max-width: 10.5rem; }
+.cam-lieu-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cam-sep { width: 1px; height: 16px; background: var(--ecume); margin: 0 2px; }
+.cam-aide {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--embruns);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  cursor: help;
+}
+.cam-aide:hover, .cam-aide:focus-visible { color: var(--sel); background: rgb(255 255 255 / 0.12); outline: none; }
+.cam-bulle {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 19rem;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgb(8 17 29 / 0.92);
+  border: 1px solid var(--ecume);
+  color: var(--sel);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 160ms, transform 160ms;
+}
+.cam-aide:hover .cam-bulle, .cam-aide:focus-visible .cam-bulle { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 899px) {
+  .nav-camera { bottom: 84px; right: 12px; }
+  .cam-lieu-nom { display: none; }
+  .cam-lieu { padding: 0 7px; }
+}
 
 @media (max-width: 639px) {
   .bas-ecran { left: 0; bottom: 0; transform: none; width: 100%; padding: 0 8px 8px; }

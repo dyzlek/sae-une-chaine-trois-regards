@@ -95,7 +95,7 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 
 - `npm start -- --env .env.autre` : un autre fichier de configuration ; `npm start -- --seulement noeud` : une partie des processus.
 - **Page (P1, D-041) :** `http://127.0.0.1:3000`. **Écran d'écriture (P2, D-049) :** console en bas de la page (`app/public/ecrire.js`), qui envoie au nœud et affiche ses refus, la confirmation de détresse et l'état de son message. Elle montre l'état du nœud, les messages de la chaîne et les événements en direct (SSE `/api/evenements`, reprise par `Last-Event-ID`). L'API de la page : `/api/etat`, `/api/chaine?depuis=`, `/api/messages/:id`, `POST /api/messages` (transmis au nœud). **Valeurs pour l'œuvre (A1, D-048) :** chaque message entré dans un bloc porte `values` (`energie`, `chaleur`, `densite`, `emotion`, `masquer`) et `values_source` (`ia` ou `local`), y compris dans les événements `message_state` ; `values_ready` apporte ensuite celles de l'IA. Calcul local : `valeursLocales(texte, id)` dans `node/valeurs-locales.js` (charte §2).
-- **Œuvre 3D (O1, D-050) :** scène Three.js plein écran sous la console (`app/public/oeuvre/`), Three.js servi en local sous `/vendor/three/`. Bases de test sans nœud ni IA : `http://127.0.0.1:3000/?base=vide`, `?base=10`, `?base=300`. Dans la console du navigateur, `window.oeuvre` donne les messages, l'état du terrain et `partDeTerre()`.
+- **Œuvre 3D (O1, D-050) :** scène Three.js plein écran sous la console (`app/public/oeuvre/`), Three.js servi en local sous `/vendor/three/`. Bases de test sans nœud ni IA : `http://127.0.0.1:3000/?base=vide`, `?base=10`, `?base=300`. Dans la console du navigateur, `window.oeuvre` donne les messages, l'état du terrain et `partDeTerre()`. Décors O3 : arbres en 4 essences, phares et bateaux à 3 niveaux de LOD (planches `/apercu-arbres.html`, `/apercu-bateaux.html`), herbe et fleurs au vent, bateaux qui naviguent, nuages et mouettes (D-056 à D-060). Village (D-065) : un port au 12e message, puis une maison tous les 6 messages (8 avant D-067), un moulin, une chapelle et des hameaux ; planche `/apercu-village.html`. Ponts entre les îles à partir du 50e message, un seul vent pour toute la scène, balises sur perche et fumée douce (D-066). Villes et villages nommés au-dessus de la scène, champs (blé, lavande, tournesols, prés, foin, labours), bêtes, habitants, six espèces de fleurs, dauphins et baleine (D-067) ; planche `/apercu-campagne.html` (les bêtes y marchent sur place, `?t=` fige l'image). Rien ne se chevauche, bêtes articulées et chien de berger (D-068), vérifié par `tests/outils-chevauchements.js`.
 - **API interne du nœud (N8, D-044) :** `POST http://127.0.0.1:8081/internal/messages`. Elle filtre chaque message avant de le signer (charte §4.1 : données personnelles, mots interdits, détresse avec confirmation, 5 envois par 10 s). Les vraies listes de mots vont dans `config/mots-interdits.txt` et `config/mots-detresse.txt`, hors de Git ; sans elles, le nœud utilise les exemples `config/*.example.txt`.
 - **Mode test** (`CHAINE=essai` seulement, spec v1.1 §10.2) : `TEST_HEURE=1796889615000` injecte l'horloge (`TEST_HORLOGE=fixe` ou `defile`), `TEST_CHAINE=genese+bloc1` écrit une chaîne de `tests/vectors/chaines.json` dans `DB_PATH` au démarrage (base vide ; une base qui commence déjà par cette chaîne est gardée, toute autre est refusée : supprimer le fichier ou changer `DB_PATH`). Par appel de fonction : `horlogeFixe()` (`node/horloge.js`) et `chargerChaine()` (`node/chaines-test.js`).
 - Un processus arrêté est relancé après 1 s, puis 2, 4… 30 s s'il retombe aussitôt ; une configuration invalide n'est pas relancée (D-036).
@@ -116,6 +116,21 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 - **Pendant la jonction :** la table `peers_log` garde les erreurs échangées avec les pairs, et `double_signatures` les preuves d'un nœud qui signe deux blocs au même créneau (spec 8.3). Les lire : `node -e "const D=require('better-sqlite3');console.table(new D('data/node-essai.db',{readonly:true}).prepare('select * from peers_log order by id desc limit 20').all())"`.
 - **Tailscale pas encore connecté :** le nœud réessaie d'écouter sur `HOST_NODE` toutes les 5 s (N9) au lieu de quitter.
 - **Chaîne réelle :** les clés publiques des trois nœuds sont dans `node/cles-reelles.json` (publiques, dans Git, reçues le 07/12). Bloc zéro réel attendu : `440b204e…c987b453` (empreinte des clés `7606b714…1646586f`) : le comparer avec les deux autres binômes avant jeudi (spec 10.3, étape 7).
+
+## Commits (D-081)
+
+`npm install` active le hook `.githooks/commit-msg` et le modèle `.gitmessage` (une fois par clone). Format :
+
+```
+fix(o3): échelle des barques au port (D-080)
+
+- Ce qui change et pourquoi.
+- npm test : 319 réussis / 0 échec.
+
+refs #46
+```
+
+Titre `type(tâche): résumé` de 72 caractères au plus (`feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`, `style`), une ligne vide, un corps, `refs #NN`. Un commit = une décision ou une tâche. Vérifier un message à la main : `node scripts/verifier-commit.js <fichier>`. Le `.mailmap` affiche nos noms réels dans `git log` et `git shortlog -sn`.
 
 ## Règles de sécurité
 

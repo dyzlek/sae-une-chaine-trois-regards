@@ -14,8 +14,335 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
-### D-057 · Console d'écriture en une barre : texte indicatif qui tourne, avertissement derrière ⓘ (essai, à valider avec Dylan)
-- **Date :** 2026-12-10 · essai (branche `essai/o2-archipel`)
+### D-081 · Convention des messages de commit, vérifiée par un hook, et noms réels dans l'historique
+- **Date :** 2026-12-16 · D1 (conduite de projet)
+- **Contexte :** relecture des 40 derniers commits : aucun corps de message (`88e8016` : 30 fichiers, +7 598 lignes, D-071 à D-079 sous une seule ligne) ; titres de 125 à 305 caractères, coupés par GitHub ; six préfixes différents (`feat(o3):`, `O3 :`, `T4 :`, `Journal :`, `/admin :`, sans préfixe) ; les commits O3 ne renvoient plus à leur issue ; un commit « en cours » ; auteurs sous pseudo (`Moxolote`, `hextra`) alors que la conduite de projet est notée individuellement.
+- **Décision :**
+  - **Titre** `type(tâche): résumé`, 72 caractères au plus. Types : `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`, `style`. Tâche : code du backlog en minuscules (`n5`, `a2b`, `p2`, `o3`, `t4`, `o3/o8`) ou `journal`, facultative.
+  - **Corps** après une ligne vide : ce qui change et pourquoi (renvoi à la D-0xx), puis comment c'est vérifié (`npm test : N / 0`, capture, planche). **Pied** : `refs #NN`.
+  - **Un commit = une décision ou une tâche**, pas de travail « en cours » poussé ; une PR par lot cohérent, fusionnée sans attendre des dizaines de commits.
+  - **Vérification** : `scripts/verifier-commit.js`, appelé par le hook `.githooks/commit-msg`. Il **refuse** un titre hors format ou trop long, l'absence de ligne vide après le titre et un co-auteur Claude ; il **avertit** sans bloquer si le corps, l'issue liée manquent ou si le titre dit « en cours ». Fusions, `Revert`, `fixup!` et `squash!` sont exemptés. Testé par `tests/verifier-commit.test.js`.
+  - **Activation** : `npm install` lance `scripts/installer-hooks.js` (script `prepare`), qui règle `core.hooksPath=.githooks` et `commit.template=.gitmessage` (modèle commenté affiché par `git commit`).
+  - **`.mailmap`** : `Moxolote` → Dylan Belledent, `hextra` → Nicolas Rapuzzi--Pisarczyk, pour `git log`, `git shortlog -sn` et `git blame`.
+  - L'historique déjà poussé n'est **pas** réécrit (branches partagées, PR ouvertes) : la convention vaut à partir de D-081.
+- **Pourquoi :** l'historique est la trace de la conduite de projet (10 %, individuelle) et sert à l'oral ; des titres courts et homogènes se lisent dans `git log --oneline` et sur GitHub ; le corps garde le « pourquoi » à côté du code ; le lien à l'issue fait avancer le tableau GitHub Project (D-032). Appliqué aux 40 derniers commits, le vérificateur en aurait refusé 37.
+- **Écarté :** commitlint et husky (dépendances npm en plus pour une règle de 60 lignes) ; une vérification seulement en CI (le refus arriverait après le push, trop tard pour corriger sans réécrire) ; bloquer l'absence de corps ou d'issue (trop strict pour un correctif d'une ligne : simple avertissement) ; réécrire l'historique (casserait les branches des deux binômes et la PR #84) ; changer `user.name` seul (ne corrige pas les commits passés, que le `.mailmap` couvre).
+
+---
+
+### D-080 · Correctif d'échelle des barques amarrées, clapotis à fleur d'eau et maçonnerie jointive de la digue (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** sur capture du port, les barques amarrées apparaissaient étirées en longueur (×1,9 à ×2,7) et s'emboîtaient les unes dans les autres ; de fines fentes verticales laissaient aussi filtrer l'eau entre les blocs de pierre de la digue.
+- **Décision :**
+  - **Réinitialisation `dummy.scale.set(1, 1, 1)` (`port.js`)** : `animer()` appliquait `dummy.scale.set(sc * 0.85, 1, sc * 1.9)` aux anneaux de clapotis sans remettre l'échelle à `1` pour la barque suivante (ni pour la trame suivante), ce qui étirait et faisait pulser chaque coque. Le reset explicite redonne aux barques leurs proportions exactes (`0,74 × 0,28 u`) et leur espacement libre.
+  - **Clapotis à fleur d'eau (`port.js`)** : anneaux abaissés à `y + 0,008` (au lieu de `y + 0,04` qui coupait la coque) avec opacité douce `0,32`.
+  - **Blocs de digue jointifs (`port.js`)** : corps de maçonnerie légèrement recouvrant (`l + 0,004`) pour supprimer toute fente transparente, tout en gardant les joints nets (`l − 0,03`) sur le dallage supérieur.
+  - **Audit & test (`tests/village.test.js`)** : vérification de tous les `dummy.scale` du dossier `oeuvre/` (seul `port.js` fuyait) et assertion de non-déformation `(1, 1, 1)` + espacement `> 0,85 u` entre barques.
+- **Pourquoi :** corrige immédiatement la déformation et les collisions des barques au port et empêche toute régression similaire.
+- **Écarté :** allonger le ponton (inutile une fois l'échelle des barques revenue à `1`).
+
+---
+
+### D-079 · Lacs en cuvette fermée 360°, rivières encaissées en thalweg à shader organique et place pavée sans couture ni empiètement de digue (O3 / O8)
+- **Date :** 2026-12-13 · O3 / O8 (branche `feat/o3-decors`)
+- **Contexte :** trois retours visuels sur captures après D-078 : (1) les lacs placés sur des pentes avaient une moitié de miroir d'eau flottant dans le vide et côtoyaient les troupeaux ; (2) les rivières ressemblaient à un ruban rayé posé sur l'herbe puis plongeant en carré par-dessus une falaise au-dessus de l'océan ; (3) sur la place du marché, la digue du port et ses marches mordaient directement sur les dalles pavées, une jonction en bordure créait une oreille grise avec encoche, et les abords sableux/bruns empiétaient sur le pourtour.
+- **Décision :**
+  - **Vrais lacs en cuvette d'altitude absolue (`nature.js`, `scene.js`)** : sélection notée privilégiant les vallons plats/concaves (hors troupeaux, bergers, balises, champs, villages et rues) ; `preparerNiveauxLacs` fixe le niveau absolu `yEau` sous le 15e centile du pourtour naturel, et `appliquerLacs` sculpte une cuvette C1 continue dans le maillage visuel (sans toucher `etat.h` → T6 intact) : fond concave franc (`(u/1,02)^1,85`) jusqu'à `~−0,90 u` (gravier/limon sombre visible par transparence, zéro langue de terre dans le bassin), berge fermée garantie `>= yEau + 0,28 u` sur 360° (zéro eau flottante possible), fondu lisse vers le relief alentour jusqu'à `2,15 × rl`. Miroir d'eau à 5 anneaux avec profondeur réelle `aProf` par sommet et fondu croisé `aFondu` vers 0 au droit d'un exutoire (supprime toute arête rectiligne visible sur l'eau), shader fBM organique (reflets, scintillements, transparence progressive), petit ponton de bois sur pieux (`geometriePontonLac`) et rochers moussus de rive.
+  - **Hydrographie logique et rivières encaissées (`nature.js`, `scene.js`)** : évaluation et tri des cours d'eau candidats (exutoires naturels de lacs en priorité avec seuil plat ancré à `0,78 × rl` au niveau exact `lac.yEau` + sources rocheuses de montagne abritées par un amas de rochers moussus `geometrieRocherSource`) en favorisant les thalwegs doux et en rejetant les plongeons sur falaise côtière abrupte. `preparerNiveauxRivieres` calcule une ligne d'eau strictement décroissante jusqu'au niveau marin (`−0,025`) ; `appliquerRivieres` creuse un vrai chenal en U (`min(yT, yEau − 0,28 u)`) et garantit des berges solides `>= yEau + 0,16 u` des deux côtés sur terre tout en désactivant le relèvement de berge dans `lacInfo.bassin` (aucune languette de terre dans le lac) et en ouvrant naturellement l'estuaire. Surface d'eau plane à 5 sommets rentrant dans les berges, shader fBM organique étiré dans le courant (zéro rayures/points réguliers) avec fondu croisé `aOrigLac` à la sortie du lac et fondu `aProg` à la source et dans l'océan. Arbres, rochers, galets, roseaux et herbes filtrés hors du lit et de la gorge d'exutoire.
+  - **Place pavée architecturale et digue dégagée (`port.js`, `rues.js`, `scene.js`)** :
+    - `digue()` (`port.js`) projette les places dans le repère du port et recule son départ `d0` devant la bordure de la place (0 sommet de digue ou marche dans la place).
+    - `rues.js` élève la place en 24 segments / 4 couronnes concentriques en pierre calcaire (anneau d'ardoise autour de la fontaine + assises décalées + bordure ancrée) à `max(yC + 0,044, yMaxSol + 0,028)` (zéro percée de sol), supprime les disques de `jonction` en bordure de place (`< 1,38 × r`) et prolonge proprement les rues arrivantes jusque dans la couronne pavée à niveau.
+    - `scene.js` renforce le terrassement des places (`r0 = 1,24 × r`, `poids = 4`), interdit `terreChemin` autour de la place et adoucit le sable de plage immédiat en esplanade verte soignée.
+- **Pourquoi :** assure une cohérence géologique, hydraulique et architecturale démontrable mathématiquement (0 pixel d'eau flottante sur 360°, 0 berge de rivière dépassée, 0 sommet de digue dans la place).
+- **Écarté :** soustraction relative simple pour les lacs/rivières (conservait le dévers des versants et faisait flotter l'eau côté aval) ; motifs sinusoïdaux périodiques dans le shader d'eau (aspect toboggan artificiel).
+
+---
+
+### D-078 · Lacs vivants creusés, rivières 100 % continues hors champs et place du marché animée (O3 / O8)
+- **Date :** 2026-12-13 · O3 / O8 (branche `feat/o3-decors`)
+- **Contexte :** deux retours visuels sur captures après D-077 : (1) le ruban de rivière se coupait sur les bosses convexes et les falaises (pas de 0,67 u trop large + lissage vers le bas), traversait deux champs cultivés et avait des motifs trop laiteux ; il manquait aussi de vrais lacs intérieurs ; (2) la place du marché paraissait figée (8 badauds immobiles en cercle, bancs vides, pigeons quasi fixes, filets/casiers du port dépassant sous un étal).
+- **Décision :**
+  - **Vrais lacs intérieurs vivants (`nature.js`, `scene.js`, `admin.js`)** : génération déterministe jusqu'à **3 lacs** organiques (`r = 0,52..0,80 u` logiques, soit ~6 à 9 u de diamètre à `E = 5,6`) dans des vallons entourés de terre douce, loin des villages, rues, champs et volcan. `creuserLacs` creuse une cuvette visuelle dans le maillage terrain (avec bordure sableuse/humide, sans toucher `etat.h` → T6 intact), le miroir d'eau plan se cale juste sous le rebord bas (zéro eau flottante), et chaque lac s'anime de **roseaux** agités par le vent, **nénuphars fleuris**, galets de rive et **canards** nageant en huit avec leurs rides. Arbres, rochers et herbe sont filtrés hors des lacs.
+  - **Rivières 100 % continues hors champs (`nature.js`)** : évitement et rejet strict des champs cultivés (`distanceChamp`) ; ré-échantillonnage dense tous les `~0,20 u` monde collé strictement au-dessus de la vraie surface `yTerrain` à chaque section (`+0,068 u` au centre, jamais abaissé sous la crête) avec shader à filets fins de courant et cascades d'écume sur les pentes fortes.
+  - **Place du marché vivante (`campagne.js`, `faune.js`, `cultures.js`, `rues.js`, `port.js`)** :
+    - **Flâneurs animés (`etatFlaneur`)** : 8 à 10 visiteurs circulent en continu d'étal en étal et autour de la fontaine par arcs polaires lissés (sans jamais couper la fontaine), s'arrêtent pour regarder les étals ou bavarder puis repartent.
+    - **Bancs habités (`geometrieAssis`)** : bancs recalés sur la surface pavée (`rues.js`) avec 1 à 2 habitants assis dessus qui tournent la tête, discutent entre voisins et regardent passer la foule.
+    - **Pigeons vifs, marchands expressifs et fanions au vent** : 9 pigeons qui trottinent, picorent et volettent en petits arcs sur les pavés ; marchands plus gestuels ; **guirlandes de fanions colorés** tendues entre les étals dont les pointes battent dans le vent commun (`cultures.js`) ; casiers et filets de `port.js` écartés de la place pour ne jamais toucher un étal.
+- **Pourquoi :** corrige immédiatement la continuité physique des rivières, répond à la demande de vrais lacs et rend la place centrale chaleureuse et vivante en gros plan.
+- **Écarté :** creuser les lacs dans `etat.h` (aurait altéré les empreintes T6 et l'équilibre des villages) ; faire marcher les flâneurs en ligne droite (traverseraient la fontaine).
+
+---
+
+### D-077 · Forêts vivantes, rivières animées, ruines à lanterne, sillages enrichis, bloom léger (`O7a`) et paysage sonore procédural (O3 / O7 / O8)
+- **Date :** 2026-12-13 · O3 / O7 / O8 (branche `feat/o3-decors`)
+- **Contexte :** l'archipel dispose désormais de grands massifs forestiers (`D-073`), d'une navigation rapprochée (`D-074`) et de villages/ports polis (`D-075`, `D-076`) ; pour renforcer l'effet « maquette vivante » et boucler les enrichissements `O7a` / `O7b` / `O8` de la bible DA (§6.5), il manquait la vie des forêts, l'eau douce courante, les ruines côtières à lanterne de nœud, le halo doux sur les sources lumineuses et une ambiance sonore optionnelle.
+- **Décision :**
+  - **Forêts vivantes & eau douce (`app/public/oeuvre/nature.js`, 100 % déterministe)** :
+    - **Rivières animées + petits lacs** (jusqu'à 4 cours d'eau issus en priorité des messages `tristesse` en relief) : descente lissée par gradient avec méandre fBM et évitement doux des villages/rues/volcan jusqu'à la mer ou un lac d'altitude ; léger creusement visuel du lit dans le maillage de `scene.js` (sans toucher `etat.h`, T6 100 % préservé) ; ruban d'eau vive shaderisé avec courant animé, écume blanche sur les rapides/cascades (`aPente`) et galets de berge.
+    - **Ruines solitaires (`O7b`, jusqu'à 6)** : arche de pierre moussue sur socle profond (`y = −0,45 u`), avec lanterne suspendue HDR à la couleur du nœud d'origine (double encodage §3.2) et halo doux la nuit.
+    - **Cerfs & biches (`O8`, jusqu'à 12)** : petites hardes dans les massifs forestiers denses, pattes articulées aux genoux (`materiauVivant`), ramure sur les cerfs, cycle fluide guet/broutage/marche (`etatCerf`) sans glissement.
+    - **Champignons de sous-bois (`O8`, jusqu'à 48 grappes)** au pied des arbres et **lucioles nocturnes (jusqu'à 72)** scintillant dès le crépuscule dans les clairières, prairies chaudes, ruines et berges de rivières.
+  - **Sillages enrichis & Bloom léger (`bateaux.js`, `port.js`, `scene.js`, `admin.js`)** :
+    - Sillage des voiliers allongé (`9,5 s`) avec ondulation des bras de Kelvin et crêtes/bulles d'écume animées derrière la poupe ; anneaux de clapotis doux autour des barques amarrées au port.
+    - Chaîne post-processing `EffectComposer` (`HalfFloatType`, sans MSAA sur le FBO pour éviter `gl.invalidateFramebuffer()` lors du blend additif d'`UnrealBloomPass`) + `UnrealBloomPass` (seuil HDR `0,98` pour ne faire rayonner que le magma, les phares, les lanternes et les lucioles sans laver les teintes diurnes ; force `0,20` le jour → `0,44` la nuit) + `OutputPass` + `FXAAPass`, débrayable depuis `/admin` (case **Bloom**) avec repli transparent vers `renderer.render`.
+  - **Paysage sonore procédural (`app/public/oeuvre/son.js`, `index.html`, `style.css`, `oeuvre/index.js`)** :
+    - Web Audio API pure (zéro fichier audio, bruits générés par Mulberry32 sans `Math.random()`), **strictement muet par défaut** (`AudioContext` créé uniquement au clic sur le bouton haut-parleur de la barre caméra ou touche `M`, coupé en arrière-plan).
+    - 6 couches spatialisées selon la caméra, la houle et le ciel (`calculerMixageSonore`) : ressac de l'océan, brise forestière, murmure de rivière à proximité, grondement sourd près du volcan actif, mouettes lointaines le jour et grillons la nuit.
+- **Pourquoi :** donne une profondeur sensorielle et poétique complète à l'œuvre (de la vue panoramique jusqu'aux sous-bois) tout en respectant strictement le déterminisme (T6), les plafonds GPU et l'accessibilité (muet par défaut, bloom débrayable).
+- **Écarté :** creuser `etat.h` dans `sculpture.js` pour les rivières (aurait modifié les empreintes T6 et déplacé des maisons/ponts) ; charger des fichiers `.mp3` externes ou activer le son automatiquement (poids dépôt et gêne en exposition) ; seuil de bloom bas `< 0,85` (ferait baver les plages et les nuages en plein jour).
+
+---
+
+### D-076 · Prise réelle des charrettes, pêcheurs au bout des pontons, marches portuaires et enrochements ancrés (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** cinq défauts de détail repérés sur captures rapprochées après l'activation du gros plan caméra (D-074) et de l'agrandissement du monde (D-073) : (1) le charretier marchait 25 cm devant ses brancards sans les tenir (écart exprimé en unités logiques `0,10 × E = 0,56 u` à `E = 5,6` alors que les brancards mesurent `0,30 u`, et bras ballants) ; (2) le pêcheur s'asseyait trop en retrait sur le ponton (`0,08 × E = 0,45 u` du bord), faisant traverser ses jambes dans les planches ; (3) le tablier des marchands formait une grande plaque blanche démesurée et les petits oiseaux de la place flottaient sans pattes à `+0,022 u` ; (4) la digue en pierre (`Y_QUAI = 0,46`) et le ponton (`Y_PONTON = 0,30`) s'arrêtaient en paroi verticale sans marches côté terre ; (5) les enrochements de la digue s'arrêtaient vers `y = −0,25 u` au-dessus du fond dragué (`−0,70 u`), flottant visiblement dans l'eau transparente, et quelques cailloux satellites de `rochers.js` pouvaient dépasser sur forte pente.
+- **Décision :**
+  - **Charretiers agrippés aux brancards (`faune.js`)** : création de `geometrieCharretier()` (279 triangles, jambes articulées aux genoux, bras fixes sur le buste tendus vers l'arrière et mains fermées en `[±0,068 ; 0,1745 ; −0,025]`, sans torsion de buste pour ne jamais lâcher la poignée) ; brancards de `geometrieCharrette()` ajustés à `z = +0,325` ; `etatCharrette(ch, t, E)` fixe l'écart charretier/charrette en distance physique constante (`0,335 / E` pour `E > 1,5`), et les roues reposent exactement sur la chaussée (`yCh = yTerrain + 0,012`).
+  - **Pêcheurs au ras du ponton (`campagne.js`, `port.js`, `faune.js`)** : `campagne.js` stocke `bout` (`ponton.b`) et `dir` ; `ponton()` divise exactement le platelage entre `d0` et `d1` (aucune planche qui déborde) ; `faune.js` pose le pêcheur à `0,065 u` en retrait de `bout` sur `Y_PONTON + 0,015`, de sorte que l'assise repose sur la dernière planche et que les jambes pendent librement au-dessus de l'eau (bras rentrés dans le buste).
+  - **Marchands & oiseaux de la place (`faune.js`)** : tablier blanc du marchand ajusté à la taille ; ajout de deux fines pattes oranges ancrées à `y = 0` sur `geometrieOiseau()` (67 triangles ≤ 80), posé à `ySurface + 0,002` avec ombre de contact.
+  - **Escaliers d'accès et enrochements ancrés (`port.js`, `rochers.js`)** : ajout de 1 à 4 marches de pierre dallées + limon en gradins côté terre au pied de la digue (adaptées à `yTerrain`, ancrées jusqu'au fond) et de 1 à 3 marches de bois ancrées au pied de chaque ponton ; chaque bloc d'enrochement (`rocher()`) reçoit un socle rocheux évasé descendant jusqu'à `fond = −1,7 u` sous son chapeau facetté, complété par un second rang immergé formant un talus continu ; cailloux satellites de `rochers.js` rapprochés et enfoncement en pente renforcé (`0,14 + 0,44 × raideur`).
+- **Pourquoi :** assure une vraisemblance physique complète en gros plan (`4,5 u`) à toutes les échelles du monde (`E = 3,4 → 5,6`), en restant léger en triangles et 100 % déterministe.
+- **Écarté :** passer l'écart du charretier et du pêcheur en logique pur (se dérègle dès que `echelleMonde` grandit) ; ajouter des marches fixes sans tester `yTerrain` (s'enterreraient ou flotteraient selon le relief de la plage).
+
+---
+
+### D-075 · Pieds posés sur la chaussée exacte (`rues.hauteur`), épaules jointives et dégagement des balises (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** en gros plan rue (rendu possible par D-074), deux défauts apparaissent sur captures : (1) les habitants avaient les pieds enfoncés dans les chemins (posés sur `ySol − 0,015 u` alors que la chaussée et la place sont à `ySol + 0,030..0,038 u`, soit 5 à 8 cm sous la surface ; épaules légèrement décollées du buste) ; (2) certaines balises de nœuds (placées à `(cx, cz)` sans filtre) se plantaient dans un phare, une maison, un arbre ou un pont (7 collisions détectées à 300 messages).
+- **Décision :**
+  - **Surface exacte de chaussée et de place (`rues.js`, `scene.js`, `faune.js`)** : `rues.js` expose `hauteur(lx, lz)` qui retourne la hauteur exacte du dessus de la rue, du carrefour ou de la place (marge `×1,15` couvrant aussi l'accotement lors des croisements). `scene.js` pose d'abord `decors.rues`, construit `ySurface = max(ySol, rues.hauteur)` et la passe à `cultures` et `faune`. Dans `faune.js`, tous les personnages et charrettes posent leurs semelles/roues au-dessus de `ySurface` (`+0,002` / `+0,004`) avec ombre de contact visible sur le pavage ; les racines de bras de `geometrieHabitant` et `geometrieMarchand` sont rentrées dans le buste (0 triangle en plus).
+  - **Dégagement déterministe des balises (`campagne.js`, `scene.js`, `tests/outils-chevauchements.js`)** : `filtrerDecors` conserve les 60 balises et glisse par recherche en spirale déterministe toute balise tombant dans un phare, un bâtiment, un arbre, un rocher, un pont, un port, un champ ou une rue (0 collision sur 30..300 messages). `scene.js` pose `libres.balises` (et `arbres`, `phares`, `rochers`, `ambiance` sur `ySol`). Contrôle ajouté dans `outils-chevauchements.js`.
+- **Pourquoi :** supprime les deux derniers artefacts visibles en gros plan sans supprimer aucune balise ni toucher aux tirages de base §6.1.
+- **Écarté :** supprimer les balises en collision (fausserait le compte des 60 derniers messages, bible §6.3) ; surélever arbitrairement tous les piétons de `+0,035 u` (les ferait flotter dans l'herbe hors des rues).
+
+---
+
+### D-074 · Navigation caméra fluide : déplacement horizontal, zoom vers le curseur, vols vers les lieux et clavier (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** jusqu'ici la caméra était figée sur le centre de l'archipel (`enablePan = false`, `minDistance = 24`, `near = 0,8`), empêchant d'explorer de près les villes, hameaux, forêts, fontaines, charrettes et îles périphériques d'un monde désormais agrandi jusqu'en `202 × 202 u`.
+- **Décision :**
+  - **Nouveau module `app/public/oeuvre/camera.js`** (100 % déterministe, testable dans Node) :
+    - Déplacement horizontal libre sur le plan du sol (`enablePan = true`, `screenSpacePanning = false`), zoom vers le point sous la souris (`zoomToCursor = true`), gros plan jusqu'à `4,5 u` (`camera.near = 0,25`), vue quasi zénithale (`0,14 rad`) jusqu'au ras de l'horizon (`0,475·π`).
+    - Suivi doux de l'altitude du terrain sous la cible, anti-collision relief/mer (`y ≥ max(0,9 ; ySol + 0,95)`) et clôture circulaire douce de l'archipel (`0,56 × tailleMonde`) qui entraîne cible et caméra ensemble sans torsion.
+    - Vols cinématiques cubiques (`allerVers`) au **double-clic** sur le terrain ou la mer (raycast), au **clic sur n'importe quel nom de lieu** (`etiquettes.js` cliquables + correction du test d'occlusion sur la vraie taille `18·E + 2`), ou par cycle guidé (villes → hameaux → volcan → vue globale) ; annulés immédiatement dès que l'utilisateur touche la souris ou le clavier.
+    - Pilotage clavier AZERTY et QWERTY (`ev.code` : `ZQSD`/`WASD`/Flèches, `A`/`E` pivot, `+`/`−` zoom, `Maj` boost, `R`/`Origine` vue globale, `V` lieu suivant), inertie douce et vitesse proportionnelle à l'altitude, coupé automatiquement quand le champ de message a le focus.
+  - **Barre discrète de navigation caméra (`index.html`, `style.css`, `oeuvre/index.js`)** : pilule verre assortie à la console en bas à droite (vue d'ensemble, explorer les lieux/volcan, `+`/`−`, rotation auto douce débrayable et bulle d'aide des commandes).
+- **Pourquoi :** rend l'exploration de l'archipel naturel et fluide à toutes les échelles (du panorama global jusqu'aux rues pavées) sur souris, trackpad, tactile et clavier, sans encombrer l'interface.
+- **Écarté :** `screenSpacePanning = true` (fait plonger la cible sous la mer ou monter dans le ciel) ; bloquer `OrbitControls` pendant un vol sans annulation au clic (sensation rigide).
+
+---
+
+### D-073 · Enfants fluides en ronde, massifs forestiers denses et agrandissement physique progressif de l'archipel (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** trois retours visuels de Dylan après D-072 : (1) les enfants en ronde couraient n'importe comment (la formule `ang = temps * (1,65 + 0,25·sin(0,7·temps))` avait une dérivée qui divergeait linéairement avec `temps`, les faisant accélérer puis reculer brutalement au bout de 20 s) ; (2) manque de vraies forêts denses (plafond à 80 arbres espacés d'1,1 u, ~50 affichés) ; (3) l'augmentation de finesse `128 → 512` ne changeait pas la taille physique du monde (`122,4 u` fixe), d'où l'impression que l'archipel ne grandissait pas avec les réponses.
+- **Décision :**
+  - **Jeu des enfants naturel (`faune.js`, `campagne.js`)** : fonction pure `etatEnfant(en, t, E)` à profil de vitesse trapézoïdal `troncon()` sans aucune dérive temporelle (vérifié sur 20 min simulées : `v ≤ 0,072 u/s` log., cap tangent exact, alternance course calme → pause tournée vers les camarades → inversion de sens) ; `corps` adouci (`foulee: 0,44`, `plie: 0,72`) et rayon de ronde élargi (`0,095 u` quand la place le permet).
+  - **Vrais massifs forestiers (`decors.js`, `campagne.js`)** : `PLAFONDS.arbres` porté de `80` à `440` (toujours 12 `InstancedMesh` LOD0/1/2 au total, 0 appel de dessin en plus). Après la boucle de base §6.1, deux passes déterministes (`mulberry32(0x20260301)`) densifient les germes `joie` en bosquets serrés (`0,35 u`) puis peuplent les zones boisées fBM sur toutes les îles en gardant des clairières (jusqu'à **345 arbres affichés** à 300 messages, 0 chevauchement). `filtrerDecors` dégage aussi rues 3D, ponts, rondes et houppiers contre façades.
+  - **Agrandissement physique progressif de l'archipel (`scene.js`, `cultures.js`, `rues.js`, `faune.js`, `ambiance.js`, `admin.js`)** : `echelleMonde(nbMessages)` fait réellement grandir le monde de `3,4` (`122 × 122 u`) à `5,6` (`202 × 202 u`, **×2,7 en surface**) entre 8 et 300 réponses, tandis que maisons, arbres, bateaux et habitants gardent leur échelle humaine. La hauteur suit doucement (`×(E/3,4)^0,55`), la géométrie du terrain se met à l'échelle sans réallocation (transition douce 1,5 s incluse), la carte d'ombre (`±129 u`), le `maxDistance` caméra (`395`), la brume, le fond marin (`−5,2`), les couloirs de nuages, le pas de plantation des champs, la largeur des rues et la cadence des piétons/charrettes/bêtes s'adaptent automatiquement. Affichage `monde 202 × 202 u · terrain 512 × 512` dans `/admin`.
+- **Pourquoi :** rend la croissance collective immédiatement perceptible à l'œil nu, couvre les îles de forêts crédibles et corrige définitivement le comportement des enfants, tout en gardant la grille logique `48 × 48` (T6) et zéro chevauchement.
+- **Écarté :** reculer automatiquement la caméra quand le monde grandit (annulerait l'impression visuelle d'agrandissement) ; multiplier `temps` par une fréquence variable pour les enfants (dérive non bornée).
+
+---
+
+### D-072 · Rues naturelles sur le relief, fin des pitons artificiels et finesse adaptative du terrain jusqu'en 512 × 512 (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** sur capture de Port-Braise à 300 messages, un phare voisin du centre créait un piton vert vertical de +1,2 u au milieu de la ville (sa terrasse utilisait l'altitude brute avant la nappe), une rue grimpait droit dessus (les phares manquaient dans `genants` et Dijkstra ne pondérait pas la pente), et les chaussées se tordaient de biais sur les talus latéraux (`yBord` sans plafond). Dylan demande aussi que la finesse globale du terrain augmente avec le nombre de réponses jusqu'en `512 × 512`.
+- **Décision :**
+  - **Routage des rues selon le relief et contournement des phares (`campagne.js`)** : ajout des phares dans `genants` avec anneaux de 8 points de contournement ; coût Dijkstra pondéré par dénivelé, bosse intermédiaire et pente maximale (`w = d + 4,2·dh + 6,5·bosse + 1,6·d·max(0, maxP − 0,24)`) ; promotion des micro-tronçons en terre coincés entre deux rues pavées ; déduplication des points trop proches (< 0,008 u).
+  - **Relief naturel sans piton et assises de rues (`scene.js`)** : nappes des lieux calculées *en premier* (incluant tout phare situé à < 2,2 u d'un bâtiment du lieu, `k = 0,26`, `r0 = 2,0`, `r1 = 5,8`), puis terrasses des phares posées sur `yNappe` (le phare de Port-Braise passe de 2,21 u à 1,31 u, en douceur avec le moulin à 1,24 u). Ajout d'assises douces sous les rues (`r0 = 0,34`, `r1 = 1,45`, poids `0,24` afin que les seuils des maisons priment toujours : écart porte-sol max ramené à 0,005 u). Suppression des taches brunes `cheminsPeints` sous les rues 3D.
+  - **Chaussées planes, murets ancrés, anti-pliage et marches (`rues.js`)** : dévers transversal borné (`±0,014 u` pavé, `±0,022 u` terre), lissage longitudinal de l'axe, murets de soutènement / talus ancrés jusqu'à `min(ySol, yBord) − 0,14 u`, limitation asymétrique de la demi-largeur côté intérieur des virages serrés (0 triangle retourné vers le bas), marches de pierre (giron plat + contremarche verticale) sur les tronçons pavés de pente > 24 %, carrefours et places à bordure ancrée.
+  - **Finesse adaptative jusqu'en 512 × 512 (`scene.js`, `admin.js`)** : fonction pure `resolutionTerrain(nbMessages)` (`128` < 15, `192` < 60, `256` < 130, `384` < 220, `512` ≥ 220) qui fait évoluer à la fois la géométrie du terrain (perturbation réduite à `0,28 · pas` pour des facettes propres) et la carte de profondeur océanique (`seg + 1`), tout en conservant la grille logique de sculpture à `48 × 48` (compatibilité T6 / bible §6.4). Grille spatiale `32 × 32` pour `appliquerTerrasses`, boîtes englobantes et cache par palier : un recalcul complet en `512 × 512` (263 169 sommets) prend ~35 ms. Affichage de la résolution active dans `/admin`.
+- **Pourquoi :** supprime intégralement les reliefs aberrants et les rues tordues visibles en gros plan, tout en offrant un archipel de plus en plus fin à mesure que la chaîne collective grandit.
+- **Écarté :** agrandir la grille logique de `terrain.js` au-delà de `48 × 48` (casserait la bible §6.4 et les empreintes déterministes T6) ; garder une boucle linéaire sur les 477 terrasses en `512 × 512` (trop lent lors du défilement dans `/admin`).
+
+---
+
+### D-071 · Bâtiments ancrés et enrichis, rues pavées sans superposition, vie complète des villes, charrettes et fontaine animée (O3)
+- **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan sur D-070 : portes de maisons et chemins dans le vide, chemins moches (13 rubans empilés au même endroit), envie de nouveaux bâtiments, vie des villes incomplète (marchands, rondes d'enfants et linge à 0 dans le calcul ; aucun affichage), souhait de charrettes traversant chaque ville et d'une fontaine animée.
+- **Décision :**
+  - **Ancrage et génération (`village.js`, `scene.js`, `maisons.js`)** :
+    - `constructible` vérifie l'emprise sèche (4 côtés) ; `orienterMaison` choisit une orientation à seuil plat, sec et dégagé (tournée vers la place/rivage ou la courbe de niveau, jamais vers l'eau, un à-pic ou un voisin) ; trame élargie à 0,50 u en ville et 0,58 u en hameau.
+    - Terrasses fusionnées par moyenne pondérée `w = f / (1,02 − f)` (indépendante de l'ordre : une maison plus basse ne creuse plus sous le seuil de sa voisine) et étendues en capsule devant chaque porte ; nappe aplatie (`k = 0,30`).
+    - Maisons, cultures et port posés sur la hauteur du maillage réellement rendu (`ySol`), avec calage sur `min(yCentre, yPorte + 0,02)`. Tous les soubassements, perrons à double marche, socles d'auvents et appentis descendent jusqu'à `−0,40 u` (écart porte-sol max mesuré : 0,085 u sur les 35 maisons à 300 messages, contre 0,33 u avant).
+  - **Nouveaux et meilleurs bâtiments (`maisons.js`, `village.js`, `apercu-village.html`)** :
+    - 4 maisons existantes enrichies (perrons ancrés, chaînes d'angle, jardinières fleuries, balconnet, longère centrée à appentis ancré, chapelle à cloche et contreforts ancrés, moulin à garde-corps de galerie).
+    - 3 nouveaux modèles de maisons (`colombage` à encorbellement, `boutique` à auvent rayé, vitrine et enseigne, `manoir` à tourelle octogonale) + 1 nouvel édifice civique réservé dès la fondation (`mairie` / beffroi à horloge dès le 75e message), tous en 3 LOD (≤ 900 tri. LOD0, ≤ 120 tri. LOD2).
+  - **Rues, places et mobilier (`campagne.js`, `rues.js`)** :
+    - Graphe de rues vérifiant sol sec/pente et dédupliqué en chaînes maximales uniques (0 doublon, fin du z-fighting).
+    - Profil bombé à 5 points avec jupes latérales enterrées (`−0,034 u`) pour ne jamais flotter sur un dévers ; rues principales de la ville pavées avec bordures de granit, ruelles et villages en terre battue jalonnée de pierres plates, disques de carrefour, place pavée concentrique, réverbères de rue allumés la nuit et bancs autour de la place.
+  - **Vie des villes corrigée, affichée et animée (`campagne.js`, `cultures.js`, `faune.js`, `materiaux.js`)** :
+    - **Marchands** (4 derrière les étals) : réserve de la place et étal propre exclus du blocage ; `geometrieMarchand` à tablier blanc et béret, gesticulant face aux clients.
+    - **Voisins qui bavardent** (jusqu'à 8 groupes de 2-3) : affichés en `figurants` / `figurantsChapeau`, prenant la parole à tour de rôle (hochements, gestes, regards).
+    - **Enfants qui jouent** (jusqu'à 4 rondes, 1 par lieu ≥ 4 maisons) : recherche en spirale sur l'herbe dégagée ; affichés à l'échelle enfant (~0,62) courant en ronde avec foulées vives.
+    - **Linge qui sèche** (jusqu'à 12 cordes) : placement par cadre orienté exact (`cadreMaison`) derrière ou sur le côté sans auto-collision ; `geometrieLinge` animé dans le vent commun via l'option `linge` du shader `materiauVivant` (haut fixé à la corde, bas qui flotte).
+    - **Charrettes traversant chaque lieu habité** (2 en ville + 1 par village/hameau) : `geometrieCharrette` chargée + `geometrieRoue` tournant au prorata exact de la distance + charretier devant entre les brancards + inclinaison sur la pente + lanterne au crépuscule ; la foule (`creerFoule`) cède le passage aux charrettes.
+    - **Fontaine animée** (`cultures.js`) : bassin sculpté ancré + 64 gouttelettes animées (jet central en panache + 4 arcs paraboliques + éclaboussures) + 5 rides concentriques.
+    - **Vie globale** : papillons au-dessus des champs fleuris et jardins, petits oiseaux/pigeons qui picorent autour de la place.
+- **Pourquoi :** rendre la maquette vivante, lisible et crédible jusqu'au gros plan, sans aucun élément flottant ni chevauchement, en restant 100 % déterministe et léger en appels de dessin.
+- **Écarté :** terrasses appliquées séquentiellement (creusaient sous les portes voisines) ; rubans de rues indépendants par maison (13× superpositions) ; placement des rondes sur les mêmes candidats à 0,20 u de l'axe que les bavards (toujours rejetés par la marge rue).
+
+---
+
+### D-070 · Gens et bêtes à l'échelle, vraies rues, foule sans contact, genoux (O3, en cours)
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan : les gens se touchent, les mouvements ne sont pas réalistes, il n'y a pas vraiment de chemins, les fleurs sont plus grandes que les gens.
+- **Décision :**
+  - Échelle : herbe (×0,4 en hauteur), fleurs (×0,36), blé (~1 m), lavande et tournesols réduits ; bêtes à l'échelle d'un habitant de 1,75 m (`TAILLES` : mouton 0,6, vache 0,72, cheval 0,8, chien 0,55), foulées et emprises au sol réduites d'autant.
+  - Rues (`vieDesRues`, `rues.js`) : de chaque porte, le plus court chemin vers la place, le port ou une tête de pont, une rue déjà tracée coûtant 2,5 fois moins (les rues se rejoignent en arbre) ; ruban de terre battue posé sur le sol réellement dessiné (`hauteurMaillage`). Les habitants ne marchent que sur les rues, trajets « tirés » sans épingle à cheveux.
+  - Foule (`creerFoule`) : chacun suit son horaire avec sa propre horloge, ralentit derrière quelqu'un, cède le passage au carrefour, attend face à quelqu'un d'arrêté, et s'écarte avant de croiser (écart prévu sur la seconde à venir, perpendiculaire au mouvement relatif). Testé : jamais moins de 0,035 u entre deux habitants.
+  - Genoux (bas de membre = partie + 10) pour les gens et les bêtes, buste qui tourne et corps penché chez l'habitant.
+- **Écarté :** pas de côté choisi par chacun selon sa propre direction (les deux s'écartaient du même côté en biais) ; écart calculé sur les seuls horaires (il se retourne quand deux horaires se dépassent) ; patience qui laissait passer au travers.
+- **Reste à faire :** affichage de la vie des villes (bavards calculés dans `vieDesVilles`, marchands, rondes d'enfants, linge : calcul à finir).
+
+---
+
+### D-069 · Marche fluide des habitants et sol aplani sous les villes (O3)
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan sur D-068 : « les mouvements des gens ne sont pas fluides » et « le terrain est trop élevé dans les villes ». Sur ses captures, les maisons montaient la colline une à une, chacune sur sa petite terrasse, avec des marches de terrain et des soubassements à nu. (Sa capture de la fontaine coiffée d'un toit datait d'avant la correction de D-068.)
+- **Décision :**
+  - **Marche** (`etatPassant`, faune.js) :
+    - l'habitant démarre et s'arrête en douceur : sa vitesse monte puis descend en 0,8 s, et ses pas suivent sa vitesse ;
+    - son trajet est arrondi à chaque coude (arc de 0,07 u au plus, `arrondir` dans campagne.js), au lieu de virages secs autour des coins de maisons ;
+    - son orientation est lissée sur 0,12 u ;
+    - au bout du trajet, il fait demi-tour en trois petits pas au lieu de pivoter sur place ;
+    - il tient toujours sa droite, mais selon sa direction générale (lissée sur 0,36 u), et moins dans les virages serrés : avant, ce décalage le faisait reculer à l'intérieur d'un virage.
+    - Un test parcourt tous les habitants image par image (toutes les 0,05 s pendant 2 minutes) : pas d'à-coup de vitesse, pas de virage de plus de 0,3 rad d'une image à l'autre, pas de pas qui saute.
+  - **Nappe sous chaque lieu habité** (scene.js) :
+    - autour des bâtiments de la ville et de chaque hameau (jusqu'à 3,4 u du monde, fondu dès 1,3 u), le relief au-dessus de la base du lieu est écrasé à 42 %, bosses comprises ;
+    - la base du lieu est le quart le plus bas de ses bâtiments ;
+    - les terrasses des maisons, de la chapelle, du moulin et de la place se posent ensuite sur cette nappe ;
+    - le relief sous la base (plage, quai) n'est pas touché, ni l'eau.
+    - La ville ne grimpe plus la colline maison par maison, et les soubassements ne restent à nu que sur une pente douce.
+- **Pourquoi :** une marche se lit comme humaine quand la vitesse, la direction et les pas changent progressivement. Un village se bâtit sur un replat, pas en escalier sur une pente.
+- **Écarté :**
+  - Ralentir dans les virages selon la courbure : il faudrait intégrer la vitesse le long du trajet, et l'horaire de chaque habitant ne serait plus une simple fonction du temps.
+  - Aplanir chaque maison plus largement : les terrasses voisines, à des hauteurs différentes, faisaient justement les marches.
+  - Abaisser le terrain sous la ville jusqu'au niveau du port : la ville se serait retrouvée au fond d'une cuvette.
+
+---
+
+### D-068 · Plus rien ne se chevauche, bêtes redessinées, mouvements au pas (O3)
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan sur D-067, captures à l'appui : « pourquoi il y a un champ de cailloux ? », « les animaux sont moches et les animations pas ouf », « des problèmes de superposition et des trucs pas logiques ». Ses captures montraient un champ de lavande rempli de touffes grises, d'herbe et de lupins, et un arbre planté contre un phare.
+- **Décision :**
+  - **Champ de cailloux, deux causes.** Le coussin gris-vert des pieds de lavande se lisait comme un rocher : chaque pied devient un dôme vert sauge coiffé de violet et hérissé d'épis. Les pieds se touchent le long du rang. Et le filtre de l'herbe et des fleurs sauvages demandait une distance négative au champ, alors qu'elle vaut 0 dedans : il ne retirait rien. `filtreVegetation` (campagne.js) le remplace ; il est testé.
+  - **Rien ne se chevauche**, vérifié par `tests/outils-chevauchements.js` de 30 à 300 messages :
+    - `filtrerDecors` retire les arbres et rochers contre un phare (rayon du phare + houppier), en plus de ceux sous une maison, sur un chemin, le port ou un champ ;
+    - les champs évitent les chemins, les phares et les balises ;
+    - les fleurs de jardin évitent champs et chemins ;
+    - les étals restent hors des maisons ; les clients sont entre l'étal et la fontaine, jamais dedans.
+  - **Bêtes** : chacune a sa **case** dans son pré, à distance de la clôture. Elle broute et se déplace dans sa case seulement : elle ne sort jamais du pré et ne marche jamais sur une autre bête. Si les cases sont trop petites, le pré compte une bête de moins. Les moutons en liberté sont placés en tournesol autour du centre du troupeau, loin des arbres, rochers, chemins et champs.
+  - **Habitants** : ils ne traversent plus les maisons. Ils sortent par **leur porte** et vont, par le plus court chemin, à la place, au port, à une tête de pont ou chez un voisin. Le chemin est cherché dans un graphe « à vue » : seuils, coins des maisons, tour de la place et des obstacles. Chaque maison est son rectangle au sol (largeur, profondeur, auvent), pas un cercle trop grand ou trop petit. Ils tiennent leur droite (deux passants qui se croisent ne se rentrent pas dedans) et tournent en douceur aux coudes.
+  - **Bêtes redessinées**, toujours low-poly (`boule` à facettes dans `materiaux.js`) :
+    - mouton : toison bouclée en trois boules, face sombre sous un toupet, oreilles à l'horizontale ;
+    - vache : tête arrondie, mufle rose, cornes, mamelle, sabots, queue à toupet ; six races, une par pré (pie noire, pie rouge et normande tachées de blanc ; charolaise, limousine et aubrac unies) ;
+    - cheval : longue encolure, crinière en crête, balzanes, sabots, queue fournie ;
+    - nouveau **chien de berger** noir et blanc, qui trotte en arc autour du troupeau, s'arrête le nez vers les moutons, puis repart ;
+    - habitants : mains, souliers, chapeau à ruban.
+  - **Mouvements** : chaque membre tourne autour de **son articulation** (attribut `aPivot`), au lieu d'un cisaillement de toute la patte.
+    - Pas en quatre temps : arrière gauche, avant gauche, arrière droit, avant droit. Le sabot se lève quand la patte revient vers l'avant.
+    - La **phase du pas suit la distance parcourue** (une foulée par cycle) : les sabots et les pieds ne glissent plus.
+    - Les bêtes broutent en mâchant, relèvent la tête, regardent autour d'elles, se tournent vers leur prochaine touffe, puis y vont. Le dos monte et descend au pas, et la queue chasse les mouches de temps en temps.
+    - Les habitants balancent les bras à l'inverse des jambes, font une halte en regardant autour d'eux, et un demi-tour posé au bout du trajet. La lanterne de nuit balance au pas.
+    - Les clients du marché tournent la tête vers l'étal ou vers leur voisin.
+  - **Fontaine** : l'eau du bassin et de la vasque est visible (elle était sous la margelle), avec quatre filets d'eau. Le puits de port.js (D-065) était encore posé au même endroit et la coiffait d'un toit : il est retiré. La place a maintenant un seul objet en son milieu : le puits tant que le port n'est pas une ville, puis la fontaine.
+- **Pourquoi :** une scène vivante n'est crédible que si chaque chose tient à sa place. Une bête qui traverse une clôture ou un habitant qui sort d'un mur se voient plus que tout le reste. Les règles sont vérifiées par des tests, pas seulement à l'œil.
+- **Coût** à 300 messages : 44 bêtes, 3 chiens, 27 habitants. Les modèles passent de 80 à 120 triangles à 190 à 280. Faune : environ 20 000 triangles en tout. Le calcul de la campagne prend quelques dizaines de millisecondes, à chaque nouveau message seulement.
+- **Écarté :**
+  - Des détours autour de cercles pour les habitants : dans la ville serrée (trame de 0,46 u), un cercle ne laisse aucun passage et les trajets zigzaguaient.
+  - Seulement les bouts de chemin « libres » : il ne restait que 5 habitants sur 31.
+  - Une marche des bêtes au hasard image par image : impossible à rejouer à l'identique.
+  - Un squelette animé (SkinnedMesh) : trop lourd pour des dizaines d'instances ; le shader avec articulations suffit.
+
+---
+
+### D-067 · Villes et villages nommés, campagne, fleurs, bêtes, habitants et vie marine (O3)
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** Dylan veut « des petits villages et des villes avec des noms au-dessus, de la vie, d'autres variétés de fleurs, des champs de blé, des animaux ». Avant : un seul port de 20 maisons au plus, des hameaux de 4 maisons, une seule sorte de fleur, aucun être vivant à terre.
+- **Décision :**
+  - **Le village grandit plus vite et devient une ville** : une maison tous les **6** messages (8 avant), **48** au plus (36 avant) ; le port peut en compter 28 (20 avant), plus serrées (trame de 0,46 u), et chaque hameau 6 (4 avant) ; les hameaux commencent au 60e message (92e avant). Rang de chaque lieu selon ses maisons : le port est une **ville** à partir de 14 maisons, un **village** à 5 ; un hameau devient village à 4.
+  - **Noms (`toponymes.js`)** : chaque lieu reçoit un nom inventé, à la manière des côtes françaises, tiré **une fois à sa fondation** d'après l'humeur de la terre à ce moment-là : joie (terre chaude) → Clairval, Port-Lumière… ; calme (plage) → Anse-Claire, Port-Aurore… ; tristesse (terre froide) → Kerbrume, Port-Brume… ; colère (près du volcan) → Cendrac, Port-Braise… Le port s'appelle toujours « Port-… ». Deux lieux n'ont jamais le même nom.
+  - **Étiquettes (`etiquettes.js`)** : le nom en HTML au-dessus de chaque lieu, comme sur une carte (bible §4 et §8, « carnet cartographique ») : nom en Bricolage Grotesque, puis le rang et le nombre de maisons en Recursive Mono, précédés de la forme et de la couleur du nœud qui a fondé le lieu (bible §3.2), et un filet jusqu'aux toits. Elles s'effacent derrière le relief, hors de l'écran, et de près pour les lieux lointains. `aria-hidden` : l'œuvre reste décorative.
+  - **Champs (`campagne.js`, rendu `cultures.js`)** : un champ pour deux maisons (18 au plus), en parcellaire aligné sur le rivage de chaque lieu, en quinconce, du plus proche au plus lointain, jusque sur les îles voisines (la ville de la base de test est sur une petite île volcanique, sans place pour ses champs). Ils ne prennent jamais une maison ni les prochaines places à bâtir ; quand la ville arrive jusqu'à eux, ils reculent. Cultures selon l'humeur du lieu : **blé** (touffes d'épis et grandes vagues dorées qui roulent au vent, un épouvantail dans certains champs), **lavande** en rangs, **tournesols** tournés vers le soleil, **prés** clôturés avec une barrière ouverte vers le village, **foin** en andains et balles rondes, **labours** en sillons. Le sol prend la couleur de la culture.
+  - **Bêtes (`faune.js`)** : moutons (parfois un noir), vaches et chevaux dans les prés ; jusqu'à 3 troupeaux de moutons en liberté sur les hauteurs, chacun avec son berger, à partir du 30e message. Une bête broute tête basse, puis fait quelques pas vers une autre touffe (pattes qui bougent), sans sortir de son pré.
+  - **Habitants** : environ un pour quatre maisons sur cinq, ils marchent sur les chemins (aller-retour sur quelques chemins, avec des haltes) ; la nuit, seuls quelques-uns sortent, une lanterne à halo à la main. Un pêcheur au ciré jaune au bout de chaque ponton ; en ville, un **marché** de 4 étals à toiles rayées autour d'une **fontaine**, avec leurs clients ; au village, un **puits** sur la place. Des fleurs devant les maisons.
+  - **Fleurs** : six espèces au lieu d'une (marguerites, tulipes, coquelicots, lavande sauvage, lupins, campanules), chacune par grandes taches, selon l'étage : coquelicots et marguerites près des côtes, lupins et campanules en altitude. Toujours sur la terre chaude seulement (bible : les fleurs montrent la joie).
+  - **Mer** : des bancs de 3 dauphins qui sautent en arc, avec une gerbe d'écume à la sortie et à l'entrée (à partir du 25e message) ; une baleine à bosse au large, devant la caméra de départ (40e message) : elle remonte, nage en surface en soufflant deux fois, puis sonde en montrant sa queue, toutes les 40 s.
+  - **Technique** : un matériau commun (`materiaux.js`) complète le shader de Three.js : vent, vagues du blé, couleur d'instance sur les seules parties marquées (pétales, habits, toiles), tête et pattes animées par 3 nombres par bête. Tout est fonction du temps et d'un hachage des positions : aucun tirage, aucun état. Pas d'ombre portée pour ce qui bouge (la carte d'ombre n'est pas recalculée pour eux, D-058) : une tache sombre au sol à la place.
+  - **Coût** à 300 messages : 304 000 triangles et 79 appels de dessin (267 000 et 53 avant) ; la carte graphique dessine une image en moins d'1 ms (mesure du panneau `/admin`).
+- **Pourquoi :** la chaîne fait naître une terre, puis un monde habité ; les noms et les rangs rendent lisible ce que les messages ont bâti, et chaque nom garde la trace des émotions qui ont façonné son île. Les champs, les bêtes et les gens donnent une échelle humaine à l'archipel, sans rien ajouter d'arbitraire : tout grandit avec le nombre de messages.
+- **Écarté :**
+  - Des noms tirés du texte des messages : un mot d'un message pourrait être une donnée personnelle ou un mot interdit (charte §4.1), et le nom changerait au gré de l'IA.
+  - Des noms écrits dans la 3D (sprites) : texte flou et polices de la bible impossibles à garder nettes ; le HTML suit la page.
+  - Des champs dans un anneau au-delà des maisons : sur la petite île de la ville de la base de test, il ne restait aucune place.
+  - Des animaux qui marchent au hasard image par image : impossible à rejouer à l'identique ; ils suivent des « places » tirées d'un hachage.
+- **Planche :** `/apercu-campagne.html` (bêtes, habitants, fleurs, cultures, dauphin et baleine).
+
+---
+
+### D-066 · Cohérence de la DA O3 : un vent pour toute la scène, moins de phares, vraies balises, fumée douce, mouettes, ponts et darse du port
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** retour de Dylan sur le village : « trop de phares », « les oiseaux sont bizarres », une fumée de cheminée plus réaliste et pas sur toutes les maisons, des ponts entre les îles, et « que toute la DA soit cohérente ». Sa capture montrait aussi un ponton qui semblait posé sur le sable, un pieu seul dans l'eau.
+- **Décision :**
+  - **Un seul vent (`vent.js`)**, celui de la houle du shader de la mer. L'herbe et les fleurs se couchent dans ce sens, la fumée des cheminées et le panache du volcan dérivent avec lui, les nuages avancent dans le vent (deux couloirs de part et d'autre de l'archipel, au lieu d'une ronde), les bateaux au mouillage pointent leur étrave vers lui et le moulin lui fait face. Avant, chaque élément avait sa direction.
+  - **Phares : 8 au plus** (20 avant), à 6 u l'un de l'autre (3,6 avant) : un phare par cap.
+  - **Balises de nœuds** : de vraies balises maritimes, une perche plantée à terre ou lestée dans l'eau (elle suit la houle), coiffée d'un voyant à la forme et à la couleur du nœud (pyramide, cube, losange), au lieu de gemmes lumineuses qui flottaient à 1,45 u du sol. Le double encodage forme + couleur de la bible §3.2 est gardé ; la balise devient discrète, comme le veut la bible §1.
+  - **Mouettes** refaites : corps fuselé, bec jaune, queue, ailes en « M » (bras relevé, main abaissée), dessus gris perle et bouts noirs. Elles planent et ne battent des ailes que par courtes reprises (avant : battement continu, comme un insecte). Leurs cercles s'élargissent, se resserrent et dérivent avec le vent ; elles penchent dans les virages.
+  - **Fumée douce (`fumee.js`)**, commune aux cheminées et au volcan : particules toujours face à la caméra, au bord en dégradé et au contour en trois lobes, qui se fondent en un panache continu (avant : des sphères éclairées qui se lisaient comme des bulles, et des blocs gris au volcan). Un seul feu par maison, et **une maison sur trois environ** fume : 45 % au nord, 33 % entre les deux, 20 % au sud. La fumée est grise la nuit.
+  - **Ponts entre les îles** : le 1er au 50e message, puis un tous les 60 (4 au plus), sur le détroit le plus court entre deux îles (0,9 à 4,4 u, deux appuis bas au bord de l'eau, de l'eau tout du long dessous). Chaque pont est fondé sur l'île de son apparition (mis en cache) et gardé tant qu'il enjambe toujours l'eau entre deux îles. Le 1er et le 3e sont **en pierre** : tablier en dos d'âne, arches surbaissées, avant-becs, parapets, lanternes aux têtes. Les autres sont **en bois** : planches, longerons, chevalets en croix, garde-corps, une lanterne. Les pierres sont celles de la digue et les bois ceux du ponton (une seule palette). Un chemin prolonge chaque tête jusqu'à la maison la plus proche. Les voiliers ne les traversent pas et aucun ne mouille dessous.
+  - **Port** : le ponton part du bord de l'eau et va jusqu'à une eau assez profonde ; ses pieux montent jusqu'au tablier, avec des traverses ; les barques sont amarrées depuis le bout du ponton (`h < −0,12`), jamais échouées. Une **darse** est creusée dans le rendu sous la digue et le ponton (jusqu'à −0,85 u monde) : la plage très plate donnait un haut-fond si clair qu'il passait pour du sable. Les terrasses du village ne comblent plus l'eau.
+  - **Coût** à 300 messages : 267 000 triangles et 53 appels de dessin (264 000 et 53 avant), dont 7 500 triangles pour 4 ponts.
+- **Pourquoi :** une scène cohérente raconte un seul temps qu'il fait et un seul monde. Les phares redeviennent des repères ; les balises appartiennent au monde marin au lieu de le survoler ; les ponts relient l'archipel que la chaîne a fait naître.
+- **Écart avec la bible (rendu S48) :** plafond de 8 phares au lieu de 20 (§6.4) ; balise sur perche, voyant à 1,25 u, au lieu d'une forme flottant à 0,6 u (§6.3). Ces écarts touchent la mise en scène, pas le sens : même forme et même couleur par nœud, mêmes 60 messages récents.
+- **Écarté :**
+  - Garder 20 phares en les espaçant seulement : la place manquait, ils se seraient serrés sur les mêmes caps.
+  - Fumée en sprites texturés (image chargée) : un shader suffit, sans fichier en plus.
+  - Ponts partout dès qu'un détroit existe : l'archipel serait devenu un réseau ; il fallait qu'ils arrivent avec la chaîne, comme le village.
+  - Relever le fond de la mer autour du port : ç'aurait déplacé le rivage et fait sauter le site du port.
+
+### D-065 · Village, port et hameaux (O3) : ils grandissent avec la chaîne et restent en place
+- **Date :** 2026-12-12 · O3 (branche `feat/o3-decors`)
+- **Contexte :** Dylan veut « un petit port, des maisons… réaliste et joli ». L'île est vivante (arbres, herbe, bateaux), mais personne n'y habite.
+- **Décision (`village.js` sans Three.js et testé dans Node, `maisons.js` et `port.js` pour le rendu) :**
+  - **Le village grandit avec la chaîne.** Au 12e message, un port s'ouvre ; puis une maison tous les 8 messages (36 au plus) ; un moulin au 60e message, une chapelle au 90e ; à partir de la 9e maison, une sur trois va dans un hameau d'une autre île (4 hameaux, 4 maisons chacun, avec leur ponton et leur barque). Le ponton de bois devient une digue de pierre au 40e message. Les **volets** de chaque maison prennent la couleur du nœud du message qui l'a « bâtie » (le 12e, le 20e, le 28e…) : les trois regards se lisent jusque dans le village.
+  - **Site du port** : la meilleure anse de l'archipel. Il faut une plage (le rendu y garde le sol plat jusqu'à l'eau, donc pas de falaise entre le village et son quai), de l'eau profonde devant, une passe vers le large, de l'abri (terre autour de l'eau du port) et du terrain doux pour bâtir derrière, loin du volcan. Un phare non loin et une vue de face depuis la caméra de départ ajoutent des points.
+  - **Stabilité.** Le site est choisi sur l'île telle qu'elle était au 12e message. Il est gardé tant qu'il reste un abri valable à moins de 1,6 u, avec des exigences plus souples une fois le port fondé. Sinon, on prend le site de l'étape suivante encore valable (tous les 24 messages). Les maisons occupent les nœuds d'une **trame en quinconce fixe**, alignée sur le rivage de la fondation : si une place devient impossible, seule sa maison change de place. La chapelle et le moulin ont leur place réservée dès le début. Mesuré sur la simulation 12 → 300 messages : le port change d'île une seule fois (au 65e message) ; ensuite, une à quatre maisons bougent à moins de 1 message sur 10.
+  - **Rendu.**
+    - 4 maisons : pêcheur, à étage, longère, toit en croupe. S'y ajoutent la chapelle à clocher et le moulin aux ailes qui tournent. Chaque bâtiment a 3 niveaux de LOD en fondu tramé (`fondu-lod.js`), avec 1 InstancedMesh par modèle et par niveau.
+    - Les couleurs de mur, de toit et de volets sont des attributs d'instance (part de chaque face dans `aPart`), selon le biome : ardoise et granit au nord, terre cuite et ocres au sud.
+    - Les vitres s'allument le soir (`reglerCiel`). Les cheminées fument.
+    - Sur la place : un puits. La digue a des blocs, un parapet, des enrochements, un feu vert et un lampadaire ; le ponton est sur pieux. Les barques peintes dansent sur la houle. Il y a aussi des caisses, des tonneaux, des casiers et des filets.
+    - Les chemins de terre (arbre couvrant minimal) et les pavés de la place sont peints dans les couleurs du sol. Le sol est aplani en terrasses sous chaque bâtiment.
+    - On dégage arbres, rochers, herbes et fleurs des maisons et des chemins. Les voiliers contournent digues et pontons (`obstacles` de `trajetVoilier`).
+  - **Coût** à 300 messages : environ 20 000 triangles et 12 appels de dessin de plus (264 000 triangles et 53 appels). Le calcul du village prend 60 à 90 ms la première fois (sculpture des étapes de fondation, mise en cache), puis moins de 10 ms par message.
+- **Pourquoi :** un village donne l'échelle et la vie de l'archipel. Le faire croître message après message garde la lecture « la chaîne bâtit le monde ». Les volets aux couleurs des nœuds prolongent le double encodage de la bible §3.2 sans ajouter de signe.
+- **Écarté :**
+  - Maisons posées au hasard sur toute l'île, ou une par message : ce serait illisible et ne ferait pas village.
+  - Choisir le site « le meilleur du moment » : il sautait d'une île à l'autre 21 fois en 300 messages.
+  - Choix glouton des emplacements : une place perdue décalait toutes les maisons suivantes.
+  - Port au pied d'une falaise, sans accès au village : refusé après les premières captures.
+  - Rues en maillage : elles flotteraient sur le terrain à facettes, d'où les chemins peints dans les couleurs du sol.
+
+### D-064 · Navigation réaliste des bateaux et sillage qui suit leur trace (remplace les trajets et le sillage de D-060)
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
+- **Contexte :** les bateaux tournaient en rond à vitesse constante ou faisaient des allers-retours avec des demi-tours sur place ; le sillage était un V rigide collé à la coque, qui pivotait d'un bloc dans les virages ; les bateaux tanguaient sans suivre la houle de la mer.
+- **Décision (`app/public/oeuvre/navigation.js`, sans Three.js, testé dans Node) :**
+  - **Trajets en boucles douces** : la plus longue boucle en eau libre (`h < −0,3`, bords ± 0,25 compris) autour de l'ancrage, parmi des ellipses orientées et légèrement ondulées et des « pistes » (deux droites reliées par des demi-cercles) pour les chenaux étroits ; rayon de virage d'au moins 0,6 u logique (~2 longueurs de bateau). Chaque trajet reste dans un disque qui ne touche pas celui des voisins. Sans place, le bateau reste à l'ancre et évite lentement au vent. Recherche sur une grille d'eau calculée une fois, et trajets gardés tant que l'eau autour du bateau ne change pas (~80 ms la première fois à 300 messages, ~3 ms ensuite).
+  - **Vitesse selon la courbure** : jusqu'à 55 % plus lent dans les virages serrés, lissée pour accélérer et freiner en douceur ; cap interpolé entre tangentes (il tourne en continu).
+  - **Tenue à la mer** : hauteur, tangage et roulis pris sur la houle du shader de la mer (`hauteurMer`, même formule), gîte vers l'extérieur du virage, étrave un peu levée en marche.
+  - **Sillage refait à chaque image à partir des positions passées** (le trajet est une fonction du temps) : traînée centrale derrière la poupe, deux bras d'écume partis de l'étrave qui s'écartent du chemin à ~19,5° (vagues de Kelvin : écart = vitesse × âge × tan 19,5°), moustaches d'étrave ; rubans plats posés sur la houle, bords transparents, effacés en 8 s. Dans un virage, le sillage dessine la courbe réellement parcourue.
+- **Pourquoi :** un mouvement crédible (on ne tourne pas sur place, on ralentit pour virer, on suit les vagues) et un sillage qui raconte le trajet, sans hasard (mêmes positions pour tous à un instant donné) et pour ~4 k triangles de plus.
+- **Écarté :** simulation physique avec évitement en direct (non déterministe, plus lourde) ; sillage en particules (des centaines d'objets) ; garder le V rigide en l'orientant (faux dans les virages).
+
+### D-063 · Délai des appels aux pairs : une minuterie totale, connexion comprise
+- **Date :** 2026-12-10 · fusion de `main` dans `feat/o3-decors` le 2026-12-11 (numérotée D-056 sur `main`)
+**Contexte :** avec un pair absent sur Tailscale (`noeud-a` le 10/12), `GET /status` vers lui échouait en `ETIMEDOUT` après ~21 s : `req.setTimeout` ne mesure que l'inactivité d'une socket déjà ouverte, pas l'attente de connexion. La production attend tous les pairs avant de signer, donc la fenêtre de 2 à 15 s du créneau était toujours dépassée et `noeud-c` ne produisait plus aucun bloc.
+**Choix :** une minuterie `setTimeout` de `DELAI_MS` (3 s) qui détruit la requête, effacée à la fermeture de la requête.
+**Écarté :** retirer `noeud-a` de `PEERS` (ne règle rien quand un pair tombe en pleine journée) ; ne plus attendre tous les pairs avant de produire (change la règle de la spec 4.2, condition 4).
+
+### D-062 · Console d'écriture en une barre : texte indicatif qui tourne, avertissement derrière ⓘ (essai, à valider avec Dylan)
+- **Date :** 2026-12-10 · essai (branche `essai/o2-archipel`), reprise sur `feat/o3-decors` le 2026-12-11 (numérotée D-057 sur `main`)
 - **Contexte :** la console de P2 (D-049) empilait la consigne, une sous-consigne de trois lignes, le champ, le bouton `INSCRIRE`, l'avertissement et le compteur. Elle prenait une grande part de l'écran au-dessus de l'île et restait jugée « trop imposante », même resserrée.
 - **Décision :**
   - **Une seule barre en pilule :** ⓘ, le champ, le compteur, une flèche ronde. Le compteur n'apparaît qu'à partir de 200 caractères. Le champ grandit jusqu'à 5 lignes, puis défile. La consigne reste le libellé du champ, masqué à l'écran mais lu par les lecteurs d'écran.
@@ -28,12 +355,70 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 - **Écarté :** un seul texte fixe et long (illisible sur téléphone) ; couper le texte avec `text-overflow` (une consigne coupée en plein milieu) ; avertissement uniquement dans le texte du champ (il disparaît à la première lettre) ; ⓘ à côté du bouton d'envoi (risque d'envoyer en voulant s'informer).
 - **Écart à la charte §1 :** l'avertissement n'est plus une ligne visible sous le champ ; les exemples et la question partagent le même emplacement. À reporter dans la charte si Dylan valide.
 
-### D-056 · Délai des appels aux pairs : une minuterie totale, connexion comprise
-**Contexte :** avec un pair absent sur Tailscale (`noeud-a` le 10/12), `GET /status` vers lui échouait en `ETIMEDOUT` après ~21 s : `req.setTimeout` ne mesure que l'inactivité d'une socket déjà ouverte, pas l'attente de connexion. La production attend tous les pairs avant de signer, donc la fenêtre de 2 à 15 s du créneau était toujours dépassée et `noeud-c` ne produisait plus aucun bloc.
-**Choix :** une minuterie `setTimeout` de `DELAI_MS` (3 s) qui détruit la requête, effacée à la fermeture de la requête.
-**Écarté :** retirer `noeud-a` de `PEERS` (ne règle rien quand un pair tombe en pleine journée) ; ne plus attendre tous les pairs avant de produire (change la règle de la spec 4.2, condition 4).
+### D-061 · Fondu tramé entre niveaux de LOD, et rochers en plusieurs modèles (finalement hors du volcan)
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
+- **Contexte :** en dézoomant, on voyait les arbres, bateaux et phares changer de forme d'un coup au seuil de LOD. Les rochers étaient un seul icosaèdre gris, seulement sur les côtes : rien sur le volcan ni dans son cratère.
+- **Décision :**
+  - **Fondu (`fondu-lod.js`)** : chaque passage de niveau se fait sur une bande de distance (arbres 36–50 et 84–106 u, bateaux 38–52 et 80–100, phares 48–64 et 94–116). Dans la bande, l'objet est posé aux deux niveaux et chaque pixel n'en garde qu'un (tramage par bruit de gradient entrelacé, complémentaire d'un niveau à l'autre) ; la part du niveau suivant monte en douceur de 0 à 100 %. La distance est recalculée par le shader à chaque image : le fondu suit la caméra sans travail du CPU, qui ne remet à jour que les niveaux posés (marge de 1,5 u). Remplace l'hystérésis : plus besoin de seuil, donc plus de saut.
+  - **Rochers (`rochers.js`)** : 6 modèles low-poly (bloc, éboulis, dalle en strates, aiguille, orgue de basalte, bombe volcanique au cœur de lave qui perce entre les facettes), teinte selon le sol (gris de falaise → anthracite du volcan), enfoncés selon la pente et inclinés comme le terrain (inclinaison bornée à 0,35 rad pour les flancs raides).
+  - **Rochers du volcan (decors.js, enrichissement tiré en dernier, graine `0x20260303`)** : dès la première éruption, 8 + 2 par éruption (plafond 30) : un quart sur l'arête et dans le cratère au-dessus de la lave (bombes et blocs), le reste sur les flancs (bombes, orgues, éboulis). Les rochers des côtes gardent leurs positions (même suite de tirages) ; les aiguilles de crête ne vont plus sur le volcan.
+- **Pourquoi :** des transitions invisibles sans perte de détail (on garde les mêmes modèles et la même distance d'affichage) ; un volcan qui a l'air d'avoir éclaté.
+- **Écarté :** fondu par transparence (tri des objets et ombres fausses) ; morphing entre géométries (sommets différents d'un niveau à l'autre) ; reculer seulement les seuils (le saut reste visible, plus loin) ; LOD pour les rochers (≤ 170 triangles chacun, ~95 rochers au plus).
+- **Révision (même jour) :** l'utilisateur trouve les rochers sur et dans le volcan laids : ils sont **retirés** (plus de section « rochers du volcan », ni orgues de basalte ni bombes). Aucun rocher de côte ou de crête à moins de 3,4 u du foyer ni là où `volc ≥ 0,45`. Restent 4 modèles (bloc, éboulis, dalle, aiguille) sur les côtes rocheuses et les crêtes.
 
----
+### D-060 · Ambiance vivante O3 : herbe et fleurs au vent, bateaux qui naviguent, nuages et mouettes
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`), enrichissement « en plus » de la bible §6.5
+- **Contexte :** l'archipel restait figé et nu entre les arbres : pas d'herbe, pas de fleurs, des bateaux qui tanguaient sur place. Il fallait de la vie sans toucher aux règles de base (§6.1 à §6.4), sans hasard non reproductible et sans recalculer la carte d'ombre à chaque image (D-058).
+- **Décision :**
+  - **Herbe et fleurs (`vegetation.js`, sans Three.js, testé dans Node)** : une grille de 150 × 150 cases (pas 0,24 u logique) avec 6 tirages Mulberry32 par case, toujours consommés (graine fixe, après tous les tirages de base). Herbe sur toute terre verte (hors plage, pente forte, volcan), plus dense où la terre est chaude ; **fleurs seulement sur la terre chaude (`warm ≥ 0,4`)**, en prairies (taches de bruit) d'une couleur chacune (coquelicot, bouton d'or, lavande, marguerite, bruyère) : elles montrent où sont tombés les messages joyeux. Plafonds 4 200 touffes et 900 bouquets.
+  - **Rendu (`ambiance.js`)** : 1 `InstancedMesh` par sorte ; touffe de 6 brins (18 triangles), bouquet de 3 fleurs (~50) ; teinte de l'herbe = celle du sol (mousse → prairie). **Le vent est dans le shader** (`onBeforeCompile` : poussée selon le carré de la hauteur, rafales qui traversent l'île), donc aucune matrice réécrite ; herbe et fleurs ne projettent pas d'ombre (elles la reçoivent).
+  - **Bateaux qui naviguent** : `trajetVoilier` (decors.js, sans tirage) donne à chaque bateau la plus grande boucle en eau libre (`h < −0,3`) autour de son ancrage, sinon un aller-retour le long de l'étendue d'eau la plus longue, sinon l'ancre ; chaque trajet reste dans un disque qui ne touche pas celui des voisins (pas de collision). `positionSurTrajet` (bateaux.js) : vitesse constante, cap dans le sens de la marche, gîte dans les virages, sillage d'écume en V qui s'efface.
+  - **Nuages et mouettes** : nuages low-poly en couronne au-dessus de la mer (6, plus jusqu'à 14 selon la part de messages tristes), qui dérivent lentement ; jusqu'à 12 mouettes qui tournent au-dessus des phares et des bateaux, battement d'ailes dans le shader. Rien sur l'océan vierge.
+- **Pourquoi :** une scène qui vit, lisible (les fleurs disent la joie, les nuages la tristesse), entièrement déterministe et peu coûteuse : ~240 k triangles par image en vue large à 300 messages (contre ~170 k), 36 appels de dessin, aucune ombre recalculée de plus pour le vent.
+- **Écarté :** herbe en texture ou en carte de billboards (casse le style low-poly à facettes) ; ombres de l'herbe et des nuages (carte d'ombre à recalculer à chaque image) ; trajets libres avec évitement dynamique (non déterministe d'une image à l'autre, plus lourd à tester).
+
+### D-059 · Arbres O3 (`arbres.js`) : 4 essences low-poly à 3 niveaux de LOD, à la place des sapins à 3 cônes
+- **Date :** 2026-12-11 · O3 (branche `feat/o3-decors`)
+- **Contexte :** les arbres étaient tous le même sapin (un tronc et deux cônes instanciés), pauvre à côté des phares et des bateaux détaillés. Il fallait des arbres plus beaux, sans changer leur placement ni la règle `joie` de la bible, et sans peser en vue large (jusqu'à 80 arbres, §6.4).
+- **Décision :**
+  - **4 essences (`app/public/oeuvre/arbres.js`)** : sapin à étages en étoile (sommets), feuillu rond à masses cabossées (collines), bouleau à écorce blanche marquée (collines), pin maritime en parasol au tronc penché (près des côtes). L'essence vient de l'altitude logique `h` et de l'angle `rot` déjà tiré par Mulberry32 dans `decors.js` : aucun nouveau tirage, placement inchangé.
+  - **Rendu « maquette peinte »** : feuillage dégradé face par face (sombre en bas, clair en haut) avec une légère variation de clarté par face ; silhouettes cabossées par un hachage de la position (les sommets partagés bougent ensemble, pas de fissure) ; teinte propre à chaque arbre par `instanceColor`.
+  - **LOD à 3 niveaux, 1 `InstancedMesh` par essence et par niveau** : LOD0 ~170 à 500 triangles (branches, empattement, 4 à 6 masses ou étages), LOD1 ~60 à 100, LOD2 36 (la vue large, qui garde la forme de l'essence). Seuils 44 / 96 u avec hystérésis ; tous les niveaux projettent une ombre, et la carte d'ombre est recalculée quand un arbre change de niveau (D-058).
+- **Pourquoi :** une végétation variée et lisible (on lit l'altitude à l'essence), au niveau de détail des phares de près, et moins de triangles qu'avant de loin (80 arbres en LOD2 : ~2 900 triangles, comme les 3 cônes d'avant).
+- **Écarté :** un vent animé dans le shader (il faudrait recalculer l'ombre à chaque image ou accepter une ombre décalée) ; `THREE.LOD` par arbre (perd l'instanciation) ; tirer l'essence au hasard sans lien avec le terrain.
+
+### D-058 · Terrain 256 × 256, carte d'ombre à la demande et calcul du sol accéléré, sans changer le rendu
+- **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
+- **Contexte :** le relief paraissait trop grossier ; il fallait le passer de 192 à 256 mailles par côté sans perdre en fluidité, et sans aucune optimisation qui dégrade l'image finale. Mesures (`/admin`, bloc « Rendu », et `scene.mesurerRendu` qui attend la carte graphique par lecture d'un pixel) : le rendu coûte peu (~1 ms par image en 1920 × 1080, ~3,3 ms en 4K sur ce poste), la carte d'ombre redessinait tout le terrain à chaque image, et redessiner la carte pour un nouveau message (`afficher`) prenait ~25 ms de processeur à 192.
+- **Décision :**
+  - **Terrain 256 × 256** (131 k triangles) et carte de profondeur de la mer en 256 × 256 (le dégradé des hauts-fonds suit le relief plus fin).
+  - **Carte d'ombre à la demande** (`soleil.shadow.autoUpdate = false`) : recalculée quand le terrain change (chaque image de la transition de 1,5 s), quand les décors sont posés, quand un phare ou un bateau change de LOD, et 20 fois par seconde tant qu'un bateau qui projette une ombre (LOD0, LOD1) est à l'écran. En 50 ms un bateau bouge d'au plus ~0,015 u, un cinquième de texel d'ombre (156 u / 2048) : invisible. En vue large, l'ombre n'est plus jamais recalculée.
+  - **`afficher` accéléré à résultat identique** : les bruits qui ne dépendent que de la position (exposition des plages, facettes des collines) et les coordonnées des points sont calculés une fois au chargement ; la pente lit seulement la hauteur ; copies par tableaux ; terrasses des phares ignorées hors de leur carré de 4,2 u. Empreinte de la géométrie, des couleurs et de la carte de profondeur comparée avant/après à 192 : identique au bit près.
+  - **Transition** : les normales du sol ne sont recalculées qu'à la fin (avec `flatShading`, l'éclairage prend la normale des facettes, et `normalBias` vaut 0).
+- **Résultat (base de 300 messages) :** à 256, 168 k triangles par image en vue large contre 189 k avant à 192 ; `afficher` ~25 ms à 256 contre ~25 ms avant à 192 (1,8 fois plus de points pour le même temps).
+- **Pourquoi :** gagner en finesse là où ça se voit (le relief) en retirant du travail qui ne se voit pas (ombre redessinée à l'identique, bruits recalculés à l'identique).
+- **Écarté :** plafonner la résolution d'écran, alléger le shader de la mer ou simplifier le fond marin (baisseraient la qualité finale, refusé) ; un terrain « fantôme » moins fin pour l'ombre (ombres différentes) ; déplacer `afficher` dans un Web Worker (gain réel mais gros chantier, à revoir si le délai à chaque message se voit).
+
+### D-057 · Bateaux O3 (`bateaux.js`) : 4 modèles low-poly à 3 niveaux de LOD, à la place des voiliers simples
+- **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
+- **Contexte :** les voiliers de D-056 (coque extrudée, un mât, une voile) juraient à côté des 4 phares détaillés. Il fallait des bateaux du même niveau de détail, lisibles par nœud, sans alourdir la vue large (jusqu'à 12 bateaux, §6.4).
+- **Décision :**
+  - **4 modèles (`app/public/oeuvre/bateaux.js`), même grammaire que `phares.js`** (pièces simples teintées par vertex colors, fusionnées par `mergeGeometries`) : sloop breton (`noeud-a`, bande Cyan), chalutier (`noeud-b`, coque Ambre), goélette à deux mâts (`noeud-c`, liseré Violet) et baliseur, navire de service des phares (~25 %, choisi par la phase du voilier déjà tirée par Mulberry32 ; son pavillon est un petit `InstancedMesh` teinté à la couleur du nœud).
+  - **Rien dans le vide :** la coque est une fonction mesurable (`mesurer` : largeur au bord, plat-bord, pont à chaque x) ; filières, haubans, superstructures, grue, bossoirs se posent dessus ou sont tenus par un cordage entre deux points.
+  - **LOD à 3 niveaux, 1 `InstancedMesh` par modèle et par niveau :** LOD0 (~2 900 à 4 300 triangles, tout l'accastillage), LOD1 (~270 à 500 : coque, superstructures, mâts, voiles, fanions), LOD2 (~120 à 220 : silhouette). Seuils plus courts que les phares (46 / 92 u, hystérésis 5 et 8 u), mis à jour seulement quand la caméra bouge ; le tangage réécrit chaque frame la matrice de chaque bateau dans le mesh de son niveau.
+  - **Placement inchangé :** les positions, caps et phases viennent toujours de `calculerDecors` (`decors.js` n'a pas bougé), donc la règle `joie` et le plafond de 12 restent ceux de la bible.
+- **Pourquoi :** une flotte cohérente avec les phares, où l'on reconnaît le nœud à la forme du bateau autant qu'à sa couleur (double encodage §3.2) ; en vue large tous les bateaux sont en LOD2, soit moins de 3 000 triangles pour 12 bateaux.
+- **Écarté :** un seul modèle de bateau recoloré (pas de double encodage par la forme) ; LOD par `THREE.LOD` (un objet par bateau, perd l'instanciation) ; une flotte 100 % baliseurs ou sans baliseur (le baliseur relie les bateaux aux phares et balises de la scène).
+
+### D-056 · Éléments 3D instanciés O3 (`decors.js` + `phares.js` + `scene.js`) : balises, arbres, 4 phares LOD, voiliers, rochers et fumée
+- **Date :** 2026-12-10 · O3 (branche `feat/o3-decors`)
+- **Contexte :** O3 (backlog §1, bible §3.2 et §6.1–§6.4) demande les éléments 3D de base en `InstancedMesh` : balises des 3 nœuds (double encodage forme + couleur WCAG AAA), arbres (`joie`), phares côtiers (`calme`) et voiliers (`joie`), tous 100 % déterministes (Mulberry32, zéro `Math.random()`) et sous les plafonds GPU de §6.4.
+- **Décision :**
+  - **Calcul séparé du rendu (`app/public/oeuvre/decors.js`) :** sans DOM ni Three.js (testé dans Node par `tests/decors.test.js`), consomme les tirages Mulberry32 dans l'ordre fixe de la bible §6.1 (①② impact, ③ voilier, ④ arbres, ⑤ positions). Plafonds stricts : **60 balises** (les 60 derniers messages), **80 arbres**, **20 phares**, **12 voiliers**, plus **44 rochers côtiers** tirés après les règles de base.
+  - **Système de 4 modèles de phares + LOD par distance (`app/public/oeuvre/phares.js`) :** 4 architectures low-poly distinctes fusionnées via `mergeGeometries` avec vertex colors (**1 seul `InstancedMesh` par modèle et par niveau de LOD**) : (1) tour ronde bretonne Cyan (`noeud-a`), (2) bastion carré en pierre claire Ambre (`noeud-b`) avec socle à gradins, marches et porte, (3) flèche hexagonale élancée Violet (`noeud-c`) à double anneau, (4) phare avec maisonnette de gardien attenante (~25 % des phares). Bascule dynamique **`LOD0` (détaillé < 80 u) / `LOD1` (léger > 88 u)** avec hystérésis de 8 u et mise à jour paresseuse uniquement quand la caméra bouge. Faisceau volumétrique rotatif en shader GLSL Fresnel (`AdditiveBlending`, ~40 % des phares allumés, les autres en verre ardoise éteint).
+  - **Rendu `InstancedMesh` (`app/public/oeuvre/scene.js`) :** balises en **Pyramide Cyan** (`#38BDF8`, `noeud-a`), **Cube Ambre** (`#FBBF24`, `noeud-b`) et **Losange Violet** (`#A78BFA`, `noeud-c`) en lévitation lente ; **sapins** à deux étages ; **voiliers** à coque bois, voile blanche, fanion couleur du nœud et tangage doux sur les vagues ; **rochers côtiers** et **panache de fumée** du volcan. Animations figées si `prefers-reduced-motion`.
+- **Pourquoi :** donne vie à l'archipel dès 10 messages (esquisse 2) comme à 300, offre une vraie richesse architecturale en gros plan sans alourdir le GPU en vue large grâce au LOD instancié, et rend l'origine des 3 nœuds immédiatement lisible sans dépendre de la couleur seule.
+- **Écarté :** un `THREE.Mesh` par objet (exploserait les draw calls à 300 messages) ; allumer 100 % des phares avec un cône opaque (surcharge visuelle et effet plastique) ; placer les voiliers sur les hauts-fonds (ils s'échouaient sur les plages : strictement filtrés sur `h < −0,22`).
 
 ### D-055 · Sculpture O2 en archipel dynamique à 8 îles, volcan à cratère inversé et panneau `/admin` (O3 séparé sur `feat/o3-decors`)
 - **Date :** 2026-12-10 · O2 (branche `feat/o2-archipel` → `main`)

@@ -13,6 +13,264 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-16 · S50 · O3 terminée (Dylan)
+**Hier :** convention des commits (`D-081`).
+**Aujourd'hui :**
+- O3 déclarée finie : issue #46 fermée, carte « Done » sur le tableau, Dylan ajouté aux assignés (la tâche était prévue pour Nicolas). Estimée à 3 h, elle a dépassé largement ce périmètre : village, campagne, habitants, bêtes, lacs et rivières (`D-056` à `D-080`).
+- PR #84 titrée et décrite (contenu, vérifications, `Closes #46`) ; elle attend sa fusion dans `main`.
+**Blocages :** aucun. O8 (#52) reste ouverte, mais rivières et animaux sont déjà faits.
+**Décisions :** aucune nouvelle.
+
+---
+
+### 2026-12-16 · S50 · D1 : convention des messages de commit et noms réels dans l'historique (Dylan)
+**Hier :** correctif d'échelle des barques et digue jointive (`D-080`).
+**Aujourd'hui :**
+- Relecture des 40 derniers commits : pas de corps, titres trop longs (jusqu'à 305 caractères), six préfixes différents, issues non liées ; le vérificateur en aurait refusé 37.
+- Convention `type(tâche): résumé` ≤ 72 caractères + corps + `refs #NN`, vérifiée par le hook `.githooks/commit-msg` (`scripts/verifier-commit.js`, 10 tests), activée par `npm install` avec le modèle `.gitmessage`.
+- `.mailmap` : `Moxolote` et `hextra` affichés sous nos noms réels.
+**Blocages :** aucun. Nicolas doit lancer `npm install` une fois après avoir récupéré la branche pour activer le hook.
+**Décisions :** `D-081`.
+
+---
+
+### 2026-12-13 · S50 · O3 : correctif échelle des barques, clapotis à fleur d'eau et digue jointive (Dylan)
+**Hier :** lacs en cuvette 360°, rivières encaissées organiques et place pavée propre (`D-079`).
+**Aujourd'hui :**
+- Correctif barques amarrées (`port.js`) : ajout de `dummy.scale.set(1, 1, 1)` avant les coques/intérieurs dans `animer()` (supprime la fuite d'échelle `×1,9` issue des anneaux `clapots` qui étirait et faisait se percuter les barques) ; clapotis posé à fleur d'eau (`y + 0,008`, opacité `0,32`) ; corps de maçonnerie de la digue jointif (`l + 0,004`) pour fermer les fentes verticales entre blocs.
+- Audit complet des `dummy.scale` dans `app/public/oeuvre/*.js` + test de non-déformation et d'espacement des barques dans `tests/village.test.js` (`npm test` : 319 réussis, 0 échec).
+**Blocages :** aucun.
+**Décisions :** `D-080`.
+
+---
+
+### 2026-12-13 · S50 · O3 / O8 : lacs en cuvette 360°, rivières encaissées organiques et place pavée sans digue ni défaut de raccord (Dylan)
+**Hier :** lacs vivants, rivières continues et place du marché animée (`D-078`).
+**Aujourd'hui :**
+- Lacs réalistes zéro flottement (`nature.js`, `scene.js`) : sélection notée sur vallons plats/concaves (hors bergers, troupeaux, balises, villages et champs) ; `preparerNiveauxLacs` + `appliquerLacs` sculptent une vraie cuvette C1 d'altitude absolue (`~0,90 u` de fond sombre concave + berge fermée garantie `>= yEau + 0,28 u` sur 360°, sans toucher `etat.h`) ; shader fBM organique à profondeur locale `aProf`, fondu croisé `aFondu` au droit des exutoires (zéro arête rectiligne visible), petit ponton de bois sur pieux (`geometriePontonLac`) et rochers moussus de rive.
+- Rivières logiques & encaissées (`nature.js`, `scene.js`) : exutoires de lacs en priorité (seuil plat ancré dans le lac à `lac.yEau` + fondu croisé `aOrigLac`, relèvement de berge désactivé dans `lacInfo.bassin` pour zéro langue de terre) + sources de montagne abritées sous des rochers moussus (`geometrieRocherSource`), tri par thalweg doux hors falaises côtières ; `preparerNiveauxRivieres` + `appliquerRivieres` creusent un vrai lit en U (`min(yT, yEau − 0,28 u)`) encadré de deux berges solides (`>= yEau + 0,16 u`), ligne d'eau strictement décroissante jusqu'à `−0,025` à l'estuaire, shader fBM fluide (zéro rayures) avec fondu à la source et dans l'océan ; arbres/rochers/herbe dégagés du lit.
+- Place du marché propre (`port.js`, `rues.js`, `scene.js`) : recul de `d0` de la digue devant la place (`0` sommet dans la place), place calcaire 24 segments à 4 couronnes concentriques strictement au-dessus du sol (`+0,086 u` min), suppression des jonctions parasites en bordure et raccord affleurant des rues, terrassement renforcé (`poids = 4`) et abords nettoyés de la terre brune / sable.
+- Vérifié : nouveaux tests géométriques dans `tests/nature.test.js` et `tests/village.test.js`, `npm test` complet (319 réussis, 0 échec), 0 `Math.random()`.
+**Blocages :** aucun.
+**Décisions :** `D-079`.
+
+---
+
+### 2026-12-13 · S50 · O3 / O8 : vrais lacs vivants, rivières continues hors champs et place du marché animée (Dylan)
+**Hier :** forêts vivantes, rivières, ruines, sillages, bloom et son procédural (`D-077`).
+**Aujourd'hui :**
+- Correctif Bloom WebGL2 (`scene.js`) : suppression de `samples: 4` sur le FBO d'`EffectComposer` (incompatible avec `gl.invalidateFramebuffer()` + blend additif d'`UnrealBloomPass`) remplacé par `HalfFloatType` standard + `FXAAPass` après `OutputPass`.
+- Vrais lacs & rivières continues (`nature.js`, `scene.js`, `admin.js`) : jusqu'à 3 lacs intérieurs organiques creusés visuellement (sans toucher `etat.h`) avec eau plane cristalline, roseaux au vent, nénuphars fleuris et 9 canards nageant avec leurs rides ; rivières ré-échantillonnées tous les `0,20 u` monde (zéro coupure sur les falaises, zéro point dans les champs, shader à filets fins + cascades d'écume).
+- Place du marché vivante (`campagne.js`, `faune.js`, `cultures.js`, `rues.js`, `port.js`) : 8 à 10 flâneurs circulant en continu d'étal en étal autour de la fontaine (`etatFlaneur`), habitants assis sur les bancs (`geometrieAssis`), marchands plus expressifs, 9 pigeons qui trottinent et volettent, guirlandes de fanions au vent entre les étals, et casiers/filets du port écartés des étals.
+- Vérifié : `npm test` complet (318 réussis, 0 échec), 0 `Math.random()`, 0 point de rivière dans les champs.
+**Blocages :** aucun.
+**Décisions :** `D-078`.
+
+---
+
+### 2026-12-13 · S50 · O3 / O7 / O8 : forêts vivantes, rivières, ruines, sillages, bloom et son procédural (Dylan)
+**Hier :** prise des charrettes, pêcheurs, marches portuaires et enrochements ancrés (`D-076`).
+**Aujourd'hui :**
+- Forêts vivantes & eau douce (`nature.js`, `scene.js`) : jusqu'à 4 rivières animées (courant, rapides d'écume, petits lacs, galets et lit légèrement creusé dans le maillage visuel sans toucher `etat.h`), 6 ruines en pierre moussue à lanterne colorée du nœud (`O7b`), 12 cerfs et biches articulés en forêt (`O8`), 48 grappes de champignons en sous-bois et 72 lucioles nocturnes.
+- Sillages & bloom (`bateaux.js`, `port.js`, `scene.js`, `admin.js`) : sillages enrichis de crêtes d'écume pétillantes derrière les voiliers + clapotis doux autour des barques amarrées ; post-processing `UnrealBloomPass` sélectif (seuil HDR `0,98`, MSAA ×4, plus lumineux la nuit) avec case **Bloom** dans `/admin`.
+- Paysage sonore procédural (`son.js`, `index.html`, `style.css`, `oeuvre/index.js`) : Web Audio pur (zéro fichier, Mulberry32, **muet par défaut**, bouton haut-parleur + touche `M`) mixant en direct ressac, brise forestière, murmure de rivière, grondement du volcan, mouettes le jour et grillons la nuit.
+- Vérifié : `tests/nature.test.js` (+4 tests) et `npm test` complet (318 réussis, 0 échec), 0 `Math.random()`.
+**Blocages :** aucun.
+**Décisions :** `D-077`.
+
+---
+
+### 2026-12-13 · S50 · O3 : prise des charrettes, pêcheurs, marches portuaires et enrochements ancrés (Dylan)
+**Hier :** pieds sur la chaussée exacte, épaules jointives et balises dégagées (`D-075`).
+**Aujourd'hui :**
+- Charrettes (`faune.js`) : géométrie dédiée `geometrieCharretier` (mains refermées sur les brancards, buste fixe, jambes articulées), écart physique fixe (`0,335 u` indépendant de `E`) et roues exactement posées sur la chaussée.
+- Pêcheurs, marchands et oiseaux (`campagne.js`, `port.js`, `faune.js`) : platelage exact du ponton jusqu'à `d1`, pêcheur assis tout au bord avec les jambes qui pendent librement au-dessus de l'eau ; tablier des marchands ajusté ; oiseaux dotés de pattes posées à `y = 0` avec ombre de contact.
+- Marches et enrochements (`port.js`, `rochers.js`) : escaliers d'accès en pierre (avec limon) au pied de la digue et marches en bois au pied des pontons adaptés à `yTerrain` ; enrochements de la digue en talus sur deux rangs ancrés jusqu'au fond marin (`−1,7 u`) ; enfoncement renforcé des rochers côtiers sur forte pente.
+- Vérifié : `npm test` complet (314 réussis, 0 échec), 0 `Math.random()`, tests de régression ajoutés dans `tests/campagne.test.js` et `tests/village.test.js`.
+**Blocages :** aucun.
+**Décisions :** `D-076`.
+
+---
+
+### 2026-12-13 · S50 · O3 : pieds sur la chaussée exacte, épaules jointives et balises dégagées (Dylan)
+**Hier :** navigation caméra fluide (`D-074`).
+**Aujourd'hui :**
+- Pieds hors du sol (`rues.js`, `scene.js`, `faune.js`) : `rues.hauteur(lx, lz)` renvoie désormais l'altitude exacte du dessus des rues, carrefours et places ; `cultures` et `faune` utilisent `ySurface = max(ySol, rues.hauteur)` et les pieds/roues sont posés à `+0,002` / `+0,004` (fini les chevilles enterrées de 5 à 8 cm). Épaules des habitants et marchands rentrées proprement dans le buste.
+- Zéro objet dans un autre (`campagne.js`, `scene.js`, `tests/outils-chevauchements.js`) : les balises qui tombaient dans un phare, une maison, un arbre, un rocher, un pont ou une rue sont glissées déterministement au point libre le plus proche (les 60 balises restent toutes visibles, 0 collision de 30 à 300 messages) ; rochers aussi filtrés hors rues et troncs.
+- Vérifié : `npm test` complet (313 réussis, 0 échec), 508/508 points piétons portés sur la chaussée exacte, 0 collision balises/objets.
+**Blocages :** aucun.
+**Décisions :** `D-075`.
+
+---
+
+### 2026-12-13 · S50 · O3 : navigation caméra fluide (déplacement, zoom curseur, vols vers les lieux, clavier) (Dylan)
+**Hier :** course des enfants, massifs forestiers denses et agrandissement physique de l'archipel (`D-073`).
+**Aujourd'hui :**
+- Caméra (`camera.js`, `scene.js`) : activation du déplacement horizontal sur le plan du sol (`screenSpacePanning = false`), zoom vers le curseur (`zoomToCursor`), gros plan rue jusqu'à `4,5 u` (`near = 0,25`), suivi doux du relief, anti-collision sol/mer et clôture douce de l'archipel.
+- Exploration rapide (`etiquettes.js`, `index.html`, `style.css`, `oeuvre/index.js`) : double-clic sur le terrain pour s'approcher en vol fluide, noms de lieux cliquables pour voler vers chaque ville/hameau, clavier AZERTY/QWERTY (`ZQSD`/`WASD`/Flèches, `A`/`E`, `+`/`−`, `Maj`, `R`, `V`), et pilule verre discrète en bas à droite (vue globale, cycle lieux & volcan, zoom, rotation auto douce, aide).
+- Vérifié : `tests/camera.test.js` (+2 tests) et `npm test` complet (313 réussis, 0 échec), 0 `Math.random()`.
+**Blocages :** aucun.
+**Décisions :** `D-074`.
+
+---
+
+### 2026-12-13 · S50 · O3 : course calme des enfants, massifs forestiers denses et agrandissement physique de l'archipel (Dylan)
+**Hier :** correction des rues/terrains et finesse adaptative 512 × 512 (`D-072`).
+**Aujourd'hui :**
+- Enfants (`faune.js`, `campagne.js`) : correction du bug de divergence temporelle (`temps * sin(temps)`) par `etatEnfant` à profil trapézoïdal lissé ; les enfants alternent désormais une course calme et des pauses tournées vers leurs amis avant de changer de sens (vérifié sur 20 minutes simulées).
+- Forêts (`decors.js`, `campagne.js`) : plafond porté à 440 arbres avec génération en massifs boisés denses (bosquets autour des messages `joie` + zones forestières fBM avec clairières préservées), passant de ~50 arbres isolés à **345 arbres affichés** à 300 messages, sans aucun chevauchement.
+- Agrandissement réel du monde (`scene.js`, `cultures.js`, `rues.js`, `faune.js`, `ambiance.js`, `admin.js`) : `echelleMonde(nbMessages)` étend physiquement l'archipel de `122 × 122 u` à `202 × 202 u` (×2,7 en surface) de 8 à 300 réponses tout en gardant maisons, arbres et habitants à taille humaine ; ombres, caméra, brume, champs, rues, nuages et vitesses de marche s'adaptent automatiquement.
+- Vérifié : `npm test` complet (311 réussis, 0 échec), 0 chevauchement de 10 à 300 messages, 0 `Math.random()`.
+**Blocages :** aucun.
+**Décisions :** `D-073`.
+
+---
+
+### 2026-12-13 · S50 · O3 : correction des chemins et terrains bizarres + finesse adaptative jusqu'en 512 × 512 (Dylan)
+**Hier :** nouveaux bâtiments ancrés, rues pavées, vie complète des villes, charrettes et fontaine animée (`D-071`).
+**Aujourd'hui :**
+- Chemins et relief (`campagne.js`, `rues.js`) : ajout des phares dans les obstacles de rues (contournement à 8 points, distance min ≥ 0,51 u), routage Dijkstra pondéré par la pente et les bosses, chaussées planes en travers (dévers borné, fin des rubans tordus sur talus), murets de soutènement ancrés à `−0,14 u`, anti-pliage dans les virages serrés (0 triangle retourné), marches de pierre sur les pentes pavées > 24 %.
+- Terrains (`scene.js`) : nappes des lieux calculées avant les terrasses de phares (incluant tout phare voisin → fin du piton artificiel dans Port-Braise : 2,21 u → 1,31 u), assises douces de rues nivelant le dévers latéral sans jamais creuser les seuils (écart porte-sol max 0,005 u), suppression des taches brunes sous les rues 3D.
+- Finesse adaptative 512 × 512 (`scene.js`, `admin.js`) : `resolutionTerrain(nbMessages)` monte progressivement avec les réponses (`128 → 192 → 256 → 384 → 512`) pour le maillage du terrain et la carte de profondeur océanique, accélérée par grille spatiale `32 × 32` (~35 ms en 512 × 512) et affichée dans `/admin`.
+- Vérifié : `npm test` complet (311 réussis, 0 échec), 0 chevauchement, 0 `Math.random()`.
+**Blocages :** aucun.
+**Décisions :** `D-072`.
+
+---
+
+### 2026-12-13 · S50 · O3 : nouveaux bâtiments ancrés, rues pavées, vie complète des villes, charrettes et fontaine animée (Dylan)
+**Hier :** échelle plantes/bêtes, rues de terre battue, foule sans contact, genoux ; vie des villes partiellement calculée et non affichée (`D-070`).
+**Aujourd'hui :**
+- Génération et ancrage : orientation intelligente des maisons (seuils plats, secs et dégagés), terrasses pondérées étendues devant les portes, pose sur `ySol`, soubassements/perrons/auvents ancrés jusqu'à `−0,40 u` (zéro porte dans le vide).
+- Bâtiments : 3 nouveaux modèles de maisons (`colombage`, `boutique`, `manoir`) + `mairie` à beffroi et horloge (75e message), 4 maisons + chapelle + moulin enrichis, 3 LOD chacun, planche `apercu-village.html` mise à jour.
+- Rues et places : réseau dédupliqué (0 doublon / z-fighting), profil bombé à jupes enterrées, rues pavées à bordures en ville, terre et dalles ailleurs, carrefours arrondis, place pavée concentrique, réverbères de nuit et bancs.
+- Vie des villes corrigée et affichée : 4 marchands derrière les étals, voisins bavards qui se répondent, rondes d'enfants dans l'herbe autour de chaque lieu, cordes à linge claquantes au vent, charrettes à roues tournantes et charretiers traversant chaque ville et village (évités par la foule), fontaine animée (jet central, 4 arcs, éclaboussures et rides), papillons et oiseaux.
+- Vérifié : `npm test` complet (310 réussis, 0 échec), zéro chevauchement de 30 à 300 messages (y compris marchands, bavards, rondes, linge et charrettes), écart porte-sol max 0,085 u.
+**Blocages :** aucun.
+**Décisions :** `D-071`.
+
+---
+
+### 2026-12-12 · S50 · O3 : échelle, rues, foule sans contact, genoux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Fleurs, herbe, blé et bêtes remis à l'échelle des habitants ; vraies rues de terre battue ; habitants qui ne se traversent plus ; genoux et buste.
+- Vérifié : `tests/campagne.test.js` (dont foule et genoux), « rien ne se chevauche » de 60 à 300 messages, captures des rues.
+- **Blocage :** limite d'usage atteinte ; la vie des villes (bavards, marchands, enfants, linge) n'est pas encore affichée, `npm test` complet pas relancé.
+- **Décisions :** `D-070`.
+
+---
+
+### 2026-12-12 · S50 · O3 : marche fluide, villes sur un replat (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Habitants : départ et arrêt en douceur, trajets arrondis aux coudes, orientation lissée, demi-tour en trois pas, « tenir sa droite » sans reculer dans les virages.
+- Sol : une nappe sous chaque lieu habité écrase le relief vers la base du lieu ; les terrasses des maisons s'y posent. La ville ne grimpe plus la colline.
+- Vérifié : `npm test` (309 réussis, 0 échec), dont un test de fluidité de tous les habitants image par image ; captures de la ville avant et après.
+- **Décisions :** `D-069`.
+
+---
+
+### 2026-12-12 · S50 · O3 : plus rien ne se chevauche, bêtes redessinées, mouvements au pas (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- « Champ de cailloux » corrigé : nouveaux pieds de lavande, et le filtre qui laissait herbe et lupins dans les champs réparé (`filtreVegetation`).
+- Plus de chevauchements : arbres hors des phares, champs hors des chemins et des balises, une case par bête dans son pré, troupeaux loin des arbres et des rochers, habitants qui sortent par leur porte et contournent les maisons (plus court chemin à vue), étals et clients bien placés. Outil de test `tests/outils-chevauchements.js`.
+- Bêtes redessinées (mouton bouclé, six races de vaches, cheval à crinière, chien de berger) ; membres articulés (`aPivot`), pas en quatre temps lié à la distance, tête qui broute, mâche et regarde, queue qui chasse les mouches ; habitants qui tiennent leur droite.
+- Fontaine avec son eau et ses filets d'eau.
+- Vérifié : `npm test` (309 réussis, 0 échec), une seule chose au milieu de la place (le vieux puits du port faisait doublon avec la fontaine), « rien ne se chevauche » de 30 à 300 messages, captures de la planche et de la scène (lavande, prés, troupeau, marché).
+- **Décisions :** `D-068`.
+
+---
+
+### 2026-12-12 · S50 · O3 : villes et villages nommés, campagne, bêtes, habitants, fleurs et vie marine (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Le port devient une ville (une maison tous les 6 messages, 48 au plus) ; chaque lieu a un nom tiré à sa fondation d'après l'humeur de sa terre (`toponymes.js`), affiché au-dessus de lui comme sur une carte (`etiquettes.js`).
+- Campagne (`campagne.js`, `cultures.js`) : champs de blé qui ondulent, lavande, tournesols, prés clôturés, foin, labours ; marché et fontaine en ville, puits au village.
+- Faune (`faune.js`) : moutons, vaches, chevaux, bergers, habitants qui marchent (lanternes la nuit), pêcheurs ; dauphins qui sautent et baleine qui souffle.
+- Six espèces de fleurs ; matériau commun `materiaux.js` ; planche `/apercu-campagne.html` ; ligne « Lieux / Campagne » dans `/admin`.
+- Vérifié : `npm test` (tests de la campagne ajoutés), captures de la vue d'ensemble nommée, du marché de jour et de nuit, des prés et des champs, de la planche.
+- **Décisions :** `D-067`.
+
+---
+
+### 2026-12-12 · S50 · O3 : une DA cohérente, des ponts entre les îles (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Un vent commun (`vent.js`) pour l'herbe, la fumée, le volcan, les nuages, les bateaux au mouillage et le moulin.
+- 8 phares au plus, un par cap ; balises des nœuds en perches à voyant (forme et couleur du nœud) au lieu de gemmes volantes.
+- Mouettes refaites, qui planent ; fumée douce (`fumee.js`) pour les cheminées et le volcan ; seule une maison sur trois environ fume.
+- Ponts (`ponts.js`) : pierre ou bois, le 1er au 50e message puis un tous les 60 ; chemins jusqu'au village.
+- Port : ponton du bord de l'eau à l'eau profonde, pieux jusqu'au tablier, barques à flot, darse creusée sous la digue.
+- Vérifié : `npm test` (297 réussis, 0 échec), captures du port, des ponts de jour et de nuit, de la fumée, des mouettes (planche `/apercu-village.html`) et vue d'ensemble à 300 messages.
+- **Décisions :** `D-066`.
+
+---
+
+### 2026-12-12 · S50 · O3 : un village, son port et ses hameaux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `village.js` : un port au 12e message sur la meilleure anse à plage, puis une maison tous les 8 messages (36 au plus), un moulin au 60e message, une chapelle au 90e et des hameaux sur d'autres îles ; volets à la couleur du nœud du message qui a bâti la maison ; chemins de terre et place pavée.
+- Stabilité : site choisi à la fondation et gardé, maisons sur une trame fixe. Le port ne change d'île qu'une fois de 12 à 300 messages.
+- `maisons.js` (4 maisons, chapelle, moulin, 3 LOD en fondu, fenêtres allumées la nuit, fumée des cheminées) et `port.js` (digue, feu, ponton, barques sur la houle, abords du quai). Planche : `/apercu-village.html`.
+- Les voiliers contournent digues et pontons ; arbres, rochers et herbe dégagés des maisons et des chemins.
+- Vérifié : `npm test` (294 réussis, 0 échec), captures de jour, de nuit, des hameaux et de la croissance du village (70, 120, 200, 300 messages).
+- **Décisions :** `D-065`.
+
+---
+
+### 2026-12-11 · S50 · O3 : bateaux qui naviguent pour de vrai, sillage qui suit la trace (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `navigation.js` : boucles douces (ellipses, pistes pour les chenaux) en eau libre, vitesse plus lente dans les virages, bateaux à l'ancre qui évitent au vent ; 9 bateaux sur 12 en route à 300 messages.
+- Les bateaux suivent la houle de la mer (hauteur, tangage, roulis) et gîtent dans les virages.
+- Sillage refait à chaque image depuis les positions passées : traînée centrale, bras d'écume de Kelvin, moustaches d'étrave ; il dessine la courbe dans les virages.
+- Vérifié : `npm test` (285 réussis, 0 échec), captures de bateaux en ligne droite et en virage.
+- **Décisions :** `D-064`.
+
+---
+
+### 2026-12-11 · S50 · `feat/o3-decors` mise à jour avec `main` (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Récupéré le commit de la console en une barre déjà poussé sur la branche, puis fusionné `main` (PR #82 délai des pairs, PR #83 console) dans `feat/o3-decors`.
+- Conflits seulement dans `docs/decisions.md` et `docs/journal.md`. Numéros en double entre `main` et la branche : ici, la console est `D-062` (D-057 sur `main`) et le délai des pairs `D-063` (D-056 sur `main`).
+- Vérifié : `npm test` (282 réussis, 0 échec).
+- **Décisions :** `D-063` (reprise de `main`).
+
+---
+
+### 2026-12-11 · S50 · O3 : plus de rochers sur le volcan (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Rochers sur les flancs et dans le cratère retirés à la demande de Dylan (jugés laids) ; aucun rocher à moins de 3,4 u du foyer. Restent bloc, éboulis, dalle et aiguille sur les côtes et les crêtes.
+- Vérifié : `npm test` (281 réussis, 0 échec), rendu du volcan sans rocher.
+- **Décisions :** révision de `D-061`.
+
+
+### 2026-12-11 · S50 · O3 : LOD en fondu, rochers refaits et posés sur le volcan (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `fondu-lod.js` : arbres, bateaux et phares changent de niveau en fondu tramé sur une bande de distance, plus de saut visible au dézoom (vérifié image par image de 34 à 108 u).
+- `rochers.js` : 6 modèles (bloc, éboulis, dalle, aiguille, orgue de basalte, bombe volcanique incandescente), teinte selon le sol, posés selon la pente.
+- `decors.js` : rochers du volcan (flancs, arête, cratère au-dessus de la lave), 30 à 300 messages dont 9 dans le cratère.
+- Correctif : les teintes par instance (arbres, herbe, fleurs, rochers) sont créées avant la première compilation du shader.
+- Vérifié : `npm test` (281 réussis, 0 échec), rendu du volcan et planche de dézoom.
+- **Décisions :** `D-061`.
+
+---
+
+### 2026-12-11 · S50 · O3 : ambiance vivante (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Herbe et fleurs (`vegetation.js`, `ambiance.js`) : ~2 400 touffes et ~480 bouquets à 300 messages, prairies fleuries sur la terre chaude, ondulation au vent dans le shader.
+- Les bateaux naviguent : boucle ou aller-retour en eau libre (`trajetVoilier`), cap et gîte suivant la route, sillage d'écume ; 9 bateaux sur 12 en route à 300 messages.
+- Nuages low-poly (plus nombreux si les messages sont tristes) et mouettes au-dessus des phares et des bateaux.
+- Vérifié : `npm test` (275 réussis, 0 échec), rendu de près (prairie, bateau) et vue large, ~240 k triangles par image, zéro erreur console.
+- **Décisions :** `D-060`.
+
+---
+
+### 2026-12-11 · S50 · O3 : 4 essences d'arbres avec LOD (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Tout le travail d'hier (bateaux, compteur de rendu, terrain 256, ombre à la demande) commité et poussé sur `feat/o3-decors` (`c686c16`).
+- `app/public/oeuvre/arbres.js` : sapin, feuillu, bouleau et pin maritime, essence selon l'altitude, feuillage dégradé face par face, teinte par arbre ; 3 niveaux de LOD ; branché dans `scene.js` à la place des 3 cônes ; compte par essence et par niveau dans `/admin`.
+- `app/public/apercu-arbres.html` : planche des 4 essences × 3 niveaux.
+- Vérifié : `npm test` (tous réussis, 0 échec), vue large (66 arbres en LOD2) et vue proche (23 en LOD0, 43 en LOD1), zéro erreur console.
+- **Décisions :** `D-059`.
+
+---
+
 ### 2026-12-10 · S50 · Console d'écriture en une barre (Nicolas, avec Claude Code)
 **Aujourd'hui :**
 - **La console de P2 devient une barre en pilule** (ⓘ, champ, flèche) au lieu d'une carte de six éléments : `app/public/index.html`, `ecrire.js`, `style.css`.
@@ -25,7 +283,9 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 **Pas vérifié :** un vrai refus du nœud et la confirmation de détresse dans la nouvelle barre (refus simulés dans la page, aucun message envoyé, pour ne pas écrire sur la chaîne d'essai commune) ; la pulsation à l'œil (l'onglet de vérification tournait en arrière-plan : seule l'animation programmée a été contrôlée).
 **À décider avec Dylan :** l'écart à la charte §1 (avertissement derrière ⓘ au lieu d'une ligne visible).
-**Décisions :** `D-057`.
+**Décisions :** `D-062` (D-057 sur `main`).
+
+---
 
 ### 2026-12-10 · S50 · T3 à deux (noeud-a absent) : messages dans les deux sens, bloc 15 débloqué (Dylan, avec Claude Code)
 **Aujourd'hui :**
@@ -35,9 +295,54 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 - `npm test` : 256 réussis, 0 échec, 7 sautés, 1 todo (cas 17, 429 en S2).
 
 **Blocages :** pas de jonction à trois ni de chaîne réelle tant que `noeud-a` est absent.
-**Décisions :** `D-056`.
+**Décisions :** `D-063` (D-056 sur `main`).
 
 ---
+
+### 2026-12-10 · S50 · Terrain 256 × 256 et optimisations sans perte (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- Terrain et carte de profondeur de la mer passés en 256 × 256.
+- Carte d'ombre recalculée seulement quand une ombre change (terrain, décors, LOD, bateaux proches 20 fois/s) : en vue large, 0 recalcul par seconde.
+- `afficher` (redessin pour un nouveau message) : bruits fixes pré-calculés, résultat identique au bit près (empreinte comparée) ; ~25 ms à 256, comme l'ancienne version à 192.
+- `/admin` : nombre de recalculs de l'ombre par seconde ; `scene.mesurerRendu()` pour un banc d'essai à taille d'écran fixe.
+- Vérifié : `npm test` (266 réussis, 0 échec), rendu vue large et vue proche.
+- **Décisions :** `D-058`.
+
+---
+
+### 2026-12-10 · S50 · /admin : compteur de rendu pour optimiser (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `scene.statsRendu()` : triangles et appels de dessin réellement envoyés au GPU par image (`renderer.info`, carte d'ombre comprise), images par seconde, temps CPU du rendu, et détail par poste (terrain, mer, arbres, phares et bateaux par niveau de LOD…).
+- Bloc « Rendu (pour optimiser) » dans `/admin` : ces chiffres, un tableau des postes trié par triangles, et deux essais en direct (couper les ombres, baisser la résolution).
+- Premier relevé (`?base=300`, vue par défaut) : 189 k triangles par image en 38 appels ; le terrain fait 67 % de la scène (74 k) et la mer 24 % (27 k) ; la carte d'ombre redessine 79 k triangles ; phares et bateaux, en LOD2, moins de 4 k à eux tous.
+
+---
+
+### 2026-12-10 · S50 · O3 : 4 bateaux low-poly avec LOD à 3 niveaux (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `app/public/oeuvre/bateaux.js` : sloop (Cyan), chalutier (Ambre), goélette (Violet) et baliseur (pavillon du nœud), même style que les phares, chaque pièce posée sur la coque ; 3 niveaux de LOD avec hystérésis.
+- `scene.js` : les anciens voiliers simples sont remplacés par ce système (placement de `decors.js` inchangé) ; `/admin` affiche le compte des bateaux par niveau et par modèle.
+- `app/public/apercu-bateaux.html` : planche des 4 modèles × 3 niveaux (`?vue=&n=&a=` pour un gros plan).
+- Vérifié : `npm test` (266 réussis, 0 échec, 7 sautés, 1 `todo` S2), planche et vraie scène `?base=300` (bascule LOD2 → LOD0/LOD1 quand la caméra approche, zéro erreur console).
+- **Décisions :** `D-057`.
+
+---
+
+### 2026-12-10 · S50 · /admin : réglage du ciel de la nuit au plein soleil (Dylan, avec Claude Code)
+**Aujourd'hui :**
+- `scene.reglerCiel(chaleur)` (`app/public/oeuvre/scene.js`) : teinte du ciel, brouillard, lumières et exposition interpolés entre nuit (0), aube (0,5, l'ambiance actuelle) et plein soleil (1), comme la luminosité de la bible DA §6.3.
+- Curseur « Ciel » dans le panneau `/admin` pour essayer à la main. Le lien automatique avec `chaleur_moy_5` reste pour O6 (#49).
+- Vérifié dans le navigateur (`/admin`, à 0 et à 100).
+
+---
+
+### 2026-12-10 · S50 · O3 complet sur `feat/o3-decors` : balises des 3 nœuds, 4 modèles de phares LOD + faisceaux Fresnel, voiliers, sapins, rochers et fumée
+**Aujourd'hui :**
+- **Placement déterministe (`app/public/oeuvre/decors.js`, `tests/decors.test.js`) :** respect strict des plafonds §6.4 (≤ 60 balises, ≤ 80 arbres, ≤ 20 phares, ≤ 12 voiliers, ≤ 44 rochers) et du double encodage §3.2 (`noeud-a` Pyramide Cyan, `noeud-b` Cube Ambre, `noeud-c` Losange Violet), zéro `Math.random()`.
+- **4 modèles de phares low-poly + système LOD (`app/public/oeuvre/phares.js`) :** tour ronde bretonne Cyan, bastion carré en pierre claire Ambre (marches, porte, galerie), flèche hexagonale élancée Violet (double anneau) et phare avec maisonnette de gardien. Géométries fusionnées (`mergeGeometries` + vertex colors, 1 `InstancedMesh` par modèle/LOD), bascule dynamique `LOD0` (< 80 u) / `LOD1` (> 88 u) avec hystérésis, et faisceaux volumétriques Fresnel tournants (~40 % allumés).
+- **Rendu 3D low-poly (`app/public/oeuvre/scene.js`, `index.js`, `admin.js`) :** voiliers à coque bois, voile blanche, fanion nœud et tangage doux dans les bras de mer ; balises flottantes en rotation lente ; sapins, rochers côtiers et fumée du volcan. Compatible T4 en direct et `/admin`.
+- **Vérification :** `npm test` (260 réussis, 0 échec, 7 sautés, 1 `todo` S2) ; validé visuellement sur `?base=300` (vue large `LOD1` + gros plan `LOD0` des 4 modèles et faisceaux Fresnel, zéro erreur console/WebGL).
+- **Décisions :** `D-056`.
 
 ### 2026-12-10 · S50 · O2 pur intégré sur `main` (archipel dynamique à 8 îles + T4 en direct + `/admin`), O3 séparé sur `feat/o3-decors`
 **Aujourd'hui :**
