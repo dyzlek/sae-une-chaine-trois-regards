@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "prepare": "node scripts/installer-hooks.js",
     "start": "node scripts/lanceur.js",
     "noeud": "node --env-file-if-exists=.env node/index.js",
     "worker": "node --env-file-if-exists=.env worker/index.js",

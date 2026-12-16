@@ -117,6 +117,21 @@ npm test       # tests node:test, dont tous les vecteurs de tests/vectors/ (T1)
 - **Tailscale pas encore connecté :** le nœud réessaie d'écouter sur `HOST_NODE` toutes les 5 s (N9) au lieu de quitter.
 - **Chaîne réelle :** les clés publiques des trois nœuds sont dans `node/cles-reelles.json` (publiques, dans Git, reçues le 07/12). Bloc zéro réel attendu : `440b204e…c987b453` (empreinte des clés `7606b714…1646586f`) : le comparer avec les deux autres binômes avant jeudi (spec 10.3, étape 7).
 
+## Commits (D-081)
+
+`npm install` active le hook `.githooks/commit-msg` et le modèle `.gitmessage` (une fois par clone). Format :
+
+```
+fix(o3): échelle des barques au port (D-080)
+
+- Ce qui change et pourquoi.
+- npm test : 319 réussis / 0 échec.
+
+refs #46
+```
+
+Titre `type(tâche): résumé` de 72 caractères au plus (`feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`, `style`), une ligne vide, un corps, `refs #NN`. Un commit = une décision ou une tâche. Vérifier un message à la main : `node scripts/verifier-commit.js <fichier>`. Le `.mailmap` affiche nos noms réels dans `git log` et `git shortlog -sn`.
+
 ## Règles de sécurité
 
 - **Jamais** dans Git : clé d'accès Tailscale, clé d'API OpenRouter, fichiers `.env`.

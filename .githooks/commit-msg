@@ -1,0 +1,3 @@
+#!/bin/sh
+# Vérifie le message de commit (convention D-081). Activé par « npm install » (core.hooksPath).
+exec node scripts/verifier-commit.js "$1"

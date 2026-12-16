@@ -13,6 +13,17 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-16 · S50 · D1 : convention des messages de commit et noms réels dans l'historique (Dylan)
+**Hier :** correctif d'échelle des barques et digue jointive (`D-080`).
+**Aujourd'hui :**
+- Relecture des 40 derniers commits : pas de corps, titres trop longs (jusqu'à 305 caractères), six préfixes différents, issues non liées ; le vérificateur en aurait refusé 37.
+- Convention `type(tâche): résumé` ≤ 72 caractères + corps + `refs #NN`, vérifiée par le hook `.githooks/commit-msg` (`scripts/verifier-commit.js`, 10 tests), activée par `npm install` avec le modèle `.gitmessage`.
+- `.mailmap` : `Moxolote` et `hextra` affichés sous nos noms réels.
+**Blocages :** aucun. Nicolas doit lancer `npm install` une fois après avoir récupéré la branche pour activer le hook.
+**Décisions :** `D-081`.
+
+---
+
 ### 2026-12-13 · S50 · O3 : correctif échelle des barques, clapotis à fleur d'eau et digue jointive (Dylan)
 **Hier :** lacs en cuvette 360°, rivières encaissées organiques et place pavée propre (`D-079`).
 **Aujourd'hui :**

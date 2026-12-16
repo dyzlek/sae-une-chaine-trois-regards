@@ -14,6 +14,22 @@ Un choix = un bloc court : contexte, décision, pourquoi, ce qui est écarté. P
 
 ---
 
+### D-081 · Convention des messages de commit, vérifiée par un hook, et noms réels dans l'historique
+- **Date :** 2026-12-16 · D1 (conduite de projet)
+- **Contexte :** relecture des 40 derniers commits : aucun corps de message (`88e8016` : 30 fichiers, +7 598 lignes, D-071 à D-079 sous une seule ligne) ; titres de 125 à 305 caractères, coupés par GitHub ; six préfixes différents (`feat(o3):`, `O3 :`, `T4 :`, `Journal :`, `/admin :`, sans préfixe) ; les commits O3 ne renvoient plus à leur issue ; un commit « en cours » ; auteurs sous pseudo (`Moxolote`, `hextra`) alors que la conduite de projet est notée individuellement.
+- **Décision :**
+  - **Titre** `type(tâche): résumé`, 72 caractères au plus. Types : `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`, `style`. Tâche : code du backlog en minuscules (`n5`, `a2b`, `p2`, `o3`, `t4`, `o3/o8`) ou `journal`, facultative.
+  - **Corps** après une ligne vide : ce qui change et pourquoi (renvoi à la D-0xx), puis comment c'est vérifié (`npm test : N / 0`, capture, planche). **Pied** : `refs #NN`.
+  - **Un commit = une décision ou une tâche**, pas de travail « en cours » poussé ; une PR par lot cohérent, fusionnée sans attendre des dizaines de commits.
+  - **Vérification** : `scripts/verifier-commit.js`, appelé par le hook `.githooks/commit-msg`. Il **refuse** un titre hors format ou trop long, l'absence de ligne vide après le titre et un co-auteur Claude ; il **avertit** sans bloquer si le corps, l'issue liée manquent ou si le titre dit « en cours ». Fusions, `Revert`, `fixup!` et `squash!` sont exemptés. Testé par `tests/verifier-commit.test.js`.
+  - **Activation** : `npm install` lance `scripts/installer-hooks.js` (script `prepare`), qui règle `core.hooksPath=.githooks` et `commit.template=.gitmessage` (modèle commenté affiché par `git commit`).
+  - **`.mailmap`** : `Moxolote` → Dylan Belledent, `hextra` → Nicolas Rapuzzi--Pisarczyk, pour `git log`, `git shortlog -sn` et `git blame`.
+  - L'historique déjà poussé n'est **pas** réécrit (branches partagées, PR ouvertes) : la convention vaut à partir de D-081.
+- **Pourquoi :** l'historique est la trace de la conduite de projet (10 %, individuelle) et sert à l'oral ; des titres courts et homogènes se lisent dans `git log --oneline` et sur GitHub ; le corps garde le « pourquoi » à côté du code ; le lien à l'issue fait avancer le tableau GitHub Project (D-032). Appliqué aux 40 derniers commits, le vérificateur en aurait refusé 37.
+- **Écarté :** commitlint et husky (dépendances npm en plus pour une règle de 60 lignes) ; une vérification seulement en CI (le refus arriverait après le push, trop tard pour corriger sans réécrire) ; bloquer l'absence de corps ou d'issue (trop strict pour un correctif d'une ligne : simple avertissement) ; réécrire l'historique (casserait les branches des deux binômes et la PR #84) ; changer `user.name` seul (ne corrige pas les commits passés, que le `.mailmap` couvre).
+
+---
+
 ### D-080 · Correctif d'échelle des barques amarrées, clapotis à fleur d'eau et maçonnerie jointive de la digue (O3)
 - **Date :** 2026-12-13 · O3 (branche `feat/o3-decors`)
 - **Contexte :** sur capture du port, les barques amarrées apparaissaient étirées en longueur (×1,9 à ×2,7) et s'emboîtaient les unes dans les autres ; de fines fentes verticales laissaient aussi filtrer l'eau entre les blocs de pierre de la digue.

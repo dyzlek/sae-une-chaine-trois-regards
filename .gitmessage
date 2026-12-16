@@ -1,0 +1,16 @@
+
+
+# ── Titre : type(tâche): résumé, 72 caractères au plus ────────────────────
+# Types : feat, fix, docs, test, refactor, perf, chore, style
+# Tâche : code du backlog en minuscules (n5, a2b, p2, o3, t4…) ou « journal »
+# Exemple : fix(o3): échelle des barques au port (D-080)
+#
+# ── Corps (après une ligne vide), 3 à 6 lignes ─────────────────────────────
+# - Ce qui change, et pourquoi (renvoyer à la décision D-0xx).
+# - Comment c'est vérifié (npm test : N réussis / 0 échec, capture, planche…).
+#
+# ── Pied ─────────────────────────────────────────────────────────────────────
+# refs #NN   (issue du tableau GitHub Project)
+#
+# Un commit = une décision ou une tâche. Pas de travail « en cours ».
+# Les lignes qui commencent par # sont ignorées. Convention : D-081.
