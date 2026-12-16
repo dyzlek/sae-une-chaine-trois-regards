@@ -13,6 +13,16 @@ Plus récent en haut. Un daily par matin : **hier / aujourd'hui / blocages**.
 
 ---
 
+### 2026-12-16 · S50 · O3 terminée (Dylan)
+**Hier :** convention des commits (`D-081`).
+**Aujourd'hui :**
+- O3 déclarée finie : issue #46 fermée, carte « Done » sur le tableau, Dylan ajouté aux assignés (la tâche était prévue pour Nicolas). Estimée à 3 h, elle a dépassé largement ce périmètre : village, campagne, habitants, bêtes, lacs et rivières (`D-056` à `D-080`).
+- PR #84 titrée et décrite (contenu, vérifications, `Closes #46`) ; elle attend sa fusion dans `main`.
+**Blocages :** aucun. O8 (#52) reste ouverte, mais rivières et animaux sont déjà faits.
+**Décisions :** aucune nouvelle.
+
+---
+
 ### 2026-12-16 · S50 · D1 : convention des messages de commit et noms réels dans l'historique (Dylan)
 **Hier :** correctif d'échelle des barques et digue jointive (`D-080`).
 **Aujourd'hui :**
